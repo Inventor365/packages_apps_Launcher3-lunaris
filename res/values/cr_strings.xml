@@ -729,4 +729,7 @@
     <string name="folder_shape_circular_expanded_title">Circular expanded folders</string>
     <string name="folder_shape_circular_expanded_summary">Use a circular background for large folders. Horizontal and vertical folders keep their capsule shape.</string>
 
+    <!-- Widgets -->
+    <string name="widget_battery_title">Battery widget</string>
+    <string name="widget_photo_title">Photo widget</string>
 </resources>
