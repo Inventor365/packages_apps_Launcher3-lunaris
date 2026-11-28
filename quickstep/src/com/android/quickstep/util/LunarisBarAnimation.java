@@ -20,6 +20,8 @@ import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 
 import android.animation.ValueAnimator;
+import android.content.ComponentName;
+import android.content.Context;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.view.Display;
@@ -48,15 +50,27 @@ public final class LunarisBarAnimation {
                         && target.taskInfo.pictureInPictureParams.isAutoEnterEnabled())) {
             return null;
         }
-        Rect bounds = SystemUiProxy.INSTANCE.get(launcher).getLunarisBarTarget(
-                target.taskInfo.topActivity.getPackageName(), target.taskInfo.userId,
-                display.getDisplayId(), display.getRotation());
+        Rect bounds = queryTarget(launcher, target, display, target.taskInfo.topActivity);
+        ComponentName baseActivity = target.taskInfo.baseActivity;
+        if (bounds == null && baseActivity != null
+                && !baseActivity.getPackageName().equals(
+                        target.taskInfo.topActivity.getPackageName())) {
+            bounds = queryTarget(launcher, target, display, baseActivity);
+        }
         if (bounds == null || bounds.isEmpty()) return null;
         int[] location = new int[2];
         launcher.getDragLayer().getLocationOnScreen(location);
         RectF result = new RectF(bounds);
         result.offset(-location[0], -location[1]);
         return result;
+    }
+
+    @Nullable
+    private static Rect queryTarget(Context context, RemoteAnimationTarget target, Display display,
+            ComponentName activity) {
+        return SystemUiProxy.INSTANCE.get(context).getLunarisBarTarget(
+                activity.getPackageName(), target.taskInfo.userId, display.getDisplayId(),
+                display.getRotation());
     }
 
     public static float getWindowAlpha(float progress) {
