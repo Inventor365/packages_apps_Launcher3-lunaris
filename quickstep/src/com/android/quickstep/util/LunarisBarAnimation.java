@@ -24,11 +24,14 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.hardware.display.DisplayManager;
 import android.view.Display;
 import android.view.RemoteAnimationTarget;
+import android.view.View;
 
 import androidx.annotation.Nullable;
 
+import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
 import com.android.quickstep.SystemUiProxy;
 
@@ -37,12 +40,16 @@ public final class LunarisBarAnimation {
 
     @Nullable
     public static RectF getTarget(QuickstepLauncher launcher, RemoteAnimationTarget target) {
-        Display display = launcher.getDisplay();
-        if (display == null || target == null || target.taskInfo == null
+        return getTarget(launcher, launcher.getDragLayer(), launcher.getDeviceProfile(), target);
+    }
+
+    @Nullable
+    public static RectF getTarget(Context context, @Nullable View animationRoot,
+            DeviceProfile deviceProfile, @Nullable RemoteAnimationTarget target) {
+        if (target == null || target.taskInfo == null
                 || target.isTranslucent || target.rotationChange != 0
                 || !ValueAnimator.areAnimatorsEnabled()
-                || launcher.getDeviceProfile().getDeviceProperties().isTablet()
-                || target.taskInfo.displayId != display.getDisplayId()
+                || deviceProfile.getDeviceProperties().isTablet()
                 || target.windowConfiguration.getWindowingMode() != WINDOWING_MODE_FULLSCREEN
                 || target.windowConfiguration.getActivityType() != ACTIVITY_TYPE_STANDARD
                 || target.taskInfo.topActivity == null
@@ -50,18 +57,27 @@ public final class LunarisBarAnimation {
                         && target.taskInfo.pictureInPictureParams.isAutoEnterEnabled())) {
             return null;
         }
-        Rect bounds = queryTarget(launcher, target, display, target.taskInfo.topActivity);
+        Display display = animationRoot != null ? animationRoot.getDisplay() : null;
+        if (display == null) {
+            DisplayManager displays = context.getSystemService(DisplayManager.class);
+            display = displays != null ? displays.getDisplay(target.taskInfo.displayId) : null;
+        }
+        if (display == null || target.taskInfo.displayId != display.getDisplayId()) return null;
+
+        Rect bounds = queryTarget(context, target, display, target.taskInfo.topActivity);
         ComponentName baseActivity = target.taskInfo.baseActivity;
         if (bounds == null && baseActivity != null
                 && !baseActivity.getPackageName().equals(
                         target.taskInfo.topActivity.getPackageName())) {
-            bounds = queryTarget(launcher, target, display, baseActivity);
+            bounds = queryTarget(context, target, display, baseActivity);
         }
         if (bounds == null || bounds.isEmpty()) return null;
-        int[] location = new int[2];
-        launcher.getDragLayer().getLocationOnScreen(location);
         RectF result = new RectF(bounds);
-        result.offset(-location[0], -location[1]);
+        if (animationRoot != null && animationRoot.isAttachedToWindow()) {
+            int[] location = new int[2];
+            animationRoot.getLocationOnScreen(location);
+            result.offset(-location[0], -location[1]);
+        }
         return result;
     }
 
