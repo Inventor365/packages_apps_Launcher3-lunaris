@@ -11,6 +11,8 @@ import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.WindowManager;
 
+import com.android.internal.graphics.drawable.AxBlurCustomization;
+import com.android.internal.graphics.drawable.AxBlurRimPainter;
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 
 /** Spotlight's bounded frost and rim, adapted from PenguinDockGlass. */
@@ -18,11 +20,14 @@ final class SpotlightGlass extends Drawable {
     private final View mOwner;
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF mRect = new RectF();
+    private final AxBlurCustomization mCustomization;
+    private final AxBlurRimPainter mRimPainter = new AxBlurRimPainter();
     private BackgroundBlurDrawable mBlur;
     private int mAlpha = 255;
 
     SpotlightGlass(View owner) {
         mOwner = owner;
+        mCustomization = AxBlurCustomization.getInstance(owner.getContext());
     }
 
     @Override
@@ -52,11 +57,28 @@ final class SpotlightGlass extends Drawable {
         mPaint.setColor(live ? 0x4033475B : 0xED20242C);
         mPaint.setAlpha((mPaint.getColor() >>> 24) * mAlpha / 255);
         canvas.drawRoundRect(mRect, radius, radius, mPaint);
-        mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setStrokeWidth(Math.max(1, density));
-        mPaint.setColor(0x33FFFFFF);
-        mPaint.setAlpha(0x33 * mAlpha / 255);
-        canvas.drawRoundRect(mRect, radius, radius, mPaint);
+        AxBlurCustomization.Rim rim = mCustomization.getState().rim;
+        if (rim != null && rim.enabled) {
+            mRimPainter.draw(
+                    canvas,
+                    rim,
+                    density,
+                    mRect.left,
+                    mRect.top,
+                    mRect.right,
+                    mRect.bottom,
+                    radius,
+                    null,
+                    null,
+                    mAlpha,
+                    mPaint.getColorFilter());
+        } else {
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(Math.max(1, density));
+            mPaint.setColor(0x33FFFFFF);
+            mPaint.setAlpha(0x33 * mAlpha / 255);
+            canvas.drawRoundRect(mRect, radius, radius, mPaint);
+        }
     }
 
     /** Drop the old window's compositor region when hidden or detached. */
