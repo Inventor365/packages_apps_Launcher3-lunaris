@@ -35,6 +35,7 @@ public final class NothingAppAnimation {
     public static final float WORKSPACE_MIN_SCALE = 0.95f;
     public static final float WORKSPACE_SCALE_STIFFNESS = 600f;
     public static final float WORKSPACE_ALPHA_STIFFNESS = 285f;
+    public static final float OPEN_DEPTH_STIFFNESS = 220f;
     public static final float DEPTH_STIFFNESS = 111f;
     public static final float SYS_UI_STIFFNESS = 300f;
 

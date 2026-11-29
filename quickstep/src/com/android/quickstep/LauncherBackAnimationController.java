@@ -72,6 +72,7 @@ import com.android.launcher3.util.NavigationMode;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.quickstep.cos.CosAppAnimation;
 import com.android.quickstep.util.BackAnimState;
+import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.systemui.shared.system.QuickStepContract;
 
@@ -99,9 +100,11 @@ public class LauncherBackAnimationController {
     private static final float MAX_SCRIM_ALPHA_DARK = 0.8f;
     private static final float MAX_SCRIM_ALPHA_LIGHT = 0.2f;
     private static final int MIN_BLUR_RADIUS_PRE_COMMIT = 10;
+    private static final int MIN_BLUR_RADIUS_DELTA_PX = 4;
 
     private final QuickstepTransitionManager mQuickstepTransitionManager;
     private final Matrix mTransformMatrix = new Matrix();
+    private final float[] mMatrixValues = new float[9];
     /** The window position at the beginning of the back animation. */
     private final Rect mStartRect = new Rect();
     /** The current window position. */
@@ -132,6 +135,7 @@ public class LauncherBackAnimationController {
     private boolean mOverridingStatusBarFlags;
     private int mMaxBlurRadius;
     private int mLastBlurRadius = 0;
+    private int mLastAppliedBlurRadius = -1;
 
     private boolean mCallbacksRegistered;
     private boolean mBackRegistered;
@@ -387,7 +391,9 @@ public class LauncherBackAnimationController {
             mLauncher.getDepthController().pauseBlursOnWindows(true);
             mLauncher.getDepthController().stateDepth.setValue(
                     LauncherState.BACKGROUND_APP.getDepth(mLauncher));
-            setLauncherScale(ScalingWorkspaceRevealAnim.MIN_SIZE);
+            setLauncherScale(CosAppAnimation.isEnabled(mLauncher)
+                    ? ScalingWorkspaceRevealAnim.MIN_SIZE
+                    : NothingAppAnimation.WORKSPACE_MIN_SCALE);
         }
         if (mScrimLayer == null) {
             addScrimLayer();
@@ -428,6 +434,7 @@ public class LauncherBackAnimationController {
         final float[] colorComponents = new float[] { 0f, 0f, 0f };
         mScrimAlpha = (isDarkTheme)
                 ? MAX_SCRIM_ALPHA_DARK : MAX_SCRIM_ALPHA_LIGHT;
+        mLastAppliedBlurRadius = -1;
         setBlur(mMaxBlurRadius);
         mTransaction
                 .setColor(mScrimLayer, colorComponents)
@@ -446,6 +453,7 @@ public class LauncherBackAnimationController {
             applyTransaction();
         }
         mScrimLayer = null;
+        mLastAppliedBlurRadius = -1;
     }
 
     private void updateBackProgress(float progress, BackEvent event) {
@@ -490,7 +498,13 @@ public class LauncherBackAnimationController {
     }
 
     private void setBlur(int blurRadius) {
+        if (mLastAppliedBlurRadius >= 0
+                && Math.abs(blurRadius - mLastAppliedBlurRadius) < MIN_BLUR_RADIUS_DELTA_PX
+                && blurRadius != 0 && blurRadius != mMaxBlurRadius) {
+            return;
+        }
         mTransaction.setBackgroundBlurRadius(mScrimLayer, blurRadius);
+        mLastAppliedBlurRadius = blurRadius;
     }
 
     /** Transform the target window to match the target rect. */
@@ -501,7 +515,7 @@ public class LauncherBackAnimationController {
         mTransformMatrix.postTranslate(targetRect.left, targetRect.top);
 
         if (mBackTarget.leash.isValid()) {
-            mTransaction.setMatrix(mBackTarget.leash, mTransformMatrix, new float[9]);
+            mTransaction.setMatrix(mBackTarget.leash, mTransformMatrix, mMatrixValues);
             mTransaction.setWindowCrop(mBackTarget.leash, mStartRect);
             mTransaction.setCornerRadius(mBackTarget.leash, cornerRadius);
         }
@@ -597,6 +611,7 @@ public class LauncherBackAnimationController {
             mLauncher.getDepthController().pauseBlursOnWindows(false);
         }
         mLastBlurRadius = 0;
+        mLastAppliedBlurRadius = -1;
     }
 
     private void startTransitionAnimations(BackAnimState backAnim) {

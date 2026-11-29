@@ -77,6 +77,7 @@ public final class NothingWorkspaceAnimation {
     private float mDepthValue;
     private float mSysUiValue;
     private long mAnimationId;
+    private boolean mOpening;
     private boolean mRevealing;
     private boolean mDestroyed;
     private final StateListener<LauncherState> mStateListener = new StateListener<>() {
@@ -114,7 +115,7 @@ public final class NothingWorkspaceAnimation {
             updateBlur(value);
         });
         mDepth.addEndListener((animation, canceled, value, velocity) -> {
-            if (!canceled) removeBlur();
+            if (!canceled && !mOpening) removeBlur();
         });
         mSysUi = spring(launcher.getRootView().getSysUiScrim().getSysUIProgress(),
                 AnimatedFloat.VALUE, NothingAppAnimation.SYS_UI_STIFFNESS, 0.001f);
@@ -126,7 +127,12 @@ public final class NothingWorkspaceAnimation {
 
     public AnimatorSet createRevealAnimation(RectFSpringAnim sibling, RectF target,
             boolean fade, boolean blur) {
-        return animation(() -> reveal(sibling, target, fade, blur));
+        return createRevealAnimation(sibling, target, fade, blur, false);
+    }
+
+    public AnimatorSet createRevealAnimation(RectFSpringAnim sibling, RectF target,
+            boolean fade, boolean blur, boolean scrimHandlesBlur) {
+        return animation(() -> reveal(sibling, target, fade, blur, scrimHandlesBlur));
     }
 
     public AnimatorSet createOpeningAnimation(boolean scrimHandlesBlur) {
@@ -179,15 +185,22 @@ public final class NothingWorkspaceAnimation {
             @Override
             public void onAnimationCancel(Animator animation) {
                 mCanceled = true;
-                if (mId == mAnimationId) reset();
+                if (mId == mAnimationId && !mRevealing) {
+                    cancelToHome();
+                }
             }
         });
         return set;
     }
 
+    public void detachCurrentAnimation() {
+        mAnimationId++;
+    }
+
     public void open(boolean scrimHandlesBlur) {
         if (mDestroyed || CosAppAnimation.isEnabled(mLauncher)) return;
         mAnimationId++;
+        mOpening = true;
         mRevealing = false;
         mSibling = null;
         mTarget = null;
@@ -223,8 +236,14 @@ public final class NothingWorkspaceAnimation {
     }
 
     public void reveal(RectFSpringAnim sibling, RectF target, boolean fade, boolean blur) {
+        reveal(sibling, target, fade, blur, false);
+    }
+
+    public void reveal(RectFSpringAnim sibling, RectF target, boolean fade, boolean blur,
+            boolean scrimHandlesBlur) {
         if (mDestroyed || CosAppAnimation.isEnabled(mLauncher)) return;
         mAnimationId++;
+        mOpening = false;
         mRevealing = true;
         if (mLauncher.getWorkspace().isPageInTransition()) {
             reset();
@@ -249,6 +268,7 @@ public final class NothingWorkspaceAnimation {
                 !fade ? alpha : alpha != 1f || running
                         ? alpha : NothingAppAnimation.WORKSPACE_MIN_ALPHA);
         mHotseat.setValues(mWorkspace.currentScale(), mWorkspace.currentAlpha());
+        mDepthValue = depth;
         mLauncher.getDepthController().stateDepth.setValue(depth);
         mLauncher.getWorkspace().setPivotToScaleWithSelf(mLauncher.getHotseat());
         mSibling = sibling;
@@ -256,7 +276,7 @@ public final class NothingWorkspaceAnimation {
         if (target != null) mOriginalTarget.set(target);
         mWorkspace.animate(1f, 1f);
         mHotseat.animate(1f, 1f);
-        if (blur) animateDepth(false, false);
+        if (blur) animateDepth(false, scrimHandlesBlur);
         mLauncher.getRootView().getSysUiScrim().getSysUIMultiplier().updateValue(1f);
         mLauncher.getRootView().getSysUiScrim().getSysUIProgress().updateValue(sysUi);
         retarget(mSysUi, NothingAppAnimation.SYS_UI_STIFFNESS, 1f);
@@ -277,7 +297,9 @@ public final class NothingWorkspaceAnimation {
 
     private void animateDepth(boolean opening, boolean scrimHandlesBlur) {
         boolean blur = LauncherPrefs.APP_LAUNCH_BLUR_ENABLED.get(mLauncher);
-        if (!opening && blur && BlurUtils.supportsBlursOnWindows() && mBlurLayer == null) {
+        if (scrimHandlesBlur || !blur) {
+            removeBlurLayer();
+        } else if (!opening && BlurUtils.supportsBlursOnWindows() && mBlurLayer == null) {
             var root = mLauncher.getDragLayer().getViewRootImpl();
             SurfaceControl parent = root == null ? null : root.getSurfaceControl();
             if (parent != null && parent.isValid()) {
@@ -292,12 +314,19 @@ public final class NothingWorkspaceAnimation {
             mLauncher.getDepthController().pauseBlursOnWindows(true);
             mOwnsBlurPause = true;
         }
-        float target = opening ? BACKGROUND_APP.getDepth(mLauncher) : NORMAL.getDepth(mLauncher);
+        float backgroundDepth = BACKGROUND_APP.getDepth(mLauncher);
+        float target = opening ? backgroundDepth : NORMAL.getDepth(mLauncher);
         if (!opening && !mDepth.isRunning()
                 && mLauncher.getDepthController().stateDepth.getValue() == target) {
-            mLauncher.getDepthController().stateDepth.setValue(BACKGROUND_APP.getDepth(mLauncher));
+            mDepthValue = backgroundDepth;
+            mLauncher.getDepthController().stateDepth.setValue(backgroundDepth);
         }
-        retarget(mDepth, NothingAppAnimation.DEPTH_STIFFNESS, target);
+        if (mBlurLayer != null) {
+            updateBlur(mDepth.isRunning() ? mDepthValue
+                    : mLauncher.getDepthController().stateDepth.getValue());
+        }
+        retarget(mDepth, opening ? NothingAppAnimation.OPEN_DEPTH_STIFFNESS
+                : NothingAppAnimation.DEPTH_STIFFNESS, target);
     }
 
     private void updateBlur(float depth) {
@@ -330,7 +359,7 @@ public final class NothingWorkspaceAnimation {
         }
     }
 
-    private void removeBlur() {
+    private void removeBlurLayer() {
         if (mBlurLayer != null) {
             if (mBlurLayer.isValid()) {
                 try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
@@ -338,7 +367,12 @@ public final class NothingWorkspaceAnimation {
                 }
             }
             mBlurLayer = null;
+            mLastBlur = -1;
         }
+    }
+
+    private void removeBlur() {
+        removeBlurLayer();
         if (mOwnsBlurPause) {
             mLauncher.getDepthController().pauseBlursOnWindows(false);
             mOwnsBlurPause = false;
@@ -350,12 +384,37 @@ public final class NothingWorkspaceAnimation {
                 || mHotseat.isRunning() || mDepth.isRunning() || mSysUi.isRunning()))) reset();
     }
 
+    private void cancelToHome() {
+        if (mDestroyed) return;
+        mAnimationId++;
+        mOpening = false;
+        mRevealing = true;
+        mSibling = null;
+        mTarget = null;
+        mWorkspace.animate(1f, 1f);
+        mHotseat.animate(1f, 1f);
+        retarget(mDepth, NothingAppAnimation.DEPTH_STIFFNESS, NORMAL.getDepth(mLauncher));
+        if (!mDepth.isRunning()) removeBlur();
+        retarget(mSysUi, NothingAppAnimation.SYS_UI_STIFFNESS, 1f);
+    }
+
+    public void onActivityStopped() {
+        boolean keepBackgroundDepth = mOpening
+                && mLauncher.getStateManager().getState() == NORMAL;
+        reset(true, keepBackgroundDepth);
+    }
+
     public void reset() {
-        reset(true);
+        reset(true, false);
     }
 
     private void reset(boolean applyState) {
+        reset(applyState, false);
+    }
+
+    private void reset(boolean applyState, boolean keepBackgroundDepth) {
         mAnimationId++;
+        mOpening = false;
         mRevealing = false;
         mSibling = null;
         mTarget = null;
@@ -371,7 +430,14 @@ public final class NothingWorkspaceAnimation {
             LauncherState state = mLauncher.getStateManager().getState();
             mWorkspace.setValues(state.getWorkspaceScaleAndTranslation(mLauncher).scale, 1f);
             mHotseat.setValues(state.getHotseatScaleAndTranslation(mLauncher).scale, 1f);
-            mLauncher.getDepthController().setState(state);
+            if (keepBackgroundDepth) {
+                float backgroundDepth = BACKGROUND_APP.getDepth(mLauncher);
+                mDepthValue = backgroundDepth;
+                mLauncher.getDepthController().stateDepth.setValue(backgroundDepth);
+            } else {
+                mDepthValue = state.getDepth(mLauncher);
+                mLauncher.getDepthController().setState(state);
+            }
             mLauncher.getRootView().getSysUiScrim().getSysUIProgress().updateValue(
                     state.hasFlag(FLAG_HAS_SYS_UI_SCRIM) ? 1f : 0f);
         }

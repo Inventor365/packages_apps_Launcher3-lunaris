@@ -48,9 +48,15 @@ import com.android.quickstep.views.RecentsView;
 public final class CosWorkspaceRevealAnim {
     private final AnimatorSet mAnimators = new AnimatorSet();
     private boolean mPrepared;
+    private boolean mCancelled;
 
     public CosWorkspaceRevealAnim(QuickstepLauncher launcher, RectFSpringAnim sibling,
             RectF target, boolean fade, boolean blur) {
+        this(launcher, sibling, target, fade, blur, false);
+    }
+
+    public CosWorkspaceRevealAnim(QuickstepLauncher launcher, RectFSpringAnim sibling,
+            RectF target, boolean fade, boolean blur, boolean scrimHandlesBlur) {
         View workspace = launcher.getWorkspace();
         View hotseat = launcher.getHotseat();
         float startScale = workspace.getScaleX() == 1f
@@ -90,12 +96,17 @@ public final class CosWorkspaceRevealAnim {
         });
 
         DepthController depth = launcher.getDepthController();
-        boolean contentBlur = blur && LauncherPrefs.APP_LAUNCH_BLUR_ENABLED.get(launcher);
+        float backgroundDepth = BACKGROUND_APP.getDepth(launcher);
+        float normalDepth = NORMAL.getDepth(launcher);
+        float currentDepth = depth.getCurrentWallpaperDepth(backgroundDepth);
+        float startDepth = currentDepth > normalDepth ? currentDepth : backgroundDepth;
+        boolean contentBlur = blur && !scrimHandlesBlur
+                && LauncherPrefs.APP_LAUNCH_BLUR_ENABLED.get(launcher);
         int blurRadius = contentBlur ? launcher.getResources().getDimensionPixelSize(
                 R.dimen.max_depth_blur_radius_enhanced) : 0;
         if (blur) {
             content.addFloat(depth.stateDepth, MULTI_PROPERTY_VALUE,
-                    BACKGROUND_APP.getDepth(launcher), NORMAL.getDepth(launcher),
+                    startDepth, normalDepth,
                     CosAppAnimation.REVEAL);
             if (contentBlur) {
                 ValueAnimator blurAnimator = ValueAnimator.ofFloat(blurRadius, 0f);
@@ -104,8 +115,8 @@ public final class CosWorkspaceRevealAnim {
                         depth.setAppAnimationBlur((Float) value.getAnimatedValue()));
                 content.add(blurAnimator);
             }
-            mAnimators.play(depth.animateAppWallpaperDepth(BACKGROUND_APP.getDepth(launcher),
-                    NORMAL.getDepth(launcher), CosAppAnimation.WALLPAPER_CLOSE_DURATION,
+            mAnimators.play(depth.animateAppWallpaperDepth(startDepth,
+                    normalDepth, CosAppAnimation.WALLPAPER_CLOSE_DURATION,
                     CosAppAnimation.WALLPAPER_CLOSE)).after(prepare);
         }
         content.addFloat(launcher.getDragLayer().getWorkspaceDragScrim(), SCRIM_PROGRESS,
@@ -140,7 +151,7 @@ public final class CosWorkspaceRevealAnim {
                 launcher.getWorkspace().setPivotToScaleWithSelf(hotseat);
                 if (blur) {
                     depth.pauseBlursOnWindows(true);
-                    depth.stateDepth.setValue(BACKGROUND_APP.getDepth(launcher));
+                    depth.stateDepth.setValue(startDepth);
                 }
                 if (contentBlur) depth.setAppAnimationBlur(blurRadius);
                 launcher.addEventCallback(EVENT_DESTROYED, destroyCallback);
@@ -156,6 +167,11 @@ public final class CosWorkspaceRevealAnim {
             }
         });
         mAnimators.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                mCancelled = true;
+            }
+
             @Override
             public void onAnimationEnd(Animator animation) {
                 if (!mPrepared) return;
@@ -178,7 +194,10 @@ public final class CosWorkspaceRevealAnim {
                 Animations.Companion.setOngoingAnimation(hotseat, null);
                 depth.setAppAnimationBlur(-1f);
                 depth.pauseBlursOnWindows(false);
-                depth.stateDepth.setValue(launcher.getStateManager().getState().getDepth(launcher));
+                if (!mCancelled) {
+                    depth.stateDepth.setValue(
+                            launcher.getStateManager().getState().getDepth(launcher));
+                }
             }
         });
     }

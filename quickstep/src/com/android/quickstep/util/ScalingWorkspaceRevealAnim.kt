@@ -197,7 +197,12 @@ class ScalingWorkspaceRevealAnim(
             if (blurLayer != null || !playAppLaunchBlur) {
                 depthController?.pauseBlursOnWindows(true)
             }
-            depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
+            val backgroundDepth = LauncherState.BACKGROUND_APP.getDepth(launcher)
+            val normalDepth = LauncherState.NORMAL.getDepth(launcher)
+            val currentDepth =
+                depthController?.getCurrentWallpaperDepth(backgroundDepth) ?: backgroundDepth
+            depthController?.stateDepth?.value =
+                if (currentDepth > normalDepth) currentDepth else backgroundDepth
             depthController?.setStateWithAnimation(
                 LauncherState.NORMAL,
                 transitionConfig,
