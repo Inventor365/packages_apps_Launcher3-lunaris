@@ -44,11 +44,22 @@ final class SmartspaceBluetoothController {
     private final Consumer<List<SmartspaceCard>> mListener;
     private final Map<BluetoothDevice, DeviceState> mDevices = new LinkedHashMap<>();
     private boolean mActive;
+    private int mScanGeneration;
 
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            refresh();
+            if (!mActive) return;
+            String action = intent.getAction();
+            if (BluetoothDevice.ACTION_NAME_CHANGED.equals(action)
+                    || BluetoothDevice.ACTION_ALIAS_CHANGED.equals(action)
+                    || BluetoothDevice.ACTION_BATTERY_LEVEL_CHANGED.equals(action)) {
+                DeviceState state = mDevices.get(intent.getParcelableExtra(
+                        BluetoothDevice.EXTRA_DEVICE, BluetoothDevice.class));
+                if (state != null) refreshDetails(state);
+            } else {
+                refresh();
+            }
         }
     };
 
@@ -57,8 +68,20 @@ final class SmartspaceBluetoothController {
                 if (!mActive) return;
                 DeviceState state = mDevices.get(device);
                 if (state == null) return;
-                if (key == BluetoothDevice.METADATA_MAIN_ICON) loadImage(state, true);
-                publish();
+                switch (key) {
+                    case BluetoothDevice.METADATA_MAIN_ICON -> {
+                        loadImage(state, decodeMetadata(value), true);
+                        updateCard(state);
+                    }
+                    case BluetoothDevice.METADATA_MAIN_BATTERY,
+                            BluetoothDevice.METADATA_MAIN_CHARGING,
+                            BluetoothDevice.METADATA_UNTETHERED_LEFT_BATTERY,
+                            BluetoothDevice.METADATA_UNTETHERED_LEFT_CHARGING,
+                            BluetoothDevice.METADATA_UNTETHERED_RIGHT_BATTERY,
+                            BluetoothDevice.METADATA_UNTETHERED_RIGHT_CHARGING,
+                            BluetoothDevice.METADATA_UNTETHERED_CASE_BATTERY,
+                            BluetoothDevice.METADATA_UNTETHERED_CASE_CHARGING -> refreshDetails(state);
+                }
             };
 
     SmartspaceBluetoothController(Context context, Consumer<List<SmartspaceCard>> listener) {
@@ -95,6 +118,16 @@ final class SmartspaceBluetoothController {
 
     private void refresh() {
         if (!mActive) return;
+        int generation = ++mScanGeneration;
+        UI_HELPER_EXECUTOR.execute(() -> {
+            Set<BluetoothDevice> connected = connectedDevices();
+            MAIN_EXECUTOR.execute(() -> {
+                if (mActive && mScanGeneration == generation) updateDevices(connected);
+            });
+        });
+    }
+
+    private Set<BluetoothDevice> connectedDevices() {
         Set<BluetoothDevice> connected = new HashSet<>();
         try {
             if (mAdapter.isEnabled()) {
@@ -105,8 +138,16 @@ final class SmartspaceBluetoothController {
         } catch (RuntimeException e) {
             Log.w(TAG, "Cannot query connected Bluetooth devices", e);
         }
+        return connected;
+    }
+
+    private void updateDevices(Set<BluetoothDevice> connected) {
+        boolean removed = false;
         for (BluetoothDevice device : new ArrayList<>(mDevices.keySet())) {
-            if (!connected.contains(device)) unwatch(mDevices.remove(device));
+            if (!connected.contains(device)) {
+                unwatch(mDevices.remove(device));
+                removed = true;
+            }
         }
         List<BluetoothDevice> ordered = new ArrayList<>(connected);
         ordered.sort(Comparator.comparing(BluetoothDevice::getAddress));
@@ -123,10 +164,11 @@ final class SmartspaceBluetoothController {
                 } catch (RuntimeException e) {
                     Log.w(TAG, "Cannot observe Fast Pair metadata", e);
                 }
+                readInitialImage(state);
+                refreshDetails(state);
             }
-            loadImage(state, false);
         }
-        publish();
+        if (removed) publish();
     }
 
     private void unwatch(DeviceState state) {
@@ -144,40 +186,81 @@ final class SmartspaceBluetoothController {
         if (!mActive) return;
         List<SmartspaceCard> cards = new ArrayList<>();
         for (DeviceState state : mDevices.values()) {
-            BluetoothDevice device = state.device;
-            try {
-                String name = device.getAlias();
-                if (TextUtils.isEmpty(name)) name = mContext.getString(
-                        R.string.smartspace_bluetooth_device);
-                List<String> batteries = new ArrayList<>();
-                addBattery(batteries, device, BluetoothDevice.METADATA_UNTETHERED_LEFT_BATTERY,
-                        BluetoothDevice.METADATA_UNTETHERED_LEFT_CHARGING,
-                        R.string.smartspace_bluetooth_left_battery);
-                addBattery(batteries, device, BluetoothDevice.METADATA_UNTETHERED_RIGHT_BATTERY,
-                        BluetoothDevice.METADATA_UNTETHERED_RIGHT_CHARGING,
-                        R.string.smartspace_bluetooth_right_battery);
-                addBattery(batteries, device, BluetoothDevice.METADATA_UNTETHERED_CASE_BATTERY,
-                        BluetoothDevice.METADATA_UNTETHERED_CASE_CHARGING,
-                        R.string.smartspace_bluetooth_case_battery);
-                if (batteries.isEmpty()) {
-                    int level = batteryMetadata(device, BluetoothDevice.METADATA_MAIN_BATTERY);
-                    if (level < 0) level = device.getBatteryLevel();
-                    if (level >= 0 && level <= 100) {
-                        batteries.add(batteryText(level, R.string.smartspace_bluetooth_battery,
-                                metadata(device, BluetoothDevice.METADATA_MAIN_CHARGING)));
-                    }
-                }
-                cards.add(new SmartspaceCard("bluetooth_" + device.getAddress(),
-                        SmartspaceEvent.BLUETOOTH, name,
-                        mContext.getString(R.string.smartspace_bluetooth_connected),
-                        TextUtils.join(" · ", batteries), state.image, null,
-                        SmartspaceCard.action(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS), null),
-                        0));
-            } catch (RuntimeException e) {
-                Log.w(TAG, "Cannot read Bluetooth device", e);
-            }
+            if (state.card != null) cards.add(state.card);
         }
         mListener.accept(cards);
+    }
+
+    private void refreshDetails(DeviceState state) {
+        if (state.readingDetails) {
+            state.readAgain = true;
+            return;
+        }
+        state.readingDetails = true;
+        UI_HELPER_EXECUTOR.execute(() -> {
+            DeviceDetails details = readDetails(state.device);
+            MAIN_EXECUTOR.execute(() -> {
+                if (!mActive || mDevices.get(state.device) != state) return;
+                state.readingDetails = false;
+                state.details = details;
+                updateCard(state);
+                if (state.readAgain) {
+                    state.readAgain = false;
+                    refreshDetails(state);
+                }
+            });
+        });
+    }
+
+    private record DeviceDetails(String name, String batteries) {}
+
+    private DeviceDetails readDetails(BluetoothDevice device) {
+        try {
+            String name = device.getAlias();
+            if (TextUtils.isEmpty(name)) name = mContext.getString(
+                    R.string.smartspace_bluetooth_device);
+            List<String> batteries = new ArrayList<>();
+            addBattery(batteries, device, BluetoothDevice.METADATA_UNTETHERED_LEFT_BATTERY,
+                    BluetoothDevice.METADATA_UNTETHERED_LEFT_CHARGING,
+                    R.string.smartspace_bluetooth_left_battery);
+            addBattery(batteries, device, BluetoothDevice.METADATA_UNTETHERED_RIGHT_BATTERY,
+                    BluetoothDevice.METADATA_UNTETHERED_RIGHT_CHARGING,
+                    R.string.smartspace_bluetooth_right_battery);
+            addBattery(batteries, device, BluetoothDevice.METADATA_UNTETHERED_CASE_BATTERY,
+                    BluetoothDevice.METADATA_UNTETHERED_CASE_CHARGING,
+                    R.string.smartspace_bluetooth_case_battery);
+            if (batteries.isEmpty()) {
+                int level = batteryMetadata(device, BluetoothDevice.METADATA_MAIN_BATTERY);
+                if (level < 0) level = device.getBatteryLevel();
+                if (level >= 0 && level <= 100) {
+                    batteries.add(batteryText(level, R.string.smartspace_bluetooth_battery,
+                            metadata(device, BluetoothDevice.METADATA_MAIN_CHARGING)));
+                }
+            }
+            return new DeviceDetails(name, TextUtils.join(" · ", batteries));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Cannot read Bluetooth device", e);
+            return null;
+        }
+    }
+
+    private void updateCard(DeviceState state) {
+        DeviceDetails details = state.details;
+        SmartspaceCard previous = state.card;
+        if (details == null) {
+            if (previous == null) return;
+            state.card = null;
+        } else {
+            if (previous != null && previous.icon == state.image
+                    && TextUtils.equals(previous.title, details.name())
+                    && TextUtils.equals(previous.details, details.batteries())) return;
+            state.card = new SmartspaceCard("bluetooth_" + state.device.getAddress(),
+                    SmartspaceEvent.BLUETOOTH, details.name(),
+                    mContext.getString(R.string.smartspace_bluetooth_connected),
+                    details.batteries(), state.image, null,
+                    SmartspaceCard.action(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS), null), 0);
+        }
+        publish();
     }
 
     private void addBattery(List<String> items, BluetoothDevice device, int batteryKey,
@@ -197,6 +280,7 @@ final class SmartspaceBluetoothController {
     }
 
     static int parseBattery(String value) {
+        if (TextUtils.isEmpty(value)) return -1;
         try {
             int level = Integer.parseInt(value);
             return level >= 0 && level <= 100 ? level : -1;
@@ -207,20 +291,36 @@ final class SmartspaceBluetoothController {
 
     private static String metadata(BluetoothDevice device, int key) {
         try {
-            byte[] value = device.getMetadata(key);
-            return value == null ? null : new String(value, StandardCharsets.UTF_8).trim();
+            return decodeMetadata(device.getMetadata(key));
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    private void loadImage(DeviceState state, boolean force) {
-        String value = metadata(state.device, BluetoothDevice.METADATA_MAIN_ICON);
+    private static String decodeMetadata(byte[] value) {
+        return value == null ? null : new String(value, StandardCharsets.UTF_8).trim();
+    }
+
+    private void readInitialImage(DeviceState state) {
+        int generation = state.imageGeneration;
+        UI_HELPER_EXECUTOR.execute(() -> {
+            String uri = metadata(state.device, BluetoothDevice.METADATA_MAIN_ICON);
+            MAIN_EXECUTOR.execute(() -> {
+                if (!mActive || mDevices.get(state.device) != state
+                        || state.imageGeneration != generation) return;
+                loadImage(state, uri, false);
+                updateCard(state);
+            });
+        });
+    }
+
+    private void loadImage(DeviceState state, String value, boolean force) {
         Uri uri = TextUtils.isEmpty(value) ? null : Uri.parse(value);
         if (uri != null && !"content".equals(uri.getScheme())
                 && !"android.resource".equals(uri.getScheme())) uri = null;
         boolean sameUri = Objects.equals(uri, state.imageUri);
-        if (!force && sameUri && (state.imageLoading || state.image != null)) return;
+        if (!force && sameUri && (state.imageLoading
+                || (state.image != null && state.imageAttempts == 0))) return;
         if (state.imageRetry != null) {
             mHandler.removeCallbacks(state.imageRetry);
             state.imageRetry = null;
@@ -260,16 +360,21 @@ final class SmartspaceBluetoothController {
                 if (!mActive || mDevices.get(state.device) != state
                         || state.imageGeneration != generation) return;
                 state.imageLoading = false;
-                if (result != null) state.image = result;
+                if (result != null) {
+                    state.image = result;
+                    state.imageAttempts = 0;
+                }
                 if (result == null && state.imageAttempts <= IMAGE_RETRY_DELAYS.length) {
                     state.imageRetry = () -> {
                         state.imageRetry = null;
-                        if (mActive && mDevices.get(state.device) == state) loadImage(state, false);
+                        if (mActive && mDevices.get(state.device) == state) {
+                            loadImage(state, imageUri.toString(), false);
+                        }
                     };
                     mHandler.postDelayed(state.imageRetry,
                             IMAGE_RETRY_DELAYS[state.imageAttempts - 1]);
                 }
-                publish();
+                updateCard(state);
             });
         });
     }
@@ -298,6 +403,10 @@ final class SmartspaceBluetoothController {
 
     private static final class DeviceState {
         final BluetoothDevice device;
+        DeviceDetails details;
+        SmartspaceCard card;
+        boolean readingDetails;
+        boolean readAgain;
         boolean watching;
         Uri imageUri;
         Icon image;

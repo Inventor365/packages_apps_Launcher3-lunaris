@@ -45,7 +45,9 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -54,6 +56,7 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
         MediaSessionManagerHelper.MediaMetadataListener {
     private static final String TAG = "LauncherSmartspace";
     private static final String FLASHLIGHT_ENABLED = "flashlight_enabled";
+    private static final Uri FLASHLIGHT_URI = Settings.Secure.getUriFor(FLASHLIGHT_ENABLED);
     private static final long EVENT_WINDOW = DateUtils.HOUR_IN_MILLIS;
     private static final SmartspaceEvent[] LOCAL_ORDER = {
             SmartspaceEvent.FLASHLIGHT, SmartspaceEvent.CALENDAR, SmartspaceEvent.ALARMS,
@@ -66,6 +69,9 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
     private final EnumMap<SmartspaceEvent, SmartspaceCard> mLocal =
             new EnumMap<>(SmartspaceEvent.class);
     private final List<SmartspaceTarget> mTargets = new ArrayList<>();
+    private final Map<SmartspaceTarget, SmartspaceCard> mTargetCards = new IdentityHashMap<>();
+    private CalendarEvent mCalendarEvent;
+    private long mCalendarRefreshAt = Long.MAX_VALUE;
     private final Runnable mPublish = this::publish;
     private final Runnable mQueryCalendar = this::queryCalendar;
     private SmartspaceSession mSession;
@@ -81,6 +87,7 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
     private boolean mReceiverRegistered;
     private boolean mObserverRegistered;
     private int mGeneration;
+    private int mAlarmRequest;
 
     SmartspaceController(Context context, Consumer<List<SmartspaceCard>> listener) {
         mContext = context.getApplicationContext();
@@ -91,9 +98,16 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
         @Override
         public void onReceive(Context context, Intent intent) {
             if (!mActive) return;
-            if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
+            String action = intent.getAction();
+            if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
                 updateBattery(intent);
+            } else if (Intent.ACTION_TIME_TICK.equals(action)) {
+                updateCalendarCard();
+            } else if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(action)) {
+                updateAlarm();
             } else {
+                mTargetCards.clear();
+                updateCalendarCard();
                 updateAlarm();
                 scheduleCalendarQuery();
             }
@@ -105,11 +119,13 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
         @Override
         public void onChange(boolean selfChange, Uri uri) {
             if (!mActive) return;
-            updateFlashlight();
+            if (uri == null || FLASHLIGHT_URI.equals(uri)) {
+                updateFlashlight();
+                publish();
+            }
             if (uri == null || CalendarContract.AUTHORITY.equals(uri.getAuthority())) {
                 scheduleCalendarQuery();
             }
-            publish();
         }
     };
 
@@ -142,7 +158,7 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
         }
         if (SmartspaceEvent.FLASHLIGHT.isEnabled(mContext)) {
             mContext.getContentResolver().registerContentObserver(
-                    Settings.Secure.getUriFor(FLASHLIGHT_ENABLED), false, mObserver);
+                    FLASHLIGHT_URI, false, mObserver);
             mObserverRegistered = true;
             updateFlashlight();
         }
@@ -186,6 +202,7 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
         if (!mActive) return;
         mActive = false;
         mGeneration++;
+        mAlarmRequest++;
         if (mCalendarQuery != null) {
             mCalendarQuery.cancel();
             mCalendarQuery = null;
@@ -211,6 +228,9 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
         disconnectSession();
         mTargets.clear();
         mLocal.clear();
+        mTargetCards.clear();
+        mCalendarEvent = null;
+        mCalendarRefreshAt = Long.MAX_VALUE;
     }
 
     private void connectSession() {
@@ -229,6 +249,7 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
             mSession = session;
             mSessionListener = targets -> {
                 if (!mActive || mSession != session) return;
+                mTargetCards.clear();
                 mTargets.clear();
                 mTargets.addAll(targets);
                 publish();
@@ -280,7 +301,16 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
     private void publish() {
         if (!mActive) return;
         long now = System.currentTimeMillis();
-        long nextUpdate = Long.MAX_VALUE;
+        if (now >= mCalendarRefreshAt) scheduleCalendarQuery();
+        long nextUpdate = mCalendarRefreshAt;
+        if (mCalendarEvent != null) {
+            long visibleFrom = mCalendarEvent.begin() - EVENT_WINDOW;
+            if (visibleFrom > now) {
+                nextUpdate = Math.min(nextUpdate, visibleFrom);
+            } else if (mCalendarEvent.end() > now && !mLocal.containsKey(SmartspaceEvent.CALENDAR)) {
+                updateCalendarCard();
+            }
+        }
         List<SmartspaceCard> cards = new ArrayList<>(mClockCards);
         cards.addAll(mBluetoothCards);
         Set<SmartspaceEvent> provided = new HashSet<>();
@@ -294,13 +324,24 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
                     .anyMatch(card -> card.id.startsWith("clock_stopwatch_"))) continue;
             if (!mBluetoothCards.isEmpty()
                     && feature == SmartspaceTarget.FEATURE_PAIRED_DEVICE_STATE) continue;
-            SmartspaceCard card;
-            try {
-                card = SmartspaceCard.fromTarget(mContext, target);
-            } catch (RuntimeException e) {
-                Log.w(TAG, "Cannot read Smartspace target", e);
+            if (target.getCreationTimeMillis() > now) {
+                nextUpdate = Math.min(nextUpdate, target.getCreationTimeMillis());
                 continue;
             }
+            if (target.getExpiryTimeMillis() > 0 && target.getExpiryTimeMillis() <= now) continue;
+            if (target.getExpiryTimeMillis() > now) {
+                nextUpdate = Math.min(nextUpdate, target.getExpiryTimeMillis());
+            }
+            if (!mTargetCards.containsKey(target)) {
+                SmartspaceCard parsed = null;
+                try {
+                    parsed = SmartspaceCard.fromTarget(mContext, target);
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "Cannot read Smartspace target", e);
+                }
+                mTargetCards.put(target, parsed);
+            }
+            SmartspaceCard card = mTargetCards.get(target);
             if (card != null && ids.add(card.id)) {
                 cards.add(card);
                 if (card.event != SmartspaceEvent.WEATHER
@@ -308,16 +349,15 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
                     provided.add(card.event);
                 }
             }
-            if (target.getCreationTimeMillis() > now) {
-                nextUpdate = Math.min(nextUpdate, target.getCreationTimeMillis());
-            }
-            if (target.getExpiryTimeMillis() > now) {
-                nextUpdate = Math.min(nextUpdate, target.getExpiryTimeMillis());
-            }
         }
         for (SmartspaceEvent event : LOCAL_ORDER) {
             SmartspaceCard card = mLocal.get(event);
             if (card == null) continue;
+            if (event == SmartspaceEvent.ALARMS
+                    && card.expiresAt - 12 * DateUtils.HOUR_IN_MILLIS > now) {
+                nextUpdate = Math.min(nextUpdate, card.expiresAt - 12 * DateUtils.HOUR_IN_MILLIS);
+                continue;
+            }
             if (!provided.contains(card.event) && card.event.isEnabled(mContext)
                     && (card.expiresAt <= 0 || card.expiresAt > now)) {
                 cards.add(card);
@@ -375,11 +415,20 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
 
     private void updateAlarm() {
         if (!SmartspaceEvent.ALARMS.isEnabled(mContext)) return;
-        AlarmManager manager = mContext.getSystemService(AlarmManager.class);
-        AlarmManager.AlarmClockInfo alarm = manager == null ? null : manager.getNextAlarmClock();
-        long now = System.currentTimeMillis();
-        if (alarm != null && alarm.getTriggerTime() > now
-                && alarm.getTriggerTime() <= now + 12 * DateUtils.HOUR_IN_MILLIS) {
+        int request = ++mAlarmRequest;
+        UI_HELPER_EXECUTOR.execute(() -> {
+            AlarmManager manager = mContext.getSystemService(AlarmManager.class);
+            AlarmManager.AlarmClockInfo alarm = manager == null ? null : manager.getNextAlarmClock();
+            mHandler.post(() -> {
+                if (!mActive || request != mAlarmRequest) return;
+                setAlarmCard(alarm);
+                publish();
+            });
+        });
+    }
+
+    private void setAlarmCard(AlarmManager.AlarmClockInfo alarm) {
+        if (alarm != null && alarm.getTriggerTime() > System.currentTimeMillis()) {
             String time = DateFormat.getTimeFormat(mContext).format(new Date(alarm.getTriggerTime()));
             mLocal.put(SmartspaceEvent.ALARMS,
                     new SmartspaceCard("local_alarm_" + alarm.getTriggerTime(),
@@ -428,7 +477,12 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
     }
 
     private void scheduleCalendarQuery() {
+        mCalendarRefreshAt = Long.MAX_VALUE;
         if (!SmartspaceEvent.CALENDAR.isEnabled(mContext)) return;
+        if (mCalendarQuery != null) {
+            mCalendarQuery.cancel();
+            mCalendarQuery = null;
+        }
         mHandler.removeCallbacks(mQueryCalendar);
         mHandler.postDelayed(mQueryCalendar, 150);
     }
@@ -436,31 +490,69 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
     private void queryCalendar() {
         if (!mActive) return;
         if (!CalendarProvider.hasPermission(mContext)) {
+            mCalendarEvent = null;
             mLocal.remove(SmartspaceEvent.CALENDAR);
             publish();
             return;
         }
-        if (mCalendarQuery != null) mCalendarQuery.cancel();
         CancellationSignal cancellation = new CancellationSignal();
         mCalendarQuery = cancellation;
         int generation = mGeneration;
         UI_HELPER_EXECUTOR.execute(() -> {
-            SmartspaceCard card = readCalendar(cancellation);
+            long now = System.currentTimeMillis();
+            CalendarEvent event = null;
+            long refreshAt = now + EVENT_WINDOW;
+            try {
+                event = readCalendar(cancellation, now);
+                if (event != null) refreshAt = event.end();
+            } catch (RuntimeException e) {
+                if (cancellation.isCanceled()) return;
+                Log.w(TAG, "Cannot read calendar", e);
+                refreshAt = now + DateUtils.MINUTE_IN_MILLIS;
+            }
+            CalendarEvent result = event;
+            long nextQuery = refreshAt;
             mHandler.post(() -> {
                 if (!mActive || generation != mGeneration || cancellation.isCanceled()) return;
                 mCalendarQuery = null;
-                if (card == null) mLocal.remove(SmartspaceEvent.CALENDAR);
-                else mLocal.put(SmartspaceEvent.CALENDAR, card);
+                mCalendarEvent = result;
+                mCalendarRefreshAt = nextQuery;
+                updateCalendarCard();
                 publish();
             });
         });
     }
 
-    private SmartspaceCard readCalendar(CancellationSignal cancellation) {
+    private record CalendarEvent(long id, String title, long begin, long end) {}
+
+    private void updateCalendarCard() {
+        CalendarEvent event = mCalendarEvent;
         long now = System.currentTimeMillis();
+        if (event == null || event.begin() > now + EVENT_WINDOW || event.end() <= now) {
+            mLocal.remove(SmartspaceEvent.CALENDAR);
+            return;
+        }
+        CharSequence time = DateUtils.getRelativeTimeSpanString(event.begin(), now,
+                DateUtils.MINUTE_IN_MILLIS);
+        String id = "local_calendar_" + event.id() + "_" + event.begin();
+        CharSequence title = TextUtils.isEmpty(event.title())
+                ? mContext.getText(R.string.smartspace_event_untitled) : event.title();
+        SmartspaceCard previous = mLocal.get(SmartspaceEvent.CALENDAR);
+        if (previous != null && previous.id.equals(id) && previous.expiresAt == event.end()
+                && TextUtils.equals(previous.title, title)
+                && TextUtils.equals(previous.subtitle, time)) {
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(
+                CalendarContract.Events.CONTENT_URI, event.id()));
+        mLocal.put(SmartspaceEvent.CALENDAR, new SmartspaceCard(id, SmartspaceEvent.CALENDAR,
+                title, time, null, null, SmartspaceCard.action(intent, null), event.end()));
+    }
+
+    private CalendarEvent readCalendar(CancellationSignal cancellation, long now) {
         Uri.Builder uri = CalendarContract.Instances.CONTENT_URI.buildUpon();
         ContentUris.appendId(uri, now);
-        ContentUris.appendId(uri, now + EVENT_WINDOW);
+        ContentUris.appendId(uri, now + 2 * EVENT_WINDOW);
         String[] projection = {CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE,
                 CalendarContract.Instances.BEGIN, CalendarContract.Instances.END};
         String selection = CalendarContract.Instances.VISIBLE + "=1 AND "
@@ -470,23 +562,13 @@ final class SmartspaceController implements QuickspaceController.OnDataListener,
                 + CalendarContract.Instances.STATUS + "!=" + CalendarContract.Events.STATUS_CANCELED;
         try (Cursor cursor = mContext.getContentResolver().query(uri.build(), projection,
                 selection, null, CalendarContract.Instances.BEGIN + " ASC", cancellation)) {
-            if (cursor == null) return null;
+            if (cursor == null) throw new IllegalStateException("Calendar provider unavailable");
             while (cursor.moveToNext()) {
                 long end = cursor.getLong(3);
                 if (end <= now) continue;
-                long id = cursor.getLong(0);
-                String title = cursor.getString(1);
-                CharSequence time = DateUtils.getRelativeTimeSpanString(cursor.getLong(2), now,
-                        DateUtils.MINUTE_IN_MILLIS);
-                Intent intent = new Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(
-                        CalendarContract.Events.CONTENT_URI, id));
-                return new SmartspaceCard("local_calendar_" + id + "_" + cursor.getLong(2),
-                        SmartspaceEvent.CALENDAR,
-                        TextUtils.isEmpty(title) ? mContext.getText(R.string.smartspace_event_untitled)
-                                : title, time, null, null, SmartspaceCard.action(intent, null), end);
+                return new CalendarEvent(cursor.getLong(0), cursor.getString(1),
+                        cursor.getLong(2), end);
             }
-        } catch (RuntimeException e) {
-            if (!cancellation.isCanceled()) Log.w(TAG, "Cannot read calendar", e);
         }
         return null;
     }

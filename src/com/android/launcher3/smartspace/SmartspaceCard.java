@@ -74,11 +74,6 @@ final class SmartspaceCard {
         SmartspaceEvent event = SmartspaceEvent.forFeature(target.getFeatureType());
         if (!event.isEnabled(context) || !Process.myUserHandle().equals(target.getUserHandle())
                 || target.getFeatureType() == SmartspaceTarget.FEATURE_STEP_DATE) return null;
-        long now = System.currentTimeMillis();
-        if (target.getCreationTimeMillis() > now
-                || (target.getExpiryTimeMillis() > 0 && target.getExpiryTimeMillis() <= now)) {
-            return null;
-        }
         SmartspaceAction header = target.getHeaderAction();
         SmartspaceAction base = target.getBaseAction();
         SmartspaceAction display = header != null && hasDisplayContent(header) ? header : base;
@@ -210,8 +205,6 @@ final class SmartspaceCard {
     static SubItemInfo allowedItem(Context context, SubItemInfo item,
             SmartspaceEvent targetEvent) {
         if (item == null || item.getLoggingInfo() == null) return item;
-        // Fast Pair publishes accessory battery/charging rows as part of the paired-device card.
-        // Do not hide those rows just because the separate phone-battery preference is disabled.
         if (targetEvent == SmartspaceEvent.BLUETOOTH) return item;
         int feature = item.getLoggingInfo().getFeatureType();
         return feature == SmartspaceTarget.FEATURE_UNDEFINED
