@@ -33,10 +33,7 @@ public final class CosAppAnimation {
 
     /** Use the framework Luminous spring solver, normalized to Pengu's measured duration. */
     public static Interpolator spring(float stiffness, float damping, long duration) {
-        SpringInterpolator spring = new SpringInterpolator(stiffness, damping, 0f);
-        double seconds = duration / 1000.0;
-        float end = spring.positionAt(seconds);
-        return progress -> spring.positionAt(Math.max(0f, Math.min(1f, progress)) * seconds) / end;
+        return SpringInterpolator.forDuration(stiffness, damping, duration);
     }
 
     public static float bounceDamping(float overshoot, float distance) {

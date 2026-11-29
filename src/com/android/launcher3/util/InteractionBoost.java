@@ -37,7 +37,7 @@ public final class InteractionBoost {
     private InteractionBoost() { }
 
     public static void requestForAnimation(View view) {
-        if (!ValueAnimator.areAnimatorsEnabled() || !view.isAttachedToWindow()) {
+        if (view == null || !ValueAnimator.areAnimatorsEnabled() || !view.isAttachedToWindow()) {
             return;
         }
         Luminous.notifyAnimationStart(view);
