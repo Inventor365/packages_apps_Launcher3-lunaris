@@ -53,6 +53,7 @@ import com.android.launcher3.views.FloatingIconView;
 import com.android.launcher3.views.FloatingView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.quickstep.util.ActiveGestureLog;
+import com.android.quickstep.util.FolderCoverCloseAnimation;
 import com.android.quickstep.util.LunarisBarAnimation;
 import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.cos.CosAppAnimation;
@@ -183,7 +184,55 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             return createWidgetHomeAnimationFactory((LauncherAppWidgetHostView) workspaceView,
                     isTargetTranslucent, runningTaskTarget);
         }
+        FolderCoverCloseAnimation cover = FolderCoverCloseAnimation.from(mContainer, workspaceView);
+        if (cover != null) {
+            return createFolderCoverHomeAnimationFactory(cover, targetTaskView, isTargetTranslucent);
+        }
         return createIconHomeAnimationFactory(workspaceView, targetTaskView, isTargetTranslucent);
+    }
+
+    private HomeAnimationFactory createFolderCoverHomeAnimationFactory(
+            FolderCoverCloseAnimation cover, @Nullable TaskView targetTaskView,
+            boolean isTargetTranslucent) {
+        float startRadius = QuickStepContract.getWindowCornerRadius(mContainer);
+        return new TargetedHomeAnimationFactory() {
+            @Override
+            public RectF getWindowTargetRect() {
+                return cover.bounds();
+            }
+
+            @Override
+            public boolean shouldUseCosCloseAnimation() {
+                return !isTargetTranslucent && targetTaskView == null && !mIsSwipingPipToHome
+                        && mRemoteTargetHandles.length == 1;
+            }
+
+            @Override
+            public boolean shouldCropWindowToTarget() {
+                return true;
+            }
+
+            @Override
+            public float getEndRadius(RectF cropRectF) {
+                return cover.cornerRadius();
+            }
+
+            @Override
+            protected float getWindowCornerRadius(float progress) {
+                return cover.getWindowCornerRadius(startRadius, progress);
+            }
+
+            @Override
+            protected float getWindowAlpha(float progress) {
+                return cover.getWindowAlpha(progress);
+            }
+
+            @Nullable
+            @Override
+            public TaskView getTargetTaskView() {
+                return targetTaskView;
+            }
+        };
     }
 
     private HomeAnimationFactory createIconHomeAnimationFactory(
@@ -243,7 +292,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             @Override
             public void setAnimation(RectFSpringAnim anim) {
                 super.setAnimation(anim);
-                mSiblingAnimation = anim;
                 mSiblingAnimation.addAnimatorListener(floatingIconView);
                 if (mContainer != null && mContainer.getHotseat() != null
                         && mContainer.getHotseat().isQsbView(workspaceView)) {
@@ -405,7 +453,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             @Override
             public void setAnimation(RectFSpringAnim anim) {
                 super.setAnimation(anim);
-                mSiblingAnimation = anim;
                 mSiblingAnimation.addAnimatorListener(floatingWidgetView);
                 floatingWidgetView.setOnTargetChangeListener(
                         mSiblingAnimation::onTargetPositionChanged);
@@ -487,15 +534,15 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                         "LauncherSwipeHandlerV2.finishRecentsControllerToHome"));
     }
 
-    private class FloatingViewHomeAnimationFactory extends LauncherHomeAnimationFactory {
-        private final FloatingView mFloatingView;
+    private abstract class TargetedHomeAnimationFactory extends LauncherHomeAnimationFactory {
         @Nullable
         protected RectFSpringAnim mSiblingAnimation;
 
-        FloatingViewHomeAnimationFactory(FloatingView floatingView) {
-            mFloatingView = floatingView;
+        @Override
+        public void setAnimation(RectFSpringAnim anim) {
+            super.setAnimation(anim);
+            mSiblingAnimation = anim;
         }
-
         @Override
         protected void playScalingRevealAnimation() {
             if (mContainer != null) {
@@ -507,6 +554,14 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 mContainer.getAppTransitionManager().getNothingWorkspaceAnimation().reveal(
                         mSiblingAnimation, getWindowTargetRect(), true, true);
             }
+        }
+    }
+
+    private class FloatingViewHomeAnimationFactory extends TargetedHomeAnimationFactory {
+        private final FloatingView mFloatingView;
+
+        FloatingViewHomeAnimationFactory(FloatingView floatingView) {
+            mFloatingView = floatingView;
         }
 
         @Override

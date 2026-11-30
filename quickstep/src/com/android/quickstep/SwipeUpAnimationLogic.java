@@ -198,6 +198,11 @@ public abstract class SwipeUpAnimationLogic implements
             return false;
         }
 
+        /** Whether the window should be cropped to the target aspect ratio during the animation. */
+        public boolean shouldCropWindowToTarget() {
+            return isWidget();
+        }
+
         public boolean shouldUseCosCloseAnimation() {
             return false;
         }
@@ -509,7 +514,7 @@ public abstract class SwipeUpAnimationLogic implements
             float endRadius = factory.getEndRadius(cropRectF);
             mEndRadius = factory.isQsb()
                     ? endRadius
-                    : (mNothingAnimation && !factory.isWidget()
+                    : (mNothingAnimation && !factory.shouldCropWindowToTarget()
                             ? endRadius * spring.getTargetRect().width() / Math.max(1f, cropRectF.width())
                             : endRadius);
 
@@ -555,15 +560,17 @@ public abstract class SwipeUpAnimationLogic implements
                         mAnimationFactory.update(currentRect, progress,
                                 mMatrix.mapRadius(cornerRadius), 0);
                     }
-                } else if (mAnimationFactory.isWidget()) {
+                } else if (mAnimationFactory.shouldCropWindowToTarget()) {
                     float scale = WidgetAnimationUtils.updateWindowCrop(mCropRectF,
                             mWindowCurrentRect, mMatrix, mWidgetCropRectF);
                     if (scale <= 0f) {
                         return;
                     }
                     mWidgetCropRectF.round(mCropRect);
-                    mAnimationFactory.update(currentRect, progress,
-                            mMatrix.mapRadius(cornerRadius), 0);
+                    if (mAnimationFactory.isWidget()) {
+                        mAnimationFactory.update(currentRect, progress,
+                                mMatrix.mapRadius(cornerRadius), 0);
+                    }
                     float windowRadius = mAnimationFactory.getWindowCornerRadius(progress);
                     if (windowRadius >= 0f) {
                         cornerRadius = windowRadius / scale;

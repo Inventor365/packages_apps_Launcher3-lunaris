@@ -414,6 +414,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         Utilities.scaleRectAboutCenter(outBounds, ICON_OVERLAP_FACTOR);
     }
 
+    public void getCoverBounds(RectF outBounds) {
+        mPreviewItemManager.recomputePreviewDrawingParams();
+        mBackground.getScaledBounds(outBounds);
+    }
+
     public void getPreviewBackgroundPath(Path outPath) {
         mPreviewItemManager.recomputePreviewDrawingParams();
         mBackground.getDrawnShapePath(outPath);
@@ -744,7 +749,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private final class PreviewItemLaunchSource extends BubbleTextView {
 
         @Nullable
-        private ItemInfo mItem;
+        private ItemInfo mPreviewItem;
         private boolean mIsAppCloseSource;
 
         PreviewItemLaunchSource(Context context) {
@@ -757,10 +762,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             setVisibility(INVISIBLE);
         }
 
-        void prepare(ItemInfo item, RectF bounds) {
+        void prepare(ItemInfo item, RectF bounds, boolean hidePreviewItem) {
             resetLaunchSource();
 
-            mItem = item;
+            mPreviewItem = hidePreviewItem ? item : null;
             applyFromWorkspaceItem((WorkspaceItemInfo) item);
 
             int left = Math.round(bounds.left);
@@ -781,21 +786,16 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
 
         void prepare(FolderPreviewLayout.ItemPlacement placement) {
-            prepare(placement.getItem(), placement.getBounds());
+            prepare(placement.getItem(), placement.getBounds(), true);
         }
 
         @Override
         public void setIconVisible(boolean visible) {
-            if (mItem == null) return;
-
-            if (!visible) {
-                mPreviewItemManager.setWorkspacePreviewItemHidden(
-                        mItem, true);
-            } else if (mIsAppCloseSource) {
+            if (visible && mIsAppCloseSource) {
                 resetLaunchSource();
-            } else {
+            } else if (mPreviewItem != null) {
                 mPreviewItemManager.setWorkspacePreviewItemHidden(
-                        mItem, false);
+                        mPreviewItem, !visible);
             }
         }
 
@@ -813,20 +813,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
 
         private void resetLaunchSource() {
-            if (mItem != null) {
+            if (mPreviewItem != null) {
                 mPreviewItemManager.setWorkspacePreviewItemHidden(
-                        mItem, false);
+                        mPreviewItem, false);
             }
 
-            mItem = null;
+            mPreviewItem = null;
             mIsAppCloseSource = false;
             super.reset();
             setVisibility(INVISIBLE);
         }
 
-        void prepareForAppClose(
-                ItemInfo item, RectF bounds) {
-            prepare(item, bounds);
+        void prepareForAppClose(ItemInfo item, RectF bounds, boolean hidePreviewItem) {
+            prepare(item, bounds, hidePreviewItem);
             mIsAppCloseSource = true;
         }
     }
@@ -847,11 +846,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     @Nullable
     public View getPreviewItemLaunchSourceForAppClose(
             Predicate<ItemInfo> matcher) {
-        if (!canLaunchPreviewItems() || !isLaidOut()
+        boolean hasCover = mInfo != null && mInfo.hasOption(FolderInfo.FLAG_CUSTOM_THUMBNAIL);
+        if ((!hasCover && !canLaunchPreviewItems()) || !isLaidOut()
                 || mPreviewItemManager.getIntrinsicIconSize() <= 0) {
             return null;
         }
-        mPreviewItemManager.recomputePreviewDrawingParams();
         ItemInfo item = null;
         for (ItemInfo candidate : mInfo.getContents()) {
             if (candidate instanceof WorkspaceItemInfo && matcher.test(candidate)) {
@@ -862,24 +861,26 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
         if (item == null) return null;
 
-        FolderPreviewLayout.Snapshot snapshot =
-                mPreviewItemManager.calculateWorkspacePreviewSnapshot();
-        FolderPreviewLayout.ItemPlacement placement =
-                mPreviewItemManager.findWorkspacePreviewPlacement(
-                        snapshot, item);
-
         RectF targetBounds;
-        if (placement != null) {
-            targetBounds = placement.getBounds();
+        if (hasCover) {
+            targetBounds = new RectF();
+            getCoverBounds(targetBounds);
+            if (targetBounds.isEmpty()) return null;
         } else {
-            RectF overviewBounds = snapshot.getOverviewBounds();
-            if (overviewBounds == null) return null;
-
-            targetBounds = new RectF(
-                overviewBounds.centerX(),
-                overviewBounds.centerY(),
-                overviewBounds.centerX(),
-                overviewBounds.centerY());
+            mPreviewItemManager.recomputePreviewDrawingParams();
+            FolderPreviewLayout.Snapshot snapshot =
+                    mPreviewItemManager.calculateWorkspacePreviewSnapshot();
+            FolderPreviewLayout.ItemPlacement placement =
+                    mPreviewItemManager.findWorkspacePreviewPlacement(snapshot, item);
+            if (placement != null) {
+                targetBounds = placement.getBounds();
+            } else {
+                RectF overviewBounds = snapshot.getOverviewBounds();
+                if (overviewBounds == null) return null;
+                float centerX = overviewBounds.centerX();
+                float centerY = overviewBounds.centerY();
+                targetBounds = new RectF(centerX, centerY, centerX, centerY);
+            }
         }
 
         if (mPreviewItemLaunchSource == null) {
@@ -889,9 +890,23 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                     new FrameLayout.LayoutParams(0, 0));
         }
 
-        mPreviewItemLaunchSource.prepareForAppClose(
-                item, targetBounds);
+        mPreviewItemLaunchSource.prepareForAppClose(item, targetBounds, !hasCover);
         return mPreviewItemLaunchSource;
+    }
+
+    @Nullable
+    public static FolderIcon getAppCloseCover(@Nullable View target) {
+        FolderIcon folder;
+        if (target instanceof FolderIcon icon) {
+            folder = icon;
+        } else if (target instanceof PreviewItemLaunchSource source && source.mIsAppCloseSource
+                && source.getParent() instanceof FolderIcon icon) {
+            folder = icon;
+        } else {
+            return null;
+        }
+        return folder.mInfo != null && folder.mInfo.hasOption(FolderInfo.FLAG_CUSTOM_THUMBNAIL)
+                ? folder : null;
     }
 
     boolean canLaunchPreviewItems() {
