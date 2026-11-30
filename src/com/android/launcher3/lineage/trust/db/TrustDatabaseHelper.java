@@ -65,6 +65,50 @@ public class TrustDatabaseHelper extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
     }
 
+    /**
+     * A database written by another launcher build (restored backup, dirty flash from another
+     * ROM) can carry a higher version and a different schema. The default onDowngrade throws,
+     * which crash-loops the launcher on the first predicted-apps bind. Rebuild the table with
+     * our schema instead, keeping the hidden/protected flags the old table has.
+     */
+    @Override
+    public void onDowngrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        String old = TABLE_NAME + "_old";
+        db.execSQL("DROP TABLE IF EXISTS " + old);
+        boolean hadTable = false;
+        try (Cursor c = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+                new String[]{TABLE_NAME})) {
+            hadTable = c.getCount() > 0;
+        }
+        if (hadTable) {
+            db.execSQL("ALTER TABLE " + TABLE_NAME + " RENAME TO " + old);
+        }
+        onCreate(db);
+        if (!hadTable) {
+            return;
+        }
+        boolean hasHidden = false;
+        boolean hasProtected = false;
+        try (Cursor c = db.rawQuery("PRAGMA table_info(" + old + ")", null)) {
+            int nameIdx = c.getColumnIndex("name");
+            while (c.moveToNext()) {
+                String col = c.getString(nameIdx);
+                hasHidden |= KEY_HIDDEN.equals(col);
+                hasProtected |= KEY_PROTECTED.equals(col);
+            }
+        }
+        try {
+            db.execSQL("INSERT INTO " + TABLE_NAME + " (" + KEY_PKGNAME + "," + KEY_HIDDEN + ","
+                    + KEY_PROTECTED + ") SELECT " + KEY_PKGNAME + ","
+                    + (hasHidden ? KEY_HIDDEN : "0") + ","
+                    + (hasProtected ? KEY_PROTECTED : "0") + " FROM " + old
+                    + " WHERE " + KEY_PKGNAME + " IS NOT NULL");
+        } catch (Exception e) {
+            // Unknown foreign schema: start empty rather than crash
+        }
+        db.execSQL("DROP TABLE " + old);
+    }
+
     public void addHiddenApp(@NonNull String packageName) {
         if (isPackageHidden(packageName)) {
             return;
