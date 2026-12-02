@@ -258,8 +258,11 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
 
     private boolean tryBindSeraphix(boolean silent) {
         if (mDestroyed) return false;
-        
+
         try {
+            if (mSeraphix != null && mSeraphix.isBound()) {
+                return true;
+            }
             if (mSeraphix == null) {
                 mSeraphix = new SeraphixDataProvider(mAppContext, 1022,
                     LauncherPrefs.SERAPHIX_HOLDER_ID.get(mAppContext));

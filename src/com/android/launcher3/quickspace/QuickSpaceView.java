@@ -86,8 +86,40 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
 
     public QuickspaceController mController;
 
-    private final List<WeakReference<ViewTreeObserver.OnGlobalLayoutListener>> 
-        mActiveLayoutListeners = new ArrayList<>();
+    private static final class TrackedLayoutListener {
+        final WeakReference<ViewTreeObserver> vtoRef;
+        final WeakReference<TextView> textViewRef;
+        final ViewTreeObserver.OnGlobalLayoutListener listener;
+
+        TrackedLayoutListener(ViewTreeObserver vto, TextView tv,
+                ViewTreeObserver.OnGlobalLayoutListener listener) {
+            this.vtoRef = new WeakReference<>(vto);
+            this.textViewRef = new WeakReference<>(tv);
+            this.listener = listener;
+        }
+
+        void remove() {
+            ViewTreeObserver vto = vtoRef.get();
+            if (vto != null && vto.isAlive()) {
+                try {
+                    vto.removeOnGlobalLayoutListener(listener);
+                } catch (Exception ignored) {
+                }
+            }
+            TextView tv = textViewRef.get();
+            if (tv != null && tv.isAttachedToWindow()) {
+                ViewTreeObserver currentVto = tv.getViewTreeObserver();
+                if (currentVto != vto && currentVto.isAlive()) {
+                    try {
+                        currentVto.removeOnGlobalLayoutListener(listener);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
+    }
+
+    private final List<TrackedLayoutListener> mActiveLayoutListeners = new ArrayList<>();
 
     public QuickSpaceView(Context context, AttributeSet set) {
         super(context, set);
@@ -104,7 +136,7 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
         // Determine current style with backward compatibility
         int style = getCurrentStyle();
         
-        if (mEventTitle == null || mCurrentStyle != style) {
+        if (mQuickspaceContent == null || mCurrentStyle != style) {
             prepareLayout(style);
         }
         mIsQuickEvent = mController.isQuickEvent();
@@ -146,33 +178,39 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
             mQuickspaceClockHour.setTextColor(getClockHourColor());
         }
         
-        if (mWeatherContentSub != null) {
-            mWeatherContentSub.setVisibility(View.VISIBLE);
-        }
-
         if (mDateWeatherRow != null) {
             mDateWeatherRow.setVisibility(View.VISIBLE);
         }
 
         bindWeather(mWeatherContentSub, mWeatherTempSub, mWeatherIconSub);
 
-        boolean isNowPlaying = mController.getEventController().isNowPlaying();
+        QuickEventsController eventsController = mController.getEventController();
+        boolean isNowPlaying = eventsController != null && eventsController.isNowPlaying();
         if (isNowPlaying && mNowPlayingContent != null) {
             if (mContextualInfoRow != null) mContextualInfoRow.setVisibility(View.VISIBLE);
-            if (mPSAMessage != null) mPSAMessage.setVisibility(View.GONE);
+            if (mPSAMessage != null) {
+                mPSAMessage.setSelected(false);
+                mPSAMessage.setVisibility(View.GONE);
+            }
             mNowPlayingContent.setVisibility(View.VISIBLE);
-            String nowPlaying = mController.getEventController().getTitle() + " - " + mController.getEventController().getActionTitle();
+            String nowPlaying = eventsController.getTitle() + " - " + eventsController.getActionTitle();
             if (mNowPlayingText != null) mNowPlayingText.setText(nowPlaying);
-            mNowPlayingContent.setOnClickListener(mController.getEventController().getAction());
+            mNowPlayingContent.setOnClickListener(eventsController.getAction());
         } else {
             if (mNowPlayingContent != null) mNowPlayingContent.setVisibility(View.GONE);
-            if (mIsQuickEvent && LauncherPrefs.SHOW_QUICKSPACE_PSONALITY.get(getContext()) && mPSAMessage != null) {
+            if (mIsQuickEvent && eventsController != null
+                    && LauncherPrefs.SHOW_QUICKSPACE_PSONALITY.get(getContext())
+                    && mPSAMessage != null) {
                 if (mContextualInfoRow != null) mContextualInfoRow.setVisibility(View.VISIBLE);
                 mPSAMessage.setVisibility(View.VISIBLE);
-                mPSAMessage.setText(mController.getEventController().getActionTitle());
-                mPSAMessage.setOnClickListener(mController.getEventController().getAction());
+                mPSAMessage.setText(eventsController.getActionTitle());
+                mPSAMessage.setOnClickListener(eventsController.getAction());
                 maybeSetMarquee(mPSAMessage);
             } else {
+                if (mPSAMessage != null) {
+                    mPSAMessage.setSelected(false);
+                    mPSAMessage.setVisibility(View.GONE);
+                }
                 if (mContextualInfoRow != null) mContextualInfoRow.setVisibility(View.GONE);
             }
         }
@@ -186,7 +224,7 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     }
 
     private final void loadDoubleLine(boolean useAlternativeQuickspaceUI) {
-        if (mDestroyed || mController == null) return;
+        if (mDestroyed || mController == null || mEventTitle == null) return;
         
         mEventTitle.setText(mController.getEventController().getTitle());
         if (useAlternativeQuickspaceUI) {
@@ -250,69 +288,79 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
 
     private void maybeSetMarquee(TextView tv) {
         if (mDestroyed || tv == null || !tv.isAttachedToWindow()) return;
-        
+
+        removeListenersForView(tv);
+
         tv.setSelected(false);
         tv.setEllipsize(TruncateAt.END);
         final float textWidth = tv.getPaint().measureText(tv.getText().toString());
-        
+        final ViewTreeObserver vto = tv.getViewTreeObserver();
+        if (!vto.isAlive()) return;
+        final WeakReference<ViewTreeObserver> vtoRef = new WeakReference<>(vto);
+
         ViewTreeObserver.OnGlobalLayoutListener listener = new ViewTreeObserver.OnGlobalLayoutListener() {
             @Override
             public void onGlobalLayout() {
                 try {
                     if (mDestroyed || !tv.isAttachedToWindow()) {
-                        removeSelf();
                         return;
                     }
-                    
+
                     android.text.Layout layout = tv.getLayout();
                     if (layout != null && layout.getEllipsizedWidth() < textWidth) {
                         tv.setEllipsize(TruncateAt.MARQUEE);
                         tv.setMarqueeRepeatLimit(1);
                         tv.setSelected(true);
                     }
-                } catch (Exception e) {
+                } catch (Exception ignored) {
                 } finally {
                     removeSelf();
                 }
             }
 
             private void removeSelf() {
-                try {
-                    if (tv.isAttachedToWindow()) {
-                        tv.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                ViewTreeObserver observer = vtoRef.get();
+                if (observer != null && observer.isAlive()) {
+                    try {
+                        observer.removeOnGlobalLayoutListener(this);
+                    } catch (Exception ignored) {
                     }
-                    removeListenerReference(this);
-                } catch (Exception e) {
                 }
-            }
-        };
-        
-        mActiveLayoutListeners.add(new WeakReference<>(listener));
-        tv.getViewTreeObserver().addOnGlobalLayoutListener(listener);
-    }
-
-    private void removeListenerReference(ViewTreeObserver.OnGlobalLayoutListener listener) {
-        mActiveLayoutListeners.removeIf(ref -> {
-            ViewTreeObserver.OnGlobalLayoutListener l = ref.get();
-            return l == null || l == listener;
-        });
-    }
-
-    private void cleanupAllLayoutListeners() {
-        for (WeakReference<ViewTreeObserver.OnGlobalLayoutListener> ref : mActiveLayoutListeners) {
-            ViewTreeObserver.OnGlobalLayoutListener listener = ref.get();
-            if (listener != null) {
-                View[] textViews = new View[]{mEventTitle, mEventTitleSub, mEventTitleSubColored,
-                        mGreetingsExt, mGreetingsExtClock, mWeatherTempSub};
-                for (View v : textViews) {
-                    if (v != null && v.isAttachedToWindow()) {
+                if (tv.isAttachedToWindow()) {
+                    ViewTreeObserver currentObserver = tv.getViewTreeObserver();
+                    if (currentObserver != observer && currentObserver.isAlive()) {
                         try {
-                            v.getViewTreeObserver().removeOnGlobalLayoutListener(listener);
-                        } catch (Exception e) {
+                            currentObserver.removeOnGlobalLayoutListener(this);
+                        } catch (Exception ignored) {
                         }
                     }
                 }
+                removeListenerReference(this);
             }
+        };
+
+        mActiveLayoutListeners.add(new TrackedLayoutListener(vto, tv, listener));
+        vto.addOnGlobalLayoutListener(listener);
+    }
+
+    private void removeListenersForView(TextView tv) {
+        for (int i = mActiveLayoutListeners.size() - 1; i >= 0; i--) {
+            TrackedLayoutListener tracked = mActiveLayoutListeners.get(i);
+            TextView trackedTv = tracked.textViewRef.get();
+            if (trackedTv == null || trackedTv == tv) {
+                tracked.remove();
+                mActiveLayoutListeners.remove(i);
+            }
+        }
+    }
+
+    private void removeListenerReference(ViewTreeObserver.OnGlobalLayoutListener listener) {
+        mActiveLayoutListeners.removeIf(tracked -> tracked.listener == listener);
+    }
+
+    private void cleanupAllLayoutListeners() {
+        for (TrackedLayoutListener tracked : mActiveLayoutListeners) {
+            tracked.remove();
         }
         mActiveLayoutListeners.clear();
     }
@@ -334,14 +382,16 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     }
 
     private final void bindWeather(View container, TextView title, ImageView icon) {
-        if (mDestroyed || mController == null) return;
+        if (mDestroyed || mController == null || container == null) return;
         
         if (!mWeatherAvailable || mController.getEventController().isNowPlaying()) {
+            container.animate().cancel();
             container.setVisibility(View.GONE);
             return;
         }
         String weatherTemp = mController.getWeatherTemp();
         if (weatherTemp == null || weatherTemp.isEmpty()) {
+            container.animate().cancel();
             container.setVisibility(View.GONE);
             return;
         }
@@ -367,6 +417,18 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
         mQuickspaceContent = (ViewGroup) findViewById(R.id.quickspace_content);
         mWeatherContentSub = (ViewGroup) findViewById(R.id.quick_event_weather_content);
         mWeatherTempSub = (TextView) findViewById(R.id.quick_event_weather_temp);
+
+        mGreetingsExtClock = null;
+        mGreetingsExt = null;
+        mQuickspaceDayOfWeek = null;
+        mQuickspaceClockHour = null;
+        mQuickspaceClockMinute = null;
+        mQuickspaceDate = null;
+        mPSAMessage = null;
+        mNowPlayingContent = null;
+        mNowPlayingText = null;
+        mDateWeatherRow = null;
+        mContextualInfoRow = null;
 
         // Load views based on current style
         if (mCurrentStyle == 1) { // Extended style
@@ -401,21 +463,28 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     }
 
     private void clearOldViewState() {
-        View[] vs = new View[]{ mEventTitle, mEventTitleSub, mEventTitleSubColored,
-                mNowPlayingIcon, mEventSubIcon, mWeatherContentSub, mWeatherIconSub, 
-                mWeatherTempSub, mGreetingsExt, mGreetingsExtClock };
-        
+        View[] vs = new View[]{ mQuickspaceContent, mEventTitle, mEventTitleSub, mEventTitleSubColored,
+                mNowPlayingIcon, mEventSubIcon, mWeatherContentSub, mWeatherIconSub,
+                mWeatherTempSub, mGreetingsExt, mGreetingsExtClock,
+                mQuickspaceDayOfWeek, mQuickspaceClockHour, mQuickspaceClockMinute,
+                mQuickspaceDate, mPSAMessage, mNowPlayingContent, mNowPlayingText,
+                mDateWeatherRow, mContextualInfoRow };
+
         for (View v : vs) {
             if (v != null) {
                 v.animate().cancel();
+                v.setAlpha(1f);
+                v.setTranslationY(0f);
                 v.setOnClickListener(null);
-                
+
                 if (v instanceof ImageView) {
                     ImageView iv = (ImageView) v;
                     iv.setImageDrawable(null);
                     iv.setImageBitmap(null);
                     iv.setImageTintList(null);
                     iv.setBackground(null);
+                } else if (v instanceof TextClock) {
+                    v.setBackground(null);
                 } else if (v instanceof TextView) {
                     TextView tv = (TextView) v;
                     tv.setSelected(false);
@@ -483,10 +552,13 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
 
     private void animateIn(View view) {
         if (mDestroyed || view == null) return;
-        
-        if (view.getVisibility() == View.VISIBLE && view.getAlpha() == 1f) {
-            return; // Already visible
+
+        if (view.getVisibility() == View.VISIBLE
+                && view.getAlpha() == 1f
+                && view.getTranslationY() == 0f) {
+            return;
         }
+        view.animate().cancel();
         view.setVisibility(View.VISIBLE);
         view.setAlpha(0f);
         view.setTranslationY(view.getHeight() / 2f);
@@ -495,23 +567,27 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
             .translationY(0f)
             .setDuration(300)
             .setInterpolator(ANIMATE_IN)
+            .withEndAction(null)
             .start();
     }
 
     private void animateOut(View view) {
         if (mDestroyed || view == null) return;
-        
+
         if (view.getVisibility() != View.VISIBLE) {
-            return; // Already hidden
+            return;
         }
+        view.animate().cancel();
         view.animate()
             .alpha(0f)
             .translationY(view.getHeight() / 2f)
             .setDuration(400)
             .setInterpolator(ANIMATE_OUT)
             .withEndAction(() -> {
-                if (!mDestroyed && view != null) {
+                if (!mDestroyed) {
                     view.setVisibility(View.GONE);
+                    view.setAlpha(1f);
+                    view.setTranslationY(0f);
                 }
             })
             .start();
@@ -522,7 +598,10 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
         super.onAttachedToWindow();
 
         if (mDestroyed) return;
-        
+
+        if (mQuickspaceContent != null && getBackground() == null && mQuickspaceBackgroundRes != 0) {
+            setBackgroundResource(mQuickspaceBackgroundRes);
+        }
         if (mController != null && mFinishedInflate && !mListenerRegistered) {
             mListenerRegistered = true;
             mController.addListener(this);
@@ -594,7 +673,17 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
         mWeatherIconSub = null;
         mWeatherTempSub = null;
         mEventTitle = null;
+        mQuickspaceDayOfWeek = null;
+        mQuickspaceClockHour = null;
+        mQuickspaceClockMinute = null;
+        mQuickspaceDate = null;
+        mPSAMessage = null;
+        mNowPlayingContent = null;
+        mNowPlayingText = null;
+        mDateWeatherRow = null;
+        mContextualInfoRow = null;
         mColorStateList = null;
+        setBackground(null);
     }
 
     public void setPadding(int n, int n2, int n3, int n4) {
