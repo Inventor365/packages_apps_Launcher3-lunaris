@@ -38,11 +38,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.Path.Direction;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.os.Process;
@@ -158,8 +155,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private final Paint mNavBarScrimPaint;
     private final int mHeaderProtectionColor;
     private final int mPrivateSpaceBottomExtraSpace;
-    private final Path mTmpPath = new Path();
-    private final RectF mTmpRectF = new RectF();
     protected AllAppsPagedView mViewPager;
     protected FloatingHeaderView mHeader;
     protected final List<AllAppsRow> mAdditionalHeaderRows = new ArrayList<>();
@@ -1990,14 +1985,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mHeaderPaint.setColor(bottomSheetBackgroundColor);
             mHeaderPaint.setAlpha((int) (bottomSheetBackgroundAlpha * 255));
 
-            mTmpRectF.set(
+            drawBottomSheetBackground(
+                    canvas,
                     leftWithScale,
                     topWithScale,
                     rightWithScale,
-                    bottomWithOffset);
-            mTmpPath.reset();
-            mTmpPath.addRoundRect(mTmpRectF, mBottomSheetCornerRadii, Direction.CW);
-            canvas.drawPath(mTmpPath, mHeaderPaint);
+                    bottomWithOffset,
+                    mHeaderPaint);
 
             // When the background panel is blurred (or fallback), we don't add header protection.
             // TODO (b/414671116): Apply header protection whenever search bar is focused.
@@ -2035,14 +2029,17 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (hasBottomSheet) {
             // Start adding header protection if search bar or tabs will attach to the top.
             if (!isSearchBarFloating() || mUsingTabs) {
-                mTmpRectF.set(
+                canvas.save();
+                canvas.clipRect(leftWithScale, topWithScale, rightWithScale,
+                        headerBottomWithScaleOnTablet);
+                drawBottomSheetBackground(
+                        canvas,
                         leftWithScale,
                         topWithScale,
                         rightWithScale,
-                        headerBottomWithScaleOnTablet);
-                mTmpPath.reset();
-                mTmpPath.addRoundRect(mTmpRectF, mBottomSheetCornerRadii, Direction.CW);
-                canvas.drawPath(mTmpPath, mHeaderPaint);
+                        headerBottomWithScaleOnTablet,
+                        mHeaderPaint);
+                canvas.restore();
             }
         } else {
             canvas.drawRect(0, 0, canvas.getWidth(), headerBottomWithScaleOnPhone, mHeaderPaint);
@@ -2112,6 +2109,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 canvas.drawRect(currentLeft, footerTop, currentRight, bottomEdge, mHeaderPaint);
             }
         }
+    }
+
+    private void drawBottomSheetBackground(
+            Canvas canvas,
+            float left,
+            float top,
+            float right,
+            float bottom,
+            Paint paint) {
+        float cornerRadius = mBottomSheetCornerRadii[0];
+        if (mBottomSheetCornerRadii[4] == 0) {
+            bottom += cornerRadius;
+        }
+        canvas.drawRoundRect(left, top, right, bottom, cornerRadius, cornerRadius, paint);
     }
 
     /**
