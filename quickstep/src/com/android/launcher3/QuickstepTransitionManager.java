@@ -2533,23 +2533,23 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             float startWindowCornerRadius,
             boolean fromPredictiveBack) {
         InteractionBoost.requestForAnimation(mDragLayer);
+        boolean useFallbackClose = shouldPlayFallbackClosingAnimation(appTargets);
+        int rotationChange = getRotationChange(appTargets);
         if (!mCosAppAnimations) {
             interruptNothingLaunch();
             for (RemoteAnimationTarget target : appTargets) {
                 if (target.mode != MODE_CLOSING) continue;
                 NothingTransitionState.Snapshot previous = NothingTransitionState.take(target);
                 if (previous != null && !fromPredictiveBack
-                        && getRotationChange(appTargets) == 0
-                        && !shouldPlayFallbackClosingAnimation(appTargets)) {
+                        && rotationChange == 0 && !useFallbackClose) {
                     startRect = new RectF(previous.bounds);
                     startWindowCornerRadius = previous.radius;
                 }
                 break;
             }
         }
-        boolean useFallbackClose = shouldPlayFallbackClosingAnimation(appTargets);
         RectF islandTarget = null;
-        if (!useFallbackClose && getRotationChange(appTargets) == 0
+        if (!useFallbackClose && rotationChange == 0
                 && !mLauncher.isInState(OVERVIEW) && !mLauncher.getWorkspace().isOverlayShown()) {
             RemoteAnimationTarget closingTarget = null;
             for (RemoteAnimationTarget target : appTargets) {

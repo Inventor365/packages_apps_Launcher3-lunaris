@@ -137,6 +137,8 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                         .isInDesktopModeAndNotInOverview(mContainer.getDisplayId())
                 ? LunarisBarAnimation.getTarget(mContainer, runningTaskTarget) : null;
         if (islandTarget != null) {
+            float startRadius = mRemoteTargetHandles[0].getTaskViewSimulator().getScaledCornerRadius();
+            float endRadius = islandTarget.height() / 2f;
             return new LauncherHomeAnimationFactory() {
                 @Override
                 public RectF getWindowTargetRect() {
@@ -155,14 +157,12 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
 
                 @Override
                 public float getEndRadius(RectF cropRectF) {
-                    return islandTarget.height() / 2f;
+                    return endRadius;
                 }
 
                 @Override
                 protected float getWindowCornerRadius(float progress) {
-                    float startRadius = QuickStepContract.getWindowCornerRadius(mContainer);
-                    return LunarisBarAnimation.getCornerRadius(
-                            startRadius, islandTarget.height() / 2f, progress);
+                    return LunarisBarAnimation.getCornerRadius(startRadius, endRadius, progress);
                 }
 
                 @Override
