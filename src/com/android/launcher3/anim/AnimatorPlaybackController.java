@@ -288,6 +288,14 @@ public class AnimatorPlaybackController implements ValueAnimator.AnimatorUpdateL
         return this;
     }
 
+    public AnimatorPlaybackController dispatchOnCancelExcluding(
+            AnimatorListener listenerToExclude) {
+        mAnim.removeListener(listenerToExclude);
+        dispatchOnCancel();
+        mAnim.addListener(listenerToExclude);
+        return this;
+    }
+
     public AnimatorPlaybackController dispatchOnEnd() {
         callListenerCommandRecursively(mAnim, AnimatorListener::onAnimationEnd);
         return this;

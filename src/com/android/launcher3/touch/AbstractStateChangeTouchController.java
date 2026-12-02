@@ -351,10 +351,7 @@ public abstract class AbstractStateChangeTouchController
                         endProgress - Math.max(progress, 0)) * durationMultiplier;
             }
         } else {
-            // Let the state manager know that the animation didn't go to the target state,
-            // but don't cancel ourselves (we already clean up when the animation completes).
-            mCurrentAnimation.getTarget().removeListener(mClearStateOnCancelListener);
-            mCurrentAnimation.dispatchOnCancel();
+            mCurrentAnimation.dispatchOnCancelExcluding(mClearStateOnCancelListener);
 
             endProgress = 0;
             if (progress <= 0) {

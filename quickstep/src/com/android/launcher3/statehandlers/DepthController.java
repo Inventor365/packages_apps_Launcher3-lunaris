@@ -80,10 +80,10 @@ public class DepthController extends BaseDepthController implements StateHandler
     }
 
     private void onLauncherDraw() {
+        mRemoveOnDrawListenerCancelled = false;
         View view = mLauncher.getDragLayer();
         ViewRootImpl viewRootImpl = view.getViewRootImpl();
         setBaseSurface(viewRootImpl != null ? viewRootImpl.getSurfaceControl() : null);
-        mRemoveOnDrawListenerCancelled = false;
         view.post(() -> {
             if (!mRemoveOnDrawListenerCancelled) {
                 removeOnDrawListener();
