@@ -49,6 +49,9 @@ import com.android.launcher3.widget.WidgetStackView;
 public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.FolderIconParent {
     static final String TAG = "ShortcutAndWidgetContainer";
 
+    private static final int WIDGET_LAYER_MANUAL = 1 << 0;
+    private static final int WIDGET_LAYER_PARENT_ALPHA = 1 << 1;
+
     // These are temporary variables to prevent having to allocate a new object just to
     // return an (x, y) value from helper functions. Do NOT use them to maintain other state.
     private final int[] mTmpCellXY = new int[2];
@@ -67,6 +70,7 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
     private final ActivityContext mActivity;
     private boolean mInvertIfRtl = false;
     public boolean mHasOnLayoutBeenCalled = false;
+    private int mWidgetLayerEnabledMask = 0;
 
     @Nullable
     private TranslationProvider mTranslationProvider = null;
@@ -296,6 +300,45 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
                     cellXY[0] + childLeft + lp.width / 2,
                     cellXY[1] + childTop + lp.height / 2, 0, null);
         }
+    }
+
+    @Override
+    public boolean hasOverlappingRendering() {
+        return false;
+    }
+
+    @Override
+    protected boolean onSetAlpha(int alpha) {
+        setWidgetLayer(WIDGET_LAYER_PARENT_ALPHA, alpha < 0xFF);
+        return super.onSetAlpha(alpha);
+    }
+
+    private void setWidgetLayer(int mask, boolean enabled) {
+        boolean hadLayers = mWidgetLayerEnabledMask != 0;
+        mWidgetLayerEnabledMask = enabled
+                ? (mWidgetLayerEnabledMask | mask)
+                : (mWidgetLayerEnabledMask & ~mask);
+        boolean hasLayers = mWidgetLayerEnabledMask != 0;
+
+        if (hadLayers == hasLayers) {
+            return;
+        }
+
+        int layerType = hasLayers ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child instanceof LauncherAppWidgetHostView || child instanceof WidgetStackView) {
+                child.setLayerType(layerType, null);
+            }
+        }
+    }
+
+    public void setWidgetLayersEnabled(boolean enabled) {
+        setWidgetLayer(WIDGET_LAYER_MANUAL, enabled);
+    }
+
+    public boolean isWidgetLayersEnabled() {
+        return (mWidgetLayerEnabledMask & WIDGET_LAYER_MANUAL) != 0;
     }
 
 

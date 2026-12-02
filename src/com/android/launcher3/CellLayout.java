@@ -208,8 +208,6 @@ public class CellLayout extends ViewGroup {
 
     private final Rect mTempRect = new Rect();
 
-    private static final Paint sPaint = new Paint();
-
     private final MSDLPlayerWrapper mMSDLPlayerWrapper;
 
     // Related to accessible drag and drop
@@ -373,11 +371,11 @@ public class CellLayout extends ViewGroup {
     }
 
     public void enableHardwareLayer(boolean hasLayer) {
-        mShortcutsAndWidgets.setLayerType(hasLayer ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, sPaint);
+        mShortcutsAndWidgets.setWidgetLayersEnabled(hasLayer);
     }
 
     public boolean isHardwareLayerEnabled() {
-        return mShortcutsAndWidgets.getLayerType() == LAYER_TYPE_HARDWARE;
+        return mShortcutsAndWidgets.isWidgetLayersEnabled();
     }
 
     /**
