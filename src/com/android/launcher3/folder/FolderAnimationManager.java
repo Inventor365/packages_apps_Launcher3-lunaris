@@ -53,7 +53,6 @@ import com.android.launcher3.anim.PropertyResetListener;
 import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.graphics.ShapeDelegate;
-import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.BaseDragLayer;
 
 import java.util.ArrayList;
@@ -222,7 +221,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         final int initialColor = hasThumbnail
                 ? ColorUtils.setAlphaComponent(previewColor, 0)
                 : previewColor;
-        final int finalColor = Themes.getAttrColor(mContext, R.attr.folderBackgroundColor);
+        final int finalColor = mFolder.getExpandedBackgroundColor();
 
         mFolderBackground.mutate();
         mFolderBackground.setColor(mIsOpening ? initialColor : finalColor);
@@ -255,6 +254,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         }
 
         mBgColorAnimator = getAnimator(mFolderBackground, "color", initialColor, finalColor);
+        mFolder.animateBlurWith(mBgColorAnimator, isOpening);
         play(a, mBgColorAnimator);
         play(a, getAnimator(mFolder, View.TRANSLATION_X, xDistance, 0f));
         play(a, getAnimator(mFolder, View.TRANSLATION_Y, yDistance, 0f));

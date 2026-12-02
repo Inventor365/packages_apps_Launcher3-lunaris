@@ -36,11 +36,15 @@ import static com.android.launcher3.util.window.RefreshRateTracker.getSingleFram
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.appwidget.AppWidgetHostView;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -54,6 +58,7 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.util.Pair;
 import android.util.TypedValue;
+import android.view.CrossWindowBlurListeners;
 import android.view.FocusFinder;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -73,7 +78,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.content.res.ResourcesCompat;
+import androidx.core.graphics.ColorUtils;
 
+import com.android.axion.blur.AxBlurColors;
+import com.android.axion.blur.ui.view.AxViewBackdropBlur;
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.Alarm;
 import com.android.launcher3.CellLayout;
@@ -108,8 +116,8 @@ import com.android.launcher3.model.data.WorkspaceItemFactory;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.pageindicators.PaginationArrow;
-import com.android.launcher3.util.BlurBackgroundHelper;
 import com.android.launcher3.util.LauncherBindableItemsContainer;
+import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.Thunk;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.BaseDragLayer;
@@ -124,6 +132,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.StringJoiner;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -272,7 +281,14 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     private KeyboardInsetAnimationCallback mKeyboardInsetAnimationCallback;
 
     private final @NonNull GradientDrawable mBackground;
-    private final BlurBackgroundHelper mBlurBackgroundHelper;
+    @Nullable
+    private AxViewBackdropBlur mBackdropBlur;
+    private final float mFolderBlurRadius =
+            getResources().getDimension(R.dimen.folder_blur_radius);
+    private final Consumer<Boolean> mCrossWindowBlurListener = this::updateBlurEnabled;
+    private int mBlurAlpha = 255;
+    @Nullable
+    private Paint mSurfaceFadePaint;
 
     /**
      * Used to inflate the Workspace from XML.
@@ -298,8 +314,6 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                 ResourcesCompat.getDrawable(getResources(),
                         R.drawable.round_rect_folder, getContext().getTheme()));
         mBackground.setCallback(this);
-        mBlurBackgroundHelper =
-                mActivityContext.getActivityComponent().getBlurBackgroundHelper();
     }
 
     @Override
@@ -419,7 +433,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected boolean verifyDrawable(@NonNull Drawable who) {
-        return super.verifyDrawable(who) || (who == mBackground);
+        return super.verifyDrawable(who) || who == mBackground
+                || (mBackdropBlur != null && mBackdropBlur.verifyDrawable(who));
     }
 
     void callBeginDragShared(View v, DragOptions options) {
@@ -552,13 +567,53 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         // the folder itself.
         requestFocus();
         super.onAttachedToWindow();
+        if (mBackdropBlur == null) {
+            mBackdropBlur = new AxViewBackdropBlur(this, false);
+            mBackdropBlur.setBlurRadiusPx(mFolderBlurRadius);
+            mBackdropBlur.setOverlayColor(AxBlurColors.surfaceBrightTint(getContext()));
+            mBackdropBlur.setOnInvalidationListener(this::invalidate);
+            mBackdropBlur.setOnCustomizationChangedListener(() -> updateBlurEnabled(
+                    CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled()));
+        }
+        mBackdropBlur.onAttachedToWindow();
+        CrossWindowBlurListeners blurListeners = CrossWindowBlurListeners.getInstance();
+        updateBlurEnabled(blurListeners.isCrossWindowBlurEnabled());
+        blurListeners.addListener(getContext().getMainExecutor(), mCrossWindowBlurListener);
         mFolderName.addOnFocusChangeListener(this);
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
+        if (mBackdropBlur != null) {
+            mBackdropBlur.setEnabled(false);
+            mBackdropBlur.onDetachedFromWindow();
+        }
         super.onDetachedFromWindow();
         mFolderName.removeOnFocusChangeListener(this);
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (mBackdropBlur != null) {
+            mBackdropBlur.onVisibilityAggregated(isVisible);
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        updateBlurEnabled(CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled());
+    }
+
+    private void updateBlurEnabled(boolean crossWindowBlurEnabled) {
+        if (mBackdropBlur != null) {
+            mBackdropBlur.setEnabled(isAttachedToWindow() && isHardwareAccelerated()
+                    && getWindowVisibility() == VISIBLE && crossWindowBlurEnabled
+                    && (mBackdropBlur.resolveBlurRadiusPx(mFolderBlurRadius) > 0
+                            || mBackdropBlur.isTintOverrideEnabled()));
+        }
     }
 
     @Override
@@ -746,8 +801,6 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         }
         Folder openFolder = getOpen(mActivityContext);
         closeOpenFolder(openFolder);
-
-        mBlurBackgroundHelper.prepareToOpenFolder(this);
 
         mContent.bindItems(items);
         mContent.setCanAnnouncePageDescriptionForFolder(true);
@@ -996,7 +1049,6 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private void closeComplete(boolean wasAnimated) {
-        mBlurBackgroundHelper.folderCloseComplete();
         BaseDragLayer parent = (BaseDragLayer) getParent();
         if (parent != null) {
             parent.removeView(this);
@@ -1929,8 +1981,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             int count = canvas.save();
             canvas.clipPath(mClipPath.getPath());
 
-            mBlurBackgroundHelper.drawFolderBlur(canvas, mClipPath, this);
-            mBackground.draw(canvas);
+            drawFolderSurface(canvas);
 
             if (!mIsAnimatingClosed) {
                 super.dispatchDraw(canvas);
@@ -1940,10 +1991,70 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                 super.dispatchDraw(canvas);
             }
         } else {
-            mBlurBackgroundHelper.drawFolderBlur(canvas, null, this);
-            mBackground.draw(canvas);
+            drawFolderSurface(canvas);
 
             super.dispatchDraw(canvas);
+        }
+    }
+
+    int getExpandedBackgroundColor() {
+        return ColorUtils.setAlphaComponent(
+                Themes.getAttrColor(getContext(), R.attr.folderBackgroundColor), 255);
+    }
+
+    void animateBlurWith(ValueAnimator animator, boolean isOpening) {
+        if (mFolderIcon.hasCustomThumbnail() || mFolderIcon.hasBlurredPreview()) {
+            setBlurAlpha(255);
+            return;
+        }
+
+        int startAlpha = isOpening ? 0 : mBlurAlpha;
+        int endAlpha = isOpening ? 255 : 0;
+        setBlurAlpha(startAlpha);
+        animator.addUpdateListener(animation -> {
+            float progress = Utilities.boundToRange(animation.getAnimatedFraction(), 0f, 1f);
+            setBlurAlpha(Math.round(startAlpha + (endAlpha - startAlpha) * progress));
+        });
+    }
+
+    private void setBlurAlpha(int alpha) {
+        if (mBlurAlpha != alpha) {
+            mBlurAlpha = alpha;
+            invalidate();
+        }
+    }
+
+    private void drawFolderSurface(Canvas canvas) {
+        if (!canvas.isHardwareAccelerated() || mBackdropBlur == null
+                || !mBackdropBlur.isEnabled()) {
+            mBackground.draw(canvas);
+            return;
+        }
+
+        boolean drewBlur = mClipPath == null
+                ? mBackdropBlur.draw(canvas, 0, 0, getWidth(), getHeight(),
+                        mBackground.getCornerRadius(), mBlurAlpha)
+                : mBackdropBlur.draw(canvas, mClipPath.getBounds(), mClipPath.getPath(),
+                        mClipPath.getCornerRadius(), mBlurAlpha);
+        if (!drewBlur || mBlurAlpha == 0) {
+            mBackground.draw(canvas);
+        } else if (mBlurAlpha < 255) {
+            ColorStateList colors = mBackground.getColor();
+            if (colors == null) {
+                return;
+            }
+            if (mSurfaceFadePaint == null) {
+                mSurfaceFadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            }
+            int color = colors.getColorForState(mBackground.getState(), colors.getDefaultColor());
+            mSurfaceFadePaint.setColor(color);
+            mSurfaceFadePaint.setAlpha(Math.round(
+                    Color.alpha(color) * (mBackground.getAlpha() / 255f)
+                            * (255 - mBlurAlpha) / 255f));
+            Rect bounds = mBackground.getBounds();
+            float radius = mBackground.getCornerRadius();
+            canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    radius, radius, mSurfaceFadePaint);
         }
     }
 

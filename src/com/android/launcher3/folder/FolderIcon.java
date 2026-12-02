@@ -1099,17 +1099,17 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         return mBackground;
     }
 
-    public float getFolderBlurRadius() {
+    private float getFolderBlurRadius() {
         return mPreviewBlurEnabled
                 ? mPreviewBlur.resolveBlurRadiusPx(mFolderBlurRadius) : mFolderBlurRadius;
     }
 
+    boolean hasBlurredPreview() {
+        return mPreviewBlurDrawn && isPreviewBlurAvailable();
+    }
+
     public int getPreviewBackgroundColor() {
-        if (mPreviewBlurDrawn && isPreviewBlurAvailable() && mActivity != null
-                && mActivity.getActivityComponent().getBlurBackgroundHelper().isBlurEnabled()) {
-            return getFolderBlurTint(getContext());
-        }
-        return Themes.getAttrColor(getContext(), R.attr.folderPreviewColor);
+        return mBackground.getBgColor();
     }
 
     static int getFolderBlurTint(Context context) {

@@ -32,12 +32,10 @@ import androidx.dynamicanimation.animation.DynamicAnimation.MIN_VISIBLE_CHANGE_S
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherAnimUtils
 import com.android.launcher3.LauncherAnimUtils.SCALE_PROPERTY
-import com.android.launcher3.R
 import com.android.launcher3.Utilities.isDarkTheme
 import com.android.launcher3.anim.SpringAnimationBuilder
 import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
-import com.android.launcher3.util.Themes
 
 /** Holder for Animators created from [FolderAnimationSpringBuilderManager] */
 class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
@@ -235,11 +233,11 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 // Set up the Folder background.
                 val isOpening = animationData.isOpening
                 val initialColor = folderIcon.previewBackgroundColor
-                val finalColor = Themes.getAttrColor(context, R.attr.folderBackgroundColor)
+                val finalColor = folder.expandedBackgroundColor
                 folderBackground.mutate()
                 folderBackground.setColor(if (isOpening) initialColor else finalColor)
                 // TODO: convert to spring animation?
-                animatorSet.play(
+                val backgroundAnimator =
                     ObjectAnimator.ofArgb(
                             folderBackground,
                             "color",
@@ -247,7 +245,8 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                             if (isOpening) finalColor else initialColor,
                         )
                         .apply { duration = animationData.defaultDuration.toLong() }
-                )
+                folder.animateBlurWith(backgroundAnimator, isOpening)
+                animatorSet.play(backgroundAnimator)
 
                 val footerAlphaDuration: Int
                 var footerStartDelay = 0
