@@ -1132,7 +1132,12 @@ public abstract class RecentsView<
             final int restoreCount = canvas.save();
 
             int primarySize = getPagedOrientationHandler().getPrimaryValue(getWidth(), getHeight());
-            int scroll = OverScroll.dampedScroll(getUndampedOverScrollShift(), primarySize);
+            boolean isQuickSwitch =
+                    mCurrentGestureEndTarget == GestureState.GestureEndTarget.NEW_TASK
+                            || mCurrentGestureEndTarget == GestureState.GestureEndTarget.LAST_TASK;
+            int scroll = isGestureActive() && !isQuickSwitch
+                    ? Math.round(getUndampedOverScrollShift())
+                    : OverScroll.dampedScroll(getUndampedOverScrollShift(), primarySize);
             getPagedOrientationHandler().setPrimary(canvas, CANVAS_TRANSLATE, scroll);
 
             if (mOverScrollShift != scroll) {
@@ -6636,16 +6641,21 @@ public abstract class RecentsView<
         if (pageIndex == INVALID_PAGE) {
             return 0;
         }
-        // Don't dampen the scroll (due to overscroll) if the adjacent tasks are offscreen, so that
-        // the page can move freely given there's no visual indication why it shouldn't.
-        int overScrollShift = mAdjacentPageHorizontalOffset > 0
-                ? (int) Utilities.mapRange(
-                mAdjacentPageHorizontalOffset,
-                getOverScrollShift(),
-                getUndampedOverScrollShift())
-                : getOverScrollShift();
-        return getScrollForPage(pageIndex) - getPagedOrientationHandler().getPrimaryScroll(this)
-                + overScrollShift + getOffsetFromScrollPosition(pageIndex);
+        int overScrollShift;
+        if (isGestureActive()) {
+            overScrollShift = Math.round(getUndampedOverScrollShift());
+        } else if (mAdjacentPageHorizontalOffset > 0) {
+            overScrollShift = (int) Utilities.mapRange(
+                    mAdjacentPageHorizontalOffset,
+                    getOverScrollShift(),
+                    getUndampedOverScrollShift());
+        } else {
+            overScrollShift = getOverScrollShift();
+        }
+        return getScrollForPage(pageIndex)
+                - getPagedOrientationHandler().getPrimaryScroll(this)
+                + overScrollShift
+                + getOffsetFromScrollPosition(pageIndex);
     }
 
     /**
