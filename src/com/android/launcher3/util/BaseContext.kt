@@ -90,8 +90,13 @@ constructor(base: Context, themeResId: Int, private val destroyOnDetach: Boolean
             object : OnAttachStateChangeListener {
 
                 override fun onViewAttachedToWindow(view: View) {
-                    view.rootView.setViewTreeLifecycleOwner(this@BaseContext)
-                    view.rootView.setViewTreeSavedStateRegistryOwner(this@BaseContext)
+                    val root = view.rootView
+                    root.setViewTreeLifecycleOwner(this@BaseContext)
+                    root.setViewTreeSavedStateRegistryOwner(this@BaseContext)
+                    finishActions.add {
+                        root.setViewTreeLifecycleOwner(null)
+                        root.setViewTreeSavedStateRegistryOwner(null)
+                    }
                     lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
 
                     val treeObserver = view.viewTreeObserver
