@@ -95,6 +95,7 @@ public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListene
     }
 
     private boolean collectViews() {
+        int previousViewCount = mViews.size();
         Workspace<?> workspace = mLauncher.getWorkspace();
         disableClipping(mLauncher.getDragLayer());
         disableClipping(workspace);
@@ -135,7 +136,7 @@ public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListene
             columnOffset += layout.getCountX();
         }
         if (!collectDock()) return false;
-        if (!mTimelineFrozen) {
+        if (!mTimelineFrozen && (mDuration == 0 || mViews.size() != previousViewCount)) {
             mDockDelay = Math.round((double) (mMaxResponse * 0.3f * 1000f)) / 1000.0;
             mDuration = mDockDelay + Math.max(mDockTranslation.maxDuration(),
                     mDockAlpha.maxDuration());
@@ -216,11 +217,14 @@ public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListene
     @Override
     public boolean onPreDraw() {
         if (mObserver == null) return true;
+        int previousViewCount = mViews.size();
         if (!isSceneValid() || !collectViews()) {
             reset();
             return true;
         }
-        setUnlockAmount(mUnlockAmount);
+        if (mViews.size() != previousViewCount) {
+            setUnlockAmount(mUnlockAmount);
+        }
         return true;
     }
 

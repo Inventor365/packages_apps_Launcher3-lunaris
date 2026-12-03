@@ -33,62 +33,28 @@ interface BackAnimState {
     fun applyToAnimationResult(result: AnimationResult, c: Context)
 
     fun start(stateManager: StateManager<LauncherState, Launcher>)
-
-    fun cancel() {}
 }
 
-class AnimatorBackState @JvmOverloads constructor(
-    private val springAnim: RectFSpringAnim?,
-    private val anim: AnimatorSet?,
-    private val registerStateAnimation: Boolean = true,
-) :
+class AnimatorBackState(private val springAnim: RectFSpringAnim?, private val anim: AnimatorSet?) :
     BackAnimState {
 
     override fun addOnAnimCompleteCallback(r: Runnable) {
         val animWait = RunnableList()
-        if (!registerStateAnimation && springAnim != null && anim != null) {
-            var remaining = 2
-            val onEnd = Runnable {
-                remaining--
-                if (remaining == 0) animWait.executeAllAndDestroy()
-            }
-            springAnim.addAnimatorListener(forEndCallback(onEnd))
-            anim.addListener(forEndCallback(onEnd))
-        } else {
-            springAnim?.addAnimatorListener(forEndCallback(animWait::executeAllAndDestroy))
-                ?: anim?.addListener(forEndCallback(animWait::executeAllAndDestroy))
-                ?: animWait.executeAllAndDestroy()
-        }
+        springAnim?.addAnimatorListener(forEndCallback(animWait::executeAllAndDestroy))
+            ?: anim?.addListener(forEndCallback(animWait::executeAllAndDestroy))
+            ?: animWait.executeAllAndDestroy()
         animWait.add(r)
     }
 
     override fun applyToAnimationResult(result: AnimationResult, c: Context) {
-        if (!registerStateAnimation && springAnim?.isCos == true) {
-            anim?.addListener(forEndCallback(Runnable { springAnim.detachWindow() }))
-        }
-        if (springAnim?.isNothing == true) {
-            result.setAnimation(anim, c, null, false, springAnim)
-        } else {
-            result.setAnimation(anim, c)
-        }
+        result.setAnimation(anim, c)
     }
 
     override fun start(stateManager: StateManager<LauncherState, Launcher>) {
-        if (anim != null && registerStateAnimation) {
+        if (anim != null) {
             stateManager.setCurrentAnimation(anim)
         }
         anim?.start()
-    }
-
-    override fun cancel() {
-        if (springAnim?.isNothing == true) {
-            springAnim.cancel()
-            anim?.cancel()
-            return
-        }
-        if (registerStateAnimation) return
-        if (springAnim?.isCos == true) springAnim.detachWindow() else springAnim?.cancel()
-        anim?.cancel()
     }
 }
 

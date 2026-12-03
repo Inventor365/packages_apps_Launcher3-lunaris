@@ -227,6 +227,9 @@ public final class HomeUnlockRevealController
     }
 
     public void cancel() {
+        if (!mPrepared && mAnimator == null) {
+            return;
+        }
         stopAnimator();
         if (mLauncher != null) {
             mLauncher.getDragLayer().removeCallbacks(mPrepareTimeout);
@@ -235,9 +238,6 @@ public final class HomeUnlockRevealController
             mWorkspaceAnimation.reset();
         }
         mPrepared = false;
-        if (mLauncher != null && mLauncher.getHotseat() != null) {
-            mLauncher.getHotseat().postInvalidate();
-        }
     }
 
     public void destroy() {

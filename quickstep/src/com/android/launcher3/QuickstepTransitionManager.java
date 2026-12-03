@@ -20,7 +20,6 @@ import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW;
-import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.app.role.RoleManager.ROLE_HOME;
 import static android.provider.Settings.Secure.LAUNCHER_TASKBAR_EDUCATION_SHOWING;
 import static android.view.RemoteAnimationTarget.MODE_CLOSING;
@@ -55,6 +54,7 @@ import static com.android.launcher3.Flags.refactorTaskbarUiState;
 import static com.android.launcher3.Flags.syncAppLaunchWithTaskbarStash;
 import static com.android.launcher3.LauncherAnimUtils.SCALE_PROPERTY;
 import static com.android.launcher3.LauncherPrefs.APP_LAUNCH_BLUR_ENABLED;
+import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET;
 import static com.android.launcher3.LauncherState.ALL_APPS;
 import static com.android.launcher3.LauncherState.BACKGROUND_APP;
 import static com.android.launcher3.LauncherState.NORMAL;
@@ -64,6 +64,7 @@ import static com.android.launcher3.config.FeatureFlags.SEPARATE_RECENTS_ACTIVIT
 import static com.android.launcher3.testing.shared.TestProtocol.WALLPAPER_OPEN_ANIMATION_FINISHED_MESSAGE;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE;
+import static com.android.launcher3.util.window.RefreshRateTracker.getSingleFrameMs;
 import static com.android.launcher3.views.FloatingIconView.SHAPE_PROGRESS_DURATION;
 import static com.android.quickstep.TaskViewUtils.findTaskViewToLaunch;
 import static com.android.quickstep.util.AnimUtils.clampToDuration;
@@ -110,10 +111,10 @@ import android.view.RemoteAnimationDefinition;
 import android.view.RemoteAnimationTarget;
 import android.view.SurfaceControl;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewRootImpl;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
+import android.view.animation.AnimationUtils;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 import android.window.DesktopModeFlags;
@@ -127,7 +128,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
-import com.android.internal.util.lunaris.Luminous;
 import com.android.app.animation.Animations;
 import com.android.app.animation.Interpolators;
 import com.android.internal.jank.Cuj;
@@ -157,30 +157,26 @@ import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.quickstep.LauncherBackAnimationController;
 import com.android.quickstep.RemoteAnimationTargets;
 import com.android.quickstep.SystemUiProxy;
-import com.android.quickstep.util.LunarisBarAnimation;
 import com.android.quickstep.TaskViewUtils;
 import com.android.quickstep.util.AlreadyStartedBackAnimState;
 import com.android.quickstep.util.AnimatorBackState;
 import com.android.quickstep.util.BackAnimState;
 import com.android.quickstep.util.CrossDisplayMoveTransition;
 import com.android.quickstep.util.FolderCoverCloseAnimation;
+import com.android.quickstep.util.LunarisBarAnimation;
 import com.android.quickstep.util.MultiValueUpdateListener;
-import com.android.quickstep.util.NothingAppAnimation;
-import com.android.quickstep.util.NothingTransitionState;
-import com.android.quickstep.util.NothingWorkspaceAnimation;
-import com.android.quickstep.cos.CosAppAnimation;
-import com.android.quickstep.cos.CosCloseAnimation;
-import com.android.quickstep.cos.CosWorkspaceRevealAnim;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.RectFSpringAnim.DefaultSpringConfig;
-import com.android.quickstep.util.RectFSpringAnim.NothingSpringConfig;
+import com.android.quickstep.util.RectFSpringAnim.QsbSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.TaskbarHotseatSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.WidgetSpringConfig;
+import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.SurfaceTransaction;
 import com.android.quickstep.util.SurfaceTransaction.SurfaceProperties;
 import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.TaskRestartedDuringLaunchListener;
 import com.android.quickstep.util.WidgetAnimationUtils;
+import com.android.quickstep.util.WorkspaceRevealAnim;
 import com.android.quickstep.views.FloatingWidgetView;
 import com.android.quickstep.views.RecentsView;
 import com.android.systemui.animation.ActivityTransitionAnimator;
@@ -222,10 +218,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     public static final int STATUS_BAR_TRANSITION_PRE_DELAY = 96;
 
-    public static final long APP_LAUNCH_DURATION = 425;
+    public static final long APP_LAUNCH_DURATION = 500;
+    private static final long LAUNCHER_APP_OPEN_DURATION = APP_LAUNCH_DURATION * 5 / 4;
+
+    private static final long APP_LAUNCH_ALPHA_DURATION = 50;
+    private static final long APP_LAUNCH_ALPHA_START_DELAY = 25;
 
     public static final int ANIMATION_NAV_FADE_IN_DURATION = 266;
-    public static final int ANIMATION_NAV_FADE_OUT_DURATION = 160;
+    public static final int ANIMATION_NAV_FADE_OUT_DURATION = 133;
     public static final long ANIMATION_DELAY_NAV_FADE_IN =
             APP_LAUNCH_DURATION - ANIMATION_NAV_FADE_IN_DURATION;
     public static final Interpolator NAV_FADE_IN_INTERPOLATOR =
@@ -235,7 +235,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     public static final int RECENTS_LAUNCH_DURATION = 336;
     private static final int LAUNCHER_RESUME_START_DELAY = 100;
-    private static final int CLOSING_TRANSITION_DURATION_MS = (int) APP_LAUNCH_DURATION;
+    private static final int CLOSING_TRANSITION_DURATION_MS = 250;
     private static final float WIDGET_CLOSE_ALPHA_END_PROGRESS = 0.4f;
     public static final int SPLIT_LAUNCH_DURATION = 370;
     public static final int SPLIT_DIVIDER_ANIM_DURATION = 100;
@@ -244,18 +244,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     public static final int TRANSIENT_TASKBAR_TRANSITION_DURATION = 417;
     public static final int PINNED_TASKBAR_TRANSITION_DURATION = 600;
     public static final int TASKBAR_TO_APP_DURATION = 600;
-    // TODO(b/236145847): Tune TASKBAR_TO_HOME_DURATION to 383 after conflict with unlock animation
-    // is solved.
     private static final int TASKBAR_TO_HOME_DURATION_FAST = 300;
-    private static final int TASKBAR_TO_HOME_DURATION_SLOW = 650;
+    private static final int TASKBAR_TO_HOME_DURATION_SLOW = 1000;
     protected static final int CONTENT_SCALE_DURATION = 350;
-
-    private static final int MIN_BLUR_RADIUS_DELTA_PX = 2;
 
     private static final int MAX_NUM_TASKS = 5;
 
-    // Cross-fade duration between App Widget and App when launching from widget.
-    private static final int WIDGET_CROSSFADE_DURATION_MILLIS = 180;
+    private static final int WIDGET_CROSSFADE_DURATION_MILLIS = 125;
 
     private static final float MAX_SCRIM_ALPHA_DARK = 0.8f;
     private static final float MAX_SCRIM_ALPHA_LIGHT = 0.2f;
@@ -309,27 +304,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     // Will never be larger than MAX_NUM_TASKS
     private LinkedHashMap<Integer, Pair<Integer, Integer>> mTaskStartParams;
 
-    private final Interpolator mCosOpeningInterpolator;
-
-    private static void cosOpenRect(RectF icon, float dx, float dy, Rect target, float t,
-            RectF out) {
-        out.set(Utilities.mapRange(t, icon.left + dx, target.left),
-                Utilities.mapRange(t, icon.top + dy, target.top),
-                Utilities.mapRange(t, icon.right + dx, target.right),
-                Utilities.mapRange(t, icon.bottom + dy, target.bottom));
-    }
-
-    private float cosOpenRadius(RectF icon, float t) {
-        if (!supportsRoundedCornersOnWindows(mLauncher.getResources())) return 0f;
-        return Utilities.mapRange(t, Math.min(icon.width(), icon.height()) / 2f,
-                getWindowCornerRadius(mLauncher));
-    }
-
-    private final boolean mCosAppAnimations;
-    private NothingWorkspaceAnimation mNothingWorkspaceAnimation;
-    private RectFSpringAnim mActiveNothingLaunch;
-    private AnimatorSet mActiveNothingLaunchAnimation;
-    private float mNothingDrawerAlpha = Float.NaN;
+    private final Interpolator mOpeningXInterpolator;
+    private final Interpolator mOpeningInterpolator;
 
     private final SystemUiProxy mSystemUiProxy;
 
@@ -360,8 +336,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             mSystemUiProxy.setStartingWindowListener(mStartingWindowListener);
         }
 
-        mCosAppAnimations = CosAppAnimation.isEnabled(launcher);
-        mCosOpeningInterpolator = CosAppAnimation.OPEN;
+        mOpeningXInterpolator = AnimationUtils.loadInterpolator(
+                launcher, R.interpolator.app_open_x);
+        mOpeningInterpolator = AnimationUtils.loadInterpolator(
+                launcher, R.interpolator.emphasized_interpolator);
         mCoordinateTransfer = new RemoteAnimationCoordinateTransfer(mLauncher);
         mLatencyTracker = LatencyTracker.getInstance(launcher);
 
@@ -371,7 +349,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     @Override
     public void onDeviceProfileChanged(DeviceProfile dp) {
-        finishNothingAnimations();
         mDeviceProfile = dp;
     }
 
@@ -400,9 +377,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      * targets are displayed.
      */
     public ActivityOptionsWrapper getActivityLaunchOptions(View v, ItemInfo itemInfo) {
+        InteractionBoost.requestForAnimation(v);
         boolean fromRecents = isLaunchingFromRecents(v, null /* targets */);
         RunnableList onEndCallback = new RunnableList();
-        InteractionBoost.requestForAnimation(v);
 
         // Handle the case where an already visible task is launched which results in no transition
         TaskRestartedDuringLaunchListener restartedListener =
@@ -426,8 +403,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         // recents launch or not for sure until we know the opening app targets.
         long duration = fromRecents
                 ? RECENTS_LAUNCH_DURATION
-                : mCosAppAnimations ? CosAppAnimation.LAUNCH_DURATION
-                        : NothingAppAnimation.LAUNCH_DURATION_MS;
+                : LAUNCHER_APP_OPEN_DURATION;
 
         long statusBarTransitionDelay = duration - STATUS_BAR_TRANSITION_DURATION
                 - STATUS_BAR_TRANSITION_PRE_DELAY;
@@ -447,7 +423,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         TaskbarInteractor taskbarInteractor = mLauncher.getTaskbarInteractor();
         if (syncAppLaunchWithTaskbarStash()
                 && mLauncher.getStateManager().getState() == NORMAL
-                && taskbarInteractor != null) {
+                && taskbarInteractor != null
+                && (itemInfo == null || itemInfo.itemType != ITEM_TYPE_APPWIDGET)) {
             taskbarInteractor.setIgnoreInAppFlagForSync(true);
             mLauncher.addEventCallback(EVENT_DESTROYED, onEndCallback::executeAllAndDestroy);
             onEndCallback.add(() -> {
@@ -466,7 +443,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     private RemoteAnimationRunnerCompat createAppLaunchRunner(View v, RunnableList onEndCallback) {
         ItemInfo tag = (ItemInfo) v.getTag();
         ContainerAnimationRunner containerRunner = null;
-        if (mCosAppAnimations && tag != null && tag.shouldUseBackgroundAnimation()) {
+        if (tag != null && tag.shouldUseBackgroundAnimation()) {
             containerRunner = ContainerAnimationRunner.fromView(
                     v, true /* forLaunch */, mLauncher, mStartingWindowListener, onEndCallback,
                     null /* windowState */);
@@ -496,9 +473,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     private IRemoteTransition createAppLaunchRemoteTransition(
             RemoteAnimationRunnerCompat appLaunchRunner) {
-        IRemoteTransition defaultAppLaunchTransition = mCosAppAnimations
-                ? appLaunchRunner.toRemoteTransition()
-                : NothingTransitionState.wrap(appLaunchRunner.toRemoteTransition());
+        IRemoteTransition defaultAppLaunchTransition = appLaunchRunner.toRemoteTransition();
         if (!com.android.window.flags.Flags.enableCrossDisplaysAppLaunchTransition()) {
             return defaultAppLaunchTransition;
         }
@@ -543,10 +518,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             @NonNull RemoteAnimationTarget[] appTargets,
             @NonNull RemoteAnimationTarget[] wallpaperTargets,
             @NonNull RemoteAnimationTarget[] nonAppTargets, boolean launcherClosing) {
-        if (!mCosAppAnimations) {
-            interruptNothingLaunch();
-            getNothingWorkspaceAnimation().interruptClosingAnimations();
-        }
         TaskViewUtils.composeRecentsLaunchAnimator(anim, v, appTargets, wallpaperTargets,
                 nonAppTargets, launcherClosing, mLauncher.getStateManager(),
                 mLauncher.getOverviewPanel(), mLauncher.getDepthController(),
@@ -573,7 +544,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      * @param appTargets      the list of opening/closing apps
      * @param launcherClosing true if launcher is closing
      */
-    private void composeCosIconLaunchAnimator(@NonNull AnimatorSet anim, @NonNull View v,
+    private void composeIconLaunchAnimator(@NonNull AnimatorSet anim, @NonNull View v,
             @NonNull RemoteAnimationTarget[] appTargets,
             @NonNull RemoteAnimationTarget[] wallpaperTargets,
             @NonNull RemoteAnimationTarget[] nonAppTargets,
@@ -582,12 +553,20 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         // before our internal listeners.
         mLauncher.getStateManager().setCurrentAnimation(anim);
 
-        Animator windowAnimator = getCosOpeningWindowAnimators(
+        // Note: the targetBounds are relative to the launcher
+        int startDelay = getSingleFrameMs(mLauncher);
+        Animator windowAnimator = getOpeningWindowAnimators(
                 v, appTargets, wallpaperTargets, nonAppTargets, launcherClosing);
+        windowAnimator.setStartDelay(startDelay);
         anim.play(windowAnimator);
         if (launcherClosing) {
+            // Delay animation by a frame to avoid jank.
             Pair<AnimatorSet, Runnable> launcherContentAnimator =
-                    getLauncherContentAnimator(true /* isAppOpening */, 0, false);
+                    getLauncherContentAnimator(true /* isAppOpening */, startDelay, false);
+            for (Animator child : launcherContentAnimator.first.getChildAnimations()) {
+                child.setDuration(Math.round(child.getDuration()
+                        * (double) LAUNCHER_APP_OPEN_DURATION / APP_LAUNCH_DURATION));
+            }
             anim.play(launcherContentAnimator.first);
             anim.addListener(new AnimatorListenerAdapter() {
                 @Override
@@ -598,7 +577,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
     }
 
-    private void composeCosWidgetLaunchAnimator(
+    private void composeWidgetLaunchAnimator(
             @NonNull AnimatorSet anim,
             @NonNull LauncherAppWidgetHostView v,
             @NonNull RemoteAnimationTarget[] appTargets,
@@ -606,197 +585,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             @NonNull RemoteAnimationTarget[] nonAppTargets,
             boolean launcherClosing) {
         mLauncher.getStateManager().setCurrentAnimation(anim);
-        anim.play(getCosOpeningWindowAnimatorsForWidget(
+        anim.play(getOpeningWindowAnimatorsForWidget(
                 v, appTargets, wallpaperTargets, nonAppTargets, launcherClosing));
-        if (mCosAppAnimations && launcherClosing && !areAllTargetsTranslucent(appTargets)) {
-            Pair<AnimatorSet, Runnable> content = getLauncherContentAnimator(true, 0, false);
-            anim.play(content.first);
-            anim.addListener(AnimatorListeners.forEndCallback(content.second));
-        }
-    }
-
-    private RectFSpringAnim composeNothingLaunchAnimator(AnimatorSet animation, View source,
-            RemoteAnimationTarget[] appTargets, RemoteAnimationTarget[] wallpaperTargets,
-            RemoteAnimationTarget[] nonAppTargets, boolean launcherClosing) {
-        interruptNothingLaunch();
-        getNothingWorkspaceAnimation().interruptClosingAnimations();
-        mLauncher.getStateManager().setCurrentAnimation(animation);
-        RemoteAnimationTargets targets = new RemoteAnimationTargets(appTargets,
-                wallpaperTargets, nonAppTargets, MODE_OPENING);
-        RemoteAnimationTarget openingTarget = getOpeningAppTarget(appTargets);
-        RectF targetRect = new RectF(getWindowTargetBounds(appTargets,
-                getRotationChange(appTargets)));
-        if (openingTarget != null) {
-            transferRectToTargetCoordinate(openingTarget, new RectF(targetRect), true, targetRect);
-        }
-        RectF windowBounds = new RectF(targetRect);
-        boolean cropToInset = shouldCropToInset(openingTarget);
-        if (cropToInset) {
-            float bottom = Math.min(targetRect.bottom,
-                    mSystemUiProxy.getHomeVisibilityState().getNavbarInsetPosition());
-            if (bottom > targetRect.top) targetRect.bottom = bottom;
-        }
-        boolean translucent = areAllTargetsTranslucent(appTargets);
-        Pair<Integer, Integer> startParams = openingTarget == null ? null
-                : mTaskStartParams.remove(openingTarget.taskId);
-        boolean hasSplash = ENABLE_SHELL_STARTING_SURFACE && startParams != null
-                && startParams.first == STARTING_WINDOW_TYPE_SPLASH_SCREEN;
-        float endRadius = getWindowCornerRadius(mLauncher);
-        RectF startRect = new RectF();
-        final FloatingIconView icon;
-        final FloatingWidgetView widget;
-        final float iconAlpha;
-        if (source instanceof LauncherAppWidgetHostView host) {
-            int background = startParams == null ? 0 : startParams.second;
-            if (background == 0) {
-                background = FloatingWidgetView.getDefaultBackgroundColor(mLauncher, openingTarget);
-            }
-            widget = FloatingWidgetView.getFloatingWidgetView(mLauncher, host, startRect,
-                    new Size(Math.round(targetRect.width()), Math.round(targetRect.height())),
-                    endRadius, translucent, background);
-            icon = null;
-            iconAlpha = 0f;
-        } else {
-            widget = null;
-            icon = getFloatingIconView(mLauncher, source,
-                    mLauncher.getTaskbarInteractor() == null || !isTransientTaskbar() ? null
-                            : mLauncher.getTaskbarInteractor().findMatchingAsyncView(source),
-                    null, !translucent, startRect, true);
-            iconAlpha = hasSplash && !icon.isDifferentFromAppIcon() ? 0f : 1f;
-        }
-        if (startRect.isEmpty() || !Float.isFinite(startRect.width())
-                || !Float.isFinite(startRect.height())) {
-            startRect.set(getDefaultWindowTargetRect());
-        }
-        NothingTransitionState.Snapshot previous = openingTarget == null ? null
-                : NothingTransitionState.take(openingTarget);
-        if (previous != null) startRect.set(previous.bounds);
-        final float startRadius = previous != null ? previous.radius
-                : widget == null ? startRect.width() / 2f
-                : supportsRoundedCornersOnWindows(mLauncher.getResources())
-                        ? widget.getInitialCornerRadius() : 0f;
-        RectFSpringAnim spring = new RectFSpringAnim(
-                new NothingSpringConfig(mLauncher, mDeviceProfile, startRect, targetRect,
-                        RectFSpringAnim.TRACKING_CENTER));
-        mActiveNothingLaunch = spring;
-        long transitionId = NothingTransitionState.begin(openingTarget);
-        View floatingView = icon != null ? icon : widget;
-        SurfaceTransactionApplier applier = new SurfaceTransactionApplier(floatingView);
-        targets.addReleaseCheck(spring);
-        targets.addReleaseCheck(applier);
-        SurfaceControl scrim = launcherClosing && !translucent
-                ? addScrimLayer(applier, targets) : null;
-        float scrimAlpha = getScrimAlpha();
-        Rect originalBounds = new Rect();
-        windowBounds.round(originalBounds);
-        spring.addOnUpdateListener(new SpringAnimRunner(appTargets, originalBounds, originalBounds,
-                startRadius, endRadius, MODE_OPENING, applier) {
-            private int mLastScrimBlurRadius = -1;
-
-            @Override
-            public void onUpdate(RectF rect, float progress) {
-                if (cropToInset) {
-                    float bottom = Math.min(windowBounds.bottom,
-                            mSystemUiProxy.getHomeVisibilityState().getNavbarInsetPosition());
-                    if (bottom > targetRect.top && bottom != targetRect.bottom) {
-                        targetRect.bottom = bottom;
-                        spring.onTargetPositionChanged();
-                    }
-                }
-                if (icon != null) {
-                    icon.update(iconAlpha, rect, progress, 0f, getCornerRadius(progress), true);
-                } else {
-                    float foreground = 1f - Utilities.boundToRange(progress / 0.125f, 0f, 1f);
-                    float preview = Utilities.boundToRange((progress - 0.124f) / 0.124f, 0f, 1f);
-                    widget.update(rect, translucent ? 1f - preview : 1f, foreground,
-                            Utilities.boundToRange(progress / 0.15f, 0f, 1f), progress);
-                }
-                super.onUpdate(rect, progress);
-            }
-
-            @Override
-            protected float getWindowAlpha(float progress) {
-                float alpha = super.getWindowAlpha(progress);
-                return previous == null ? alpha : Utilities.mapRange(alpha, previous.alpha, 1f);
-            }
-
-            @Override
-            protected void updateParallelSurface(SurfaceTransaction transaction, float progress) {
-                if (openingTarget != null && getRotationChange(appTargets) == 0) {
-                    NothingTransitionState.update(transitionId, openingTarget,
-                            getCurrentLauncherRect(), getCurrentMatrix(), getCurrentCrop(),
-                            getCornerRadius(progress), getWindowAlpha(progress));
-                }
-                if (scrim != null && scrim.isValid()) {
-                    SurfaceProperties scrimBuilder = transaction.forSurface(scrim)
-                            .setAlpha(scrimAlpha * progress);
-                    int blurRadius = Math.round(mMaxBlurRadius * progress);
-                    if (Math.abs(blurRadius - mLastScrimBlurRadius) >= MIN_BLUR_RADIUS_DELTA_PX
-                            || blurRadius == 0 || blurRadius >= mMaxBlurRadius) {
-                        scrimBuilder.setBackgroundBlurRadius(blurRadius);
-                        mLastScrimBlurRadius = blurRadius;
-                    }
-                }
-            }
-        });
-        if (icon != null) {
-            spring.addAnimatorListener(icon);
-            icon.setFastFinishRunnable(spring::end);
-        } else {
-            spring.addAnimatorListener(widget);
-            widget.setFastFinishRunnable(spring::end);
-        }
-        spring.addAnimatorListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationCancel(Animator ignored) {
-                if (mLauncher.isInState(ALL_APPS)) {
-                    mNothingDrawerAlpha = mLauncher.getAppsView().getAlpha();
-                }
-            }
-
-            @Override
-            public void onAnimationEnd(Animator ignored) {
-                if (!spring.isInterrupted()) mNothingDrawerAlpha = Float.NaN;
-                if (mActiveNothingLaunch == spring) mActiveNothingLaunch = null;
-                if (!spring.isInterrupted()) NothingTransitionState.clear(transitionId);
-                if (source instanceof BubbleTextView textView) textView.setStayPressed(false);
-                resetScrim(applier, scrim);
-                targets.release();
-                TaskbarInteractor taskbar = mLauncher.getTaskbarInteractor();
-                if (taskbar != null) taskbar.showEduOnAppLaunch();
-            }
-        });
-        animation.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationStart(Animator ignored) {
-                spring.start(mLauncher, mDeviceProfile, new PointF());
-            }
-
-            @Override
-            public void onAnimationCancel(Animator ignored) {
-                spring.interrupt();
-            }
-
-            @Override
-            public void onAnimationEnd(Animator ignored) {
-                if (mActiveNothingLaunchAnimation == animation) {
-                    mActiveNothingLaunchAnimation = null;
-                }
-            }
-        });
-        mActiveNothingLaunchAnimation = animation;
-        animation.play(ValueAnimator.ofFloat(0f, 1f)
-                .setDuration(NothingAppAnimation.LAUNCH_DURATION_MS));
-        if (launcherClosing && !translucent) {
-            Pair<AnimatorSet, Runnable> content = getLauncherContentAnimator(true,
-                    0, false, scrim != null);
-            animation.play(content.first);
-            if (mLauncher.isInState(ALL_APPS) || mLauncher.isInState(OVERVIEW)) {
-                animation.play(getBackgroundAnimator(scrim != null));
-            }
-            animation.addListener(AnimatorListeners.forEndCallback(content.second));
-        }
-        return spring;
     }
 
     /**
@@ -806,7 +596,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     private Rect getWindowTargetBounds(@NonNull RemoteAnimationTarget[] appTargets,
             int rotationChange) {
-        RemoteAnimationTarget target = getOpeningAppTarget(appTargets);
+        RemoteAnimationTarget target = null;
+        for (RemoteAnimationTarget t : appTargets) {
+            if (t.mode != MODE_OPENING) continue;
+            target = t;
+            break;
+        }
         final int widthPx = mDeviceProfile.getDeviceProperties().getWidthPx();
         final int heightPx = mDeviceProfile.getDeviceProperties().getHeightPx();
         if (target == null) return new Rect(0, 0, widthPx, heightPx);
@@ -829,16 +624,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         return bounds;
     }
 
-    private RemoteAnimationTarget getOpeningAppTarget(RemoteAnimationTarget[] appTargets) {
-        for (RemoteAnimationTarget target : appTargets) {
-            if (target.mode == MODE_OPENING && (mCosAppAnimations
-                    || target.windowConfiguration.getWindowingMode() != WINDOWING_MODE_PINNED)) {
-                return target;
-            }
-        }
-        return null;
-    }
-
     /** Dump debug logs to bug report. */
     public void dump(@NonNull String prefix, @NonNull PrintWriter printWriter) {}
 
@@ -852,11 +637,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     private Pair<AnimatorSet, Runnable> getLauncherContentAnimator(boolean isAppOpening,
             int startDelay, boolean skipAllAppsScale) {
-        return getLauncherContentAnimator(isAppOpening, startDelay, skipAllAppsScale, false);
-    }
-
-    private Pair<AnimatorSet, Runnable> getLauncherContentAnimator(boolean isAppOpening,
-            int startDelay, boolean skipAllAppsScale, boolean scrimHandlesBlur) {
         AnimatorSet launcherAnimator = new AnimatorSet();
         Runnable endListener;
 
@@ -876,10 +656,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             final View appsView = mLauncher.getAppsView();
             final float startAlpha = appsView.getAlpha();
             final float startScale = SCALE_PROPERTY.get(appsView);
-            if (!mCosAppAnimations && Float.isFinite(mNothingDrawerAlpha)) {
-                alphas[0] = mNothingDrawerAlpha;
-                mNothingDrawerAlpha = Float.NaN;
-            }
             if (mDeviceProfile.getDeviceProperties().isTablet()) {
 
                 // AllApps should not fade at all in tablets.
@@ -919,11 +695,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             };
         } else if (mLauncher.isInState(OVERVIEW)) {
             endListener = composeViewContentAnimator(launcherAnimator, alphas, scales);
-        } else if (!mCosAppAnimations) {
-            launcherAnimator.play(isAppOpening
-                    ? getNothingWorkspaceAnimation().createOpeningAnimation(scrimHandlesBlur)
-                    : getNothingWorkspaceAnimation().createRevealAnimation(null, null, true, true));
-            endListener = mLauncher::resumeExpensiveViewUpdates;
         } else {
             List<View> viewsToAnimate = new ArrayList<>();
             viewsToAnimate.add(mLauncher.getWorkspace());
@@ -939,52 +710,22 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 viewsToAnimate.add(hotseat);
             }
 
-            final float pushbackScale = isAppOpening
-                    ? (mCosAppAnimations ? CosAppAnimation.HOME_SCALE : scales[1]) : 1f;
-            final float pushbackAlpha = isAppOpening
-                    ? (mCosAppAnimations ? 0f : 1f) : 1f;
-
             viewsToAnimate.forEach(view -> {
-                if (mCosAppAnimations) {
-                    Luminous.cancel(view, Luminous.ALPHA);
-                }
-                // Start the animation from the current value, instead of assuming the views are
-                // in their resting state, so interrupted animations merge seamlessly.
-                // TODO(b/367591368): ideally these animations would be refactored to be
-                //  controlled centrally so each instances doesn't need to care about this
-                //  coordination.
-                float[] scale = new float[]{view.getScaleX(), pushbackScale};
-                float[] alpha = new float[]{view.getAlpha(), pushbackAlpha};
+                float[] scale = new float[]{view.getScaleX(), scales[1]};
 
-                ObjectAnimator scaleAnim = ObjectAnimator.ofFloat(view, SCALE_PROPERTY, scale)
-                        .setDuration(mCosAppAnimations
-                                ? CosAppAnimation.LAUNCH_DURATION
-                                : NothingAppAnimation.WORKSPACE_DURATION_MS);
-                scaleAnim.setInterpolator(mCosAppAnimations
-                        ? CosAppAnimation.OPEN : DECELERATE_1_5);
-                launcherAnimator.play(scaleAnim);
-
-                if (mCosAppAnimations) {
-                    ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(view, View.ALPHA, alpha)
-                            .setDuration(CosAppAnimation.LAUNCH_DURATION);
-                    alphaAnim.setInterpolator(CosAppAnimation.OPEN);
-                    launcherAnimator.play(alphaAnim);
-                }
-            });
-
-            // Capture all starting values before cancelling: a shared reveal animation resets
-            // both the workspace and hotseat when either view interrupts it.
-            viewsToAnimate.forEach(Animations.Companion::cancelOngoingAnimation);
-            viewsToAnimate.forEach(view -> {
-                // Cancellation restores the old hardware layer; cache only after that cleanup.
+                Animations.Companion.cancelOngoingAnimation(view);
                 view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                 Animations.Companion.setOngoingAnimation(view, launcherAnimator);
+
+                ObjectAnimator scaleAnim = ObjectAnimator.ofFloat(view, SCALE_PROPERTY, scale)
+                        .setDuration(CONTENT_SCALE_DURATION);
+                scaleAnim.setInterpolator(DECELERATE_1_5);
+                launcherAnimator.play(scaleAnim);
             });
 
             endListener = () -> {
                 viewsToAnimate.forEach(view -> {
                     SCALE_PROPERTY.set(view, 1f);
-                    view.setAlpha(1f);
                     view.setLayerType(View.LAYER_TYPE_NONE, null);
 
                     // Reset the cached animation.
@@ -995,13 +736,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
 
         launcherAnimator.setStartDelay(startDelay);
-        if (mCosAppAnimations) {
-            RunnableList cleanup = new RunnableList();
-            cleanup.add(endListener);
-            launcherAnimator.addListener(
-                    AnimatorListeners.forEndCallback(cleanup::executeAllAndDestroy));
-            return new Pair<>(launcherAnimator, cleanup::executeAllAndDestroy);
-        }
         return new Pair<>(launcherAnimator, endListener);
     }
 
@@ -1047,12 +781,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     /**
      * @return Animator that controls the window of the opening targets from app icons.
      */
-    private Animator getCosOpeningWindowAnimators(View v,
+    private Animator getOpeningWindowAnimators(View v,
             RemoteAnimationTarget[] appTargets,
             RemoteAnimationTarget[] wallpaperTargets,
             RemoteAnimationTarget[] nonAppTargets,
             boolean launcherClosing) {
-        final long launchDuration = CosAppAnimation.LAUNCH_DURATION;
         RemoteAnimationTargets openingTargets = new RemoteAnimationTargets(appTargets,
                 wallpaperTargets, nonAppTargets, MODE_OPENING);
         int rotationChange = getRotationChange(appTargets);
@@ -1061,7 +794,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final int displayHeight = mDeviceProfile.getDeviceProperties().getHeightPx();
         final int[] bottomInsetPos = new int[]{
                 mSystemUiProxy.getHomeVisibilityState().getNavbarInsetPosition()};
-        final int[] cachedNavbarInset = new int[]{bottomInsetPos[0]};
         final RemoteAnimationTarget target = openingTargets.getFirstAppTarget();
         final boolean cropToInset = shouldCropToInset(target);
         if (cropToInset) {
@@ -1070,6 +802,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     windowTargetBounds.bottom);
         }
         boolean appTargetsAreTranslucent = areAllTargetsTranslucent(appTargets);
+        if (mLauncher.getWorkspace() != null) {
+            mLauncher.getWorkspace().resetPageTransition();
+        }
 
         RectF launcherIconBounds = new RectF();
         FloatingIconView floatingView = getFloatingIconView(mLauncher, v,
@@ -1078,7 +813,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         : mLauncher.getTaskbarInteractor().findMatchingAsyncView(v),
                 null /* fadeOutView */, !appTargetsAreTranslucent, launcherIconBounds,
                 true /* isOpening */);
-        floatingView.setFinishOnTouchDown(false);
         Rect crop = new Rect();
         Matrix matrix = new Matrix();
         Rect closingTargetCrop = new Rect();
@@ -1126,7 +860,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         AnimatorSet animatorSet = new AnimatorSet();
         ValueAnimator appAnimator = ValueAnimator.ofFloat(0, 1);
-        appAnimator.setDuration(launchDuration);
+        appAnimator.setDuration(LAUNCHER_APP_OPEN_DURATION);
         appAnimator.setInterpolator(LINEAR);
         appAnimator.addListener(floatingView);
         appAnimator.addListener(new AnimatorListenerAdapter() {
@@ -1182,50 +916,45 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final float finalShadowRadius = appTargetsAreTranslucent ? 0 : mMaxShadowRadius;
 
         MultiValueUpdateListener listener = new MultiValueUpdateListener() {
-            FloatProp mDx = new FloatProp(0, prop.dX, mCosOpeningInterpolator);
-            FloatProp mDy = new FloatProp(0, prop.dY, mCosOpeningInterpolator);
+            FloatProp mDx = new FloatProp(0, prop.dX, mOpeningXInterpolator);
+            FloatProp mDy = new FloatProp(0, prop.dY, mOpeningInterpolator);
 
             FloatProp mIconScaleToFitScreen = new FloatProp(prop.initialAppIconScale,
-                    prop.finalAppIconScale, mCosOpeningInterpolator);
+                    prop.finalAppIconScale, mOpeningInterpolator);
             FloatProp mIconAlpha = new FloatProp(prop.iconAlphaStart, 0f,
-                    clampToDuration(LINEAR, 0, CosAppAnimation.ICON_FADE_DURATION, launchDuration));
+                    clampToDuration(LINEAR, APP_LAUNCH_ALPHA_START_DELAY, APP_LAUNCH_ALPHA_DURATION,
+                            APP_LAUNCH_DURATION));
 
             FloatProp mWindowRadius = new FloatProp(initialWindowRadius,
-                    getWindowCornerRadius(mLauncher),
-                    CosAppAnimation.OPEN);
+                    getWindowCornerRadius(mLauncher), mOpeningInterpolator);
             FloatProp mShadowRadius = new FloatProp(0, finalShadowRadius,
-                    mCosOpeningInterpolator);
+                    mOpeningInterpolator);
 
             FloatProp mCropRectCenterX = new FloatProp(prop.cropCenterXStart, prop.cropCenterXEnd,
-                    mCosOpeningInterpolator);
+                    mOpeningInterpolator);
             FloatProp mCropRectCenterY = new FloatProp(prop.cropCenterYStart, prop.cropCenterYEnd,
-                    mCosOpeningInterpolator);
+                    mOpeningInterpolator);
             FloatProp mCropRectWidth = new FloatProp(prop.cropWidthStart, prop.cropWidthEnd,
-                    mCosOpeningInterpolator);
+                    mOpeningInterpolator);
             FloatProp mCropRectHeight = new FloatProp(prop.cropHeightStart, prop.cropHeightEnd,
-                    mCosOpeningInterpolator);
+                    mOpeningInterpolator);
 
             FloatProp mNavFadeOut = new FloatProp(1f, 0f, clampToDuration(
-                    NAV_FADE_OUT_INTERPOLATOR, 20, ANIMATION_NAV_FADE_OUT_DURATION,
-                    launchDuration));
+                    NAV_FADE_OUT_INTERPOLATOR, 0, ANIMATION_NAV_FADE_OUT_DURATION,
+                    APP_LAUNCH_DURATION));
             FloatProp mNavFadeIn = new FloatProp(0f, 1f, clampToDuration(
-                    NAV_FADE_IN_INTERPOLATOR, launchDuration - ANIMATION_NAV_FADE_IN_DURATION,
-                    ANIMATION_NAV_FADE_IN_DURATION, launchDuration));
+                    NAV_FADE_IN_INTERPOLATOR, ANIMATION_DELAY_NAV_FADE_IN,
+                    ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_DURATION));
 
-            FloatProp mBlurRadius = new FloatProp(0f, mMaxBlurRadius,
-                    CosAppAnimation.OPEN);
-            FloatProp mBlurScrimAlpha = new FloatProp(0f, scrimAlpha,
-                    CosAppAnimation.OPEN);
-            FloatProp mCosProgress = new FloatProp(0f, 1f, mCosOpeningInterpolator);
-
-            int mLastBlurRadius = -1;
+            FloatProp mBlurRadius = new FloatProp(0f, mMaxBlurRadius, DECELERATE_1_5);
+            FloatProp mBlurScrimAlpha = new FloatProp(0f, scrimAlpha, DECELERATE_1_5);
 
             @Override
             public void onUpdate(float percent, boolean initOnly) {
-                if (cropToInset && bottomInsetPos[0] != cachedNavbarInset[0]) {
-                    cachedNavbarInset[0] = mSystemUiProxy.getHomeVisibilityState()
+                if (cropToInset && bottomInsetPos[0] != mSystemUiProxy.getHomeVisibilityState()
+                        .getNavbarInsetPosition()) {
+                    bottomInsetPos[0] = mSystemUiProxy.getHomeVisibilityState()
                             .getNavbarInsetPosition();
-                    bottomInsetPos[0] = cachedNavbarInset[0];
                     final RemoteAnimationTarget target = openingTargets.getFirstAppTarget();
                     final Rect bounds = target != null
                             ? target.screenSpaceBounds : windowTargetBounds;
@@ -1240,7 +969,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                             smallestSize / launcherIconBounds.height());
                     float newDY = windowTargetBounds.centerY() - dragLayerBounds[1]
                             - launcherIconBounds.centerY();
-                    float interpolatedPercent = mCosOpeningInterpolator.getInterpolation(percent);
+                    float interpolatedPercent = mOpeningInterpolator.getInterpolation(percent);
                     mCropRectCenterY.value = windowTargetBounds.centerY();
                     mCropRectHeight.value = windowIconSize
                             + interpolatedPercent * (windowTargetBounds.height() - windowIconSize);
@@ -1293,31 +1022,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 floatingIconBounds.right += offsetX;
                 floatingIconBounds.bottom += offsetY;
 
-                float windowRadius = mWindowRadius.value;
-                float iconRadius = windowRadius * scale;
-                if (rotationChange == 0 && !launcherIconBounds.isEmpty()
-                        && !windowTargetBounds.isEmpty()) {
-                    cosOpenRect(launcherIconBounds, dragLayerBounds[0], dragLayerBounds[1],
-                            windowTargetBounds, mCosProgress.value, tmpRectF);
-                    scale = Math.max(tmpRectF.width() / windowTargetBounds.width(),
-                            tmpRectF.height() / windowTargetBounds.height());
-                    crop.set(windowTargetBounds.left, windowTargetBounds.top,
-                            windowTargetBounds.left + Math.min(windowTargetBounds.width(),
-                                    Math.round(tmpRectF.width() / scale)),
-                            windowTargetBounds.top + Math.min(windowTargetBounds.height(),
-                                    Math.round(tmpRectF.height() / scale)));
-                    windowTransX0 = tmpRectF.left - crop.left * scale;
-                    windowTransY0 = tmpRectF.top - crop.top * scale;
-                    iconRadius = cosOpenRadius(launcherIconBounds, mCosProgress.value);
-                    windowRadius = iconRadius / scale;
-                    floatingIconBounds.set(tmpRectF);
-                    floatingIconBounds.offset(-dragLayerBounds[0], -dragLayerBounds[1]);
-                }
-
                 if (initOnly) {
                     // For the init pass, we want full alpha since the window is not yet ready.
                     floatingView.update(1f, floatingIconBounds, percent, 0f,
-                            iconRadius, true /* isOpening */);
+                            mWindowRadius.value * scale, true /* isOpening */);
                     return;
                 }
 
@@ -1345,11 +1053,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         }
 
                         floatingView.update(mIconAlpha.value, floatingIconBounds, percent, 0f,
-                                iconRadius, true /* isOpening */);
+                                mWindowRadius.value * scale, true /* isOpening */);
                         builder.setMatrix(matrix)
                                 .setWindowCrop(crop)
                                 .setAlpha(1f - mIconAlpha.value)
-                                .setCornerRadius(windowRadius)
+                                .setCornerRadius(mWindowRadius.value)
                                 .setShadowRadius(mShadowRadius.value);
                     } else if (target.mode == MODE_CLOSING) {
                         if (target.localBounds != null) {
@@ -1396,18 +1104,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 if (scrimLayer != null && scrimLayer.isValid()) {
                     SurfaceProperties builder = transaction.forSurface(scrimLayer);
                     builder.setAlpha(mBlurScrimAlpha.value);
-                    int blurRadius = (int) mBlurRadius.value;
-                    if (Math.abs(blurRadius - mLastBlurRadius) >= MIN_BLUR_RADIUS_DELTA_PX
-                            || blurRadius >= mMaxBlurRadius) {
-                        builder.setBackgroundBlurRadius(blurRadius);
-                        mLastBlurRadius = blurRadius;
-                    }
+                    builder.setBackgroundBlurRadius((int) mBlurRadius.value);
                 }
 
                 surfaceApplier.scheduleApply(transaction);
             }
         };
         appAnimator.addUpdateListener(listener);
+        // Since we added a start delay, call update here to init the FloatingIconView properly.
         listener.onUpdate(0, true /* initOnly */);
 
         // If app targets are translucent, do not animate the background as it causes a visible
@@ -1424,11 +1128,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         return TaskbarFeatureEvaluator.INSTANCE.get(mLauncher).isTransient();
     }
 
-    private Animator getCosOpeningWindowAnimatorsForWidget(LauncherAppWidgetHostView v,
+    private Animator getOpeningWindowAnimatorsForWidget(LauncherAppWidgetHostView v,
             RemoteAnimationTarget[] appTargets,
             RemoteAnimationTarget[] wallpaperTargets,
             RemoteAnimationTarget[] nonAppTargets, boolean launcherClosing) {
-        final long launchDuration = CosAppAnimation.LAUNCH_DURATION;
         Rect windowTargetBounds = getWindowTargetBounds(appTargets, getRotationChange(appTargets));
         boolean appTargetsAreTranslucent = areAllTargetsTranslucent(appTargets);
 
@@ -1451,6 +1154,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
 
         final float finalWindowRadius = getWindowCornerRadius(mLauncher);
+        if (mLauncher.getWorkspace() != null) {
+            mLauncher.getWorkspace().resetPageTransition();
+        }
         final FloatingWidgetView floatingView = FloatingWidgetView.getFloatingWidgetView(mLauncher,
                 v, widgetBackgroundBounds,
                 new Size(windowTargetBounds.width(), windowTargetBounds.height()),
@@ -1468,7 +1174,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         AnimatorSet animatorSet = new AnimatorSet();
         ValueAnimator appAnimator = ValueAnimator.ofFloat(0, 1);
-        appAnimator.setDuration(launchDuration);
+        appAnimator.setDuration(LAUNCHER_APP_OPEN_DURATION);
         appAnimator.setInterpolator(LINEAR);
         appAnimator.addListener(floatingView);
         appAnimator.addListener(new AnimatorListenerAdapter() {
@@ -1483,42 +1189,37 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         appAnimator.addUpdateListener(new MultiValueUpdateListener() {
             float mAppWindowScale = 1;
             final FloatProp mWidgetForegroundAlpha = new FloatProp(1, 0, clampToDuration(
-                    DECELERATE_1_5, 0, WIDGET_CROSSFADE_DURATION_MILLIS / 2, launchDuration));
+                    LINEAR, 0, WIDGET_CROSSFADE_DURATION_MILLIS / 2, APP_LAUNCH_DURATION));
 
             final FloatProp mWidgetFallbackBackgroundAlpha = new FloatProp(0, 1,
-                    clampToDuration(LINEAR, 0, 75, launchDuration));
+                    clampToDuration(LINEAR, 0, 75, APP_LAUNCH_DURATION));
             final FloatProp mPreviewAlpha = new FloatProp(0, 1, clampToDuration(
                     LINEAR,
                     WIDGET_CROSSFADE_DURATION_MILLIS / 2 /* delay */,
                     WIDGET_CROSSFADE_DURATION_MILLIS / 2 /* duration */,
-                    launchDuration));
+                    APP_LAUNCH_DURATION));
             final FloatProp mWindowRadius = new FloatProp(initialWindowRadius, finalWindowRadius,
-                    CosAppAnimation.OPEN);
-            final FloatProp mCornerRadiusProgress = new FloatProp(0, 1, mCosOpeningInterpolator);
+                    mOpeningInterpolator);
+            final FloatProp mCornerRadiusProgress = new FloatProp(0, 1, mOpeningInterpolator);
 
-            // Window & widget background positioning bounds
             final FloatProp mDx = new FloatProp(widgetBackgroundBounds.centerX(),
-                    windowTargetBounds.centerX(), mCosOpeningInterpolator);
+                    windowTargetBounds.centerX(), mOpeningXInterpolator);
             final FloatProp mDy = new FloatProp(widgetBackgroundBounds.centerY(),
-                    windowTargetBounds.centerY(), mCosOpeningInterpolator);
+                    windowTargetBounds.centerY(), mOpeningInterpolator);
             final FloatProp mWidth = new FloatProp(widgetBackgroundBounds.width(),
-                    windowTargetBounds.width(), mCosOpeningInterpolator);
+                    windowTargetBounds.width(), mOpeningInterpolator);
             final FloatProp mHeight = new FloatProp(widgetBackgroundBounds.height(),
-                    windowTargetBounds.height(), mCosOpeningInterpolator);
+                    windowTargetBounds.height(), mOpeningInterpolator);
 
             final FloatProp mNavFadeOut = new FloatProp(1f, 0f, clampToDuration(
                     NAV_FADE_OUT_INTERPOLATOR, 0, ANIMATION_NAV_FADE_OUT_DURATION,
-                    launchDuration));
+                    APP_LAUNCH_DURATION));
             final FloatProp mNavFadeIn = new FloatProp(0f, 1f, clampToDuration(
-                    NAV_FADE_IN_INTERPOLATOR, launchDuration - ANIMATION_NAV_FADE_IN_DURATION,
-                    ANIMATION_NAV_FADE_IN_DURATION, launchDuration));
+                    NAV_FADE_IN_INTERPOLATOR, ANIMATION_DELAY_NAV_FADE_IN,
+                    ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_DURATION));
 
-            final FloatProp mBlurRadius = new FloatProp(0f, mMaxBlurRadius,
-                    CosAppAnimation.OPEN);
-            final FloatProp mBlurScrimAlpha = new FloatProp(0f, scrimAlpha,
-                    CosAppAnimation.OPEN);
-
-            int mLastBlurRadius = -1;
+            final FloatProp mBlurRadius = new FloatProp(0f, mMaxBlurRadius, DECELERATE_1_5);
+            final FloatProp mBlurScrimAlpha = new FloatProp(0f, scrimAlpha, DECELERATE_1_5);
 
             @Override
             public void onUpdate(float percent, boolean initOnly) {
@@ -1565,12 +1266,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 if (scrimLayer != null && scrimLayer.isValid()) {
                     SurfaceProperties builder = transaction.forSurface(scrimLayer);
                     builder.setAlpha(mBlurScrimAlpha.value);
-                    int blurRadius = (int) mBlurRadius.value;
-                    if (Math.abs(blurRadius - mLastBlurRadius) >= MIN_BLUR_RADIUS_DELTA_PX
-                            || blurRadius >= mMaxBlurRadius) {
-                        builder.setBackgroundBlurRadius(blurRadius);
-                        mLastBlurRadius = blurRadius;
-                    }
+                    builder.setBackgroundBlurRadius((int) mBlurRadius.value);
                 }
 
                 surfaceApplier.scheduleApply(transaction);
@@ -1660,9 +1356,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     /** Returns animator that controls depth/blur of the background during app/widget opening. */
     private Animator getBackgroundAnimator(boolean scrimHandlesBlur) {
-        if (mCosAppAnimations) {
-            return getCosBackgroundAnimator(scrimHandlesBlur);
-        }
         boolean skipLauncherBlur = Flags.allAppsBlur() && !scrimHandlesBlur;
         boolean appLaunchBlurEnabled = isAppLaunchBlurEnabled();
 
@@ -1678,8 +1371,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         ObjectAnimator backgroundRadiusAnim = ObjectAnimator.ofFloat(
                         depthController.stateDepth, MULTI_PROPERTY_VALUE,
                         BACKGROUND_APP.getDepth(mLauncher))
-                .setDuration(NothingAppAnimation.WORKSPACE_DURATION_MS);
-        backgroundRadiusAnim.setInterpolator(DECELERATE_1_5);
+                .setDuration(LAUNCHER_APP_OPEN_DURATION);
 
         if (scrimHandlesBlur || skipLauncherBlur || !appLaunchBlurEnabled) {
             backgroundRadiusAnim.addListener(new AnimatorListenerAdapter() {
@@ -1725,42 +1417,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         return backgroundRadiusAnim;
     }
 
-    private Animator getCosBackgroundAnimator(boolean scrimHandlesBlur) {
-        DepthController depth = mLauncher.getDepthController();
-        ObjectAnimator state = ObjectAnimator.ofFloat(depth.stateDepth, MULTI_PROPERTY_VALUE,
-                BACKGROUND_APP.getDepth(mLauncher));
-        state.setDuration(CosAppAnimation.LAUNCH_DURATION);
-        state.setInterpolator(CosAppAnimation.OPEN);
-        AnimatorSet result = new AnimatorSet();
-        result.playTogether(state, depth.animateAppWallpaperDepth(
-                depth.getCurrentWallpaperDepth(depth.stateDepth.getValue()),
-                BACKGROUND_APP.getDepth(mLauncher), CosAppAnimation.WALLPAPER_OPEN_DURATION,
-                CosAppAnimation.WALLPAPER_OPEN));
-        boolean contentBlur = !scrimHandlesBlur && isAppLaunchBlurEnabled()
-                && !mLauncher.isInState(OVERVIEW);
-        if (contentBlur) {
-            ValueAnimator blur = ValueAnimator.ofFloat(0f, mMaxBlurRadius);
-            blur.setDuration(CosAppAnimation.LAUNCH_DURATION);
-            blur.setInterpolator(CosAppAnimation.OPEN);
-            blur.addUpdateListener(value ->
-                    depth.setAppAnimationBlur((Float) value.getAnimatedValue()));
-            result.play(blur);
-        }
-        result.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationStart(Animator animation) {
-                depth.pauseBlursOnWindows(true);
-            }
-
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                depth.setAppAnimationBlur(-1f);
-                depth.pauseBlursOnWindows(false);
-            }
-        });
-        return result;
-    }
-
     /**
      * Registers remote animations used when closing apps to home screen.
      */
@@ -1784,8 +1440,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 new RemoteAnimationAdapter(
                         new LauncherAnimationRunner(mHandler, mWallpaperOpenRunner,
                                 false /* startAtFrontOfQueue */),
-                        mCosAppAnimations ? CLOSING_TRANSITION_DURATION_MS
-                                : NothingAppAnimation.FALLBACK_CLOSE_DURATION_MS, 0));
+                        CLOSING_TRANSITION_DURATION_MS, 0 /* statusBarTransitionDelay */));
     }
 
     /**
@@ -1798,10 +1453,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
 
         mWallpaperOpenTransitionRunner = new WallpaperOpenLauncherAnimationRunner();
-        IRemoteTransition launcherTransition = new LauncherAnimationRunner(
-                mHandler, mWallpaperOpenTransitionRunner, false).toRemoteTransition();
-        mLauncherOpenTransition = new RemoteTransition(mCosAppAnimations ? launcherTransition
-                : NothingTransitionState.wrap(launcherTransition),
+        mLauncherOpenTransition = new RemoteTransition(
+                new LauncherAnimationRunner(mHandler, mWallpaperOpenTransitionRunner,
+                        false /* startAtFrontOfQueue */).toRemoteTransition(),
                 mLauncher.getIApplicationThread(), "QuickstepLaunchHome");
 
         TransitionFilter homeCheck = new TransitionFilter();
@@ -1860,57 +1514,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
     }
 
-    public void interruptNothingLaunch() {
-        if (mCosAppAnimations) return;
-        if (mNothingWorkspaceAnimation != null) {
-            mNothingWorkspaceAnimation.detachCurrentAnimation();
-        }
-        RectFSpringAnim spring = mActiveNothingLaunch;
-        AnimatorSet animation = mActiveNothingLaunchAnimation;
-        if (spring != null) spring.interrupt();
-        if (animation != null) animation.cancel();
-    }
-
-    public NothingWorkspaceAnimation getNothingWorkspaceAnimation() {
-        if (mNothingWorkspaceAnimation == null) {
-            mNothingWorkspaceAnimation = new NothingWorkspaceAnimation(mLauncher);
-        }
-        return mNothingWorkspaceAnimation;
-    }
-
-    public void onWorkspacePageTransitionStart() {
-        if (mNothingWorkspaceAnimation != null) {
-            mNothingWorkspaceAnimation.finishReveal();
-        }
-    }
-
-    public void finishNothingAnimations() {
-        if (mNothingWorkspaceAnimation != null) {
-            mNothingWorkspaceAnimation.detachCurrentAnimation();
-        }
-        AnimatorSet animation = mActiveNothingLaunchAnimation;
-        if (mActiveNothingLaunch != null) mActiveNothingLaunch.cancel();
-        if (animation != null) animation.cancel();
-        if (mNothingWorkspaceAnimation != null) mNothingWorkspaceAnimation.reset();
-        mNothingDrawerAlpha = Float.NaN;
-    }
-
-    public void finishNothingAnimationsOnStop() {
-        if (mNothingWorkspaceAnimation != null) {
-            mNothingWorkspaceAnimation.detachCurrentAnimation();
-        }
-        AnimatorSet animation = mActiveNothingLaunchAnimation;
-        if (mActiveNothingLaunch != null) mActiveNothingLaunch.cancel();
-        if (animation != null) animation.cancel();
-        if (mNothingWorkspaceAnimation != null) mNothingWorkspaceAnimation.onActivityStopped();
-        mNothingDrawerAlpha = Float.NaN;
-    }
-
     public void onActivityDestroyed() {
-        AnimatorSet animation = mActiveNothingLaunchAnimation;
-        if (mActiveNothingLaunch != null) mActiveNothingLaunch.cancel();
-        if (animation != null) animation.cancel();
-        if (mNothingWorkspaceAnimation != null) mNothingWorkspaceAnimation.destroy();
         unregisterRemoteAnimations();
         unregisterRemoteTransitions();
         mLauncher.removeOnDeviceProfileChangeListener(this);
@@ -2075,11 +1679,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 .getPrimaryValue(dp.getDeviceProperties().getAvailableWidthPx(), dp.getDeviceProperties().getAvailableHeightPx());
         float secondaryDimension = orientationHandler
                 .getSecondaryValue(dp.getDeviceProperties().getAvailableWidthPx(), dp.getDeviceProperties().getAvailableHeightPx());
-        if (!mCosAppAnimations) {
-            return NothingAppAnimation.getDefaultWindowTargetRect(
-                    dp.getWorkspaceIconProfile().getIconSizePx(), primaryDimension,
-                    secondaryDimension);
-        }
         final float targetX = primaryDimension / 2f;
         final float targetY = secondaryDimension - dp.hotseatBarSizePx;
         return new RectF(targetX - halfIconSize, targetY - halfIconSize,
@@ -2121,7 +1720,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             }
         }
 
-        // Get floating view and target rect.
         boolean isInHotseat = false;
         if (islandTarget != null) {
             targetRect.set(islandTarget);
@@ -2146,66 +1744,41 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
 
         boolean useTaskbarHotseatParams = mDeviceProfile.isTaskbarPresent && isInHotseat;
-        final boolean useNothingSpring = isQsbTarget || !mCosAppAnimations;
-        final boolean useCosSpring = mCosAppAnimations && !isQsbTarget
-                && (floatingIconView != null || islandTarget != null || cover != null)
-                && !isTransluscent;
         RectFSpringAnim anim = new RectFSpringAnim(isQsbTarget
-                ? new RectFSpringAnim.QsbSpringConfig(mLauncher, mDeviceProfile,
+                ? new QsbSpringConfig(mLauncher, mDeviceProfile,
                         closingWindowStartRectF, targetRect)
-                : useCosSpring
-                ? new RectFSpringAnim.CosSpringConfig(mLauncher, mDeviceProfile,
-                        closingWindowStartRectF, targetRect)
-                : useNothingSpring
-                ? new NothingSpringConfig(mLauncher, mDeviceProfile, closingWindowStartRectF,
-                        targetRect)
                 : useTaskbarHotseatParams
-                ? new TaskbarHotseatSpringConfig(mLauncher, closingWindowStartRectF, targetRect)
-                : floatingWidget != null
+                        ? new TaskbarHotseatSpringConfig(
+                                mLauncher, mDeviceProfile, closingWindowStartRectF, targetRect)
+                        : floatingWidget != null
                                 ? new WidgetSpringConfig(mLauncher, mDeviceProfile,
                                         closingWindowStartRectF, targetRect)
                                 : new DefaultSpringConfig(mLauncher, mDeviceProfile,
                                         closingWindowStartRectF, targetRect));
 
-        if (mCosAppAnimations) {
-            anim.addAnimatorListener(new CosCloseAnimation(mLauncher, anim::end));
-        } else {
-            getNothingWorkspaceAnimation().trackClosingAnimation(anim, animation);
-        }
-        final int initialScrollX = mLauncher.getWorkspace().getScrollX();
-        final RectF overlayRect = new RectF();
-
-        // Hook up floating views to the closing window animators.
-        // note the coordinate of closingWindowStartRect is based on launcher
         Rect closingWindowStartRect = new Rect();
         closingWindowStartRectF.round(closingWindowStartRect);
         Rect closingWindowOriginalRect =
                 new Rect(0, 0, mDeviceProfile.getDeviceProperties().getWidthPx(), mDeviceProfile.getDeviceProperties().getHeightPx());
         if (floatingIconView != null) {
             anim.addAnimatorListener(floatingIconView);
-            floatingIconView.setAllowParallelAnimation(useCosSpring || !mCosAppAnimations);
             floatingIconView.setOnTargetChangeListener(anim::onTargetPositionChanged);
             floatingIconView.setFastFinishRunnable(anim::end);
             FloatingIconView finalFloatingIconView = floatingIconView;
 
-            // We want the window alpha to be 0 once this threshold is met, so that the
-            // FloatingIconView can be seen morphing into the icon shape.
-            final float windowAlphaThreshold = useCosSpring ? 0f : isQsbTarget ? 0.5f
-                    : useNothingSpring
-                    ? NothingAppAnimation.SHAPE_PROGRESS_START : 1f - SHAPE_PROGRESS_DURATION;
+            final float windowAlphaThreshold = isQsbTarget ? 0.5f : 1f - SHAPE_PROGRESS_DURATION;
 
             final float customEndRadius =
                     (launcherView instanceof BubbleTextView btv && btv.isMultiSpan())
                             ? btv.getIconBackgroundCornerRadius()
                             : isQsbTarget
-                            ? Math.min(targetRect.width(), targetRect.height()) / 2f
-                            : -1f;
+                                    ? Math.min(targetRect.width(), targetRect.height()) / 2f
+                                    : -1f;
 
             RectFSpringAnim.OnUpdateListener runner = new SpringAnimRunner(targets, targetRect,
                     closingWindowStartRect, closingWindowOriginalRect, startWindowCornerRadius) {
                 @Override
                 protected float getWindowAlpha(float progress) {
-                    if (useCosSpring) return 1f - anim.getCosFadeProgress();
                     if (isQsbTarget) {
                         float t = Math.max(0f, Math.min(1f, (progress - 0.3f) / 0.65f));
                         return 1f - t * t * (3f - 2f * t);
@@ -2224,20 +1797,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
                 @Override
                 public void onUpdate(RectF currentRectF, float progress) {
-                    // We want the icon alpha to be 1 once this threshold is met, so that it can be
-                    // seen morphing into the icon shape. But before the threshold, we want to limit
-                    // the alpha to reduce the blur effect behind the window.
-                    float iconAlpha = useCosSpring ? anim.getCosFadeProgress() : useNothingSpring
-                            ? NothingAppAnimation.getIconAlpha(progress)
-                            : Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
-                    overlayRect.set(currentRectF);
-                    if (!mCosAppAnimations) {
-                        overlayRect.offset(initialScrollX - mLauncher.getWorkspace().getScrollX(), 0f);
-                    }
-                    finalFloatingIconView.update(iconAlpha, overlayRect, progress,
+                    float iconAlpha =
+                            Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
+                    finalFloatingIconView.update(iconAlpha, currentRectF, progress,
                             windowAlphaThreshold, getCornerRadius(progress), false);
 
-                    if (!anim.isWindowDetached()) super.onUpdate(currentRectF, progress);
+                    super.onUpdate(currentRectF, progress);
                 }
             };
             anim.addOnUpdateListener(runner);
@@ -2264,33 +1829,17 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
                 @Override
                 protected float getWindowAlpha(float progress) {
-                    if (useNothingSpring) return super.getWindowAlpha(progress);
                     return 1f - mapBoundToRange(progress, 0f, WIDGET_CLOSE_ALPHA_END_PROGRESS,
                             0f, 1f, ACCELERATE_1_5);
                 }
 
                 @Override
                 public float getCornerRadius(float progress) {
-                    if (useNothingSpring) {
-                        return Utilities.mapRange(progress, startWindowCornerRadius,
-                                finalFloatingWidget.getInitialCornerRadius());
-                    }
                     return finalFloatingWidget.getOutlineRadius();
                 }
 
                 @Override
                 public void onUpdate(RectF currentRectF, float progress) {
-                    if (useNothingSpring) {
-                        float foreground = mapBoundToRange(progress, 0.8f, 1f, 0f, 1f, LINEAR);
-                        overlayRect.set(currentRectF);
-                        if (!mCosAppAnimations) {
-                            overlayRect.offset(initialScrollX - mLauncher.getWorkspace().getScrollX(), 0f);
-                        }
-                        finalFloatingWidget.update(overlayRect, floatingWidgetAlpha,
-                                foreground, 1f - foreground, 1f - progress);
-                        super.onUpdate(currentRectF, progress);
-                        return;
-                    }
                     float currentProgress = totalDiff > 0f
                             ? Math.abs(posProvider.apply(currentRectF) - startPos) / totalDiff : 1f;
                     if (!mThresholdCaptured && progress >= 0.99f) {
@@ -2325,30 +1874,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                             : LunarisBarAnimation.getCornerRadius(
                                     startWindowCornerRadius, islandTarget.height() / 2f, progress);
                 }
-
-                @Override
-                public void onUpdate(RectF currentRectF, float progress) {
-                    if (!anim.isWindowDetached()) super.onUpdate(currentRectF, progress);
-                }
             });
         } else {
-            // If no floating icon or widget is present, animate the to the default window
-            // target rect.
             anim.addOnUpdateListener(new SpringAnimRunner(
                     targets, targetRect, closingWindowStartRect, closingWindowOriginalRect,
-                    startWindowCornerRadius) {
-                @Override
-                protected float getWindowAlpha(float progress) {
-                    return useNothingSpring
-                            ? NothingAppAnimation.getFallbackWindowAlpha(progress)
-                            : super.getWindowAlpha(progress);
-                }
-            });
+                    startWindowCornerRadius));
         }
 
-        // Use a fixed velocity to start the animation. Let the spring finish independently:
-        // predictive back to All Apps can have an empty content AnimatorSet, which ends
-        // immediately after starting the spring.
         animation.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationStart(Animator animation) {
@@ -2357,8 +1889,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             @Override
             public void onAnimationCancel(Animator animation) {
-                if (useCosSpring) anim.detachWindow();
-                else if (useNothingSpring || islandTarget != null) anim.cancel();
+                anim.end();
             }
         });
         return anim;
@@ -2374,28 +1905,18 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         Point tmpPos = new Point();
         Rect tmpRect = new Rect();
         Rect fallbackCrop = new Rect();
-        SurfaceTransaction cosTransaction = mCosAppAnimations ? new SurfaceTransaction() : null;
+        SurfaceTransaction transaction = new SurfaceTransaction();
         ValueAnimator closingAnimator = ValueAnimator.ofFloat(0, 1);
-        if (mCosAppAnimations) {
-            closingAnimator.addListener(new CosCloseAnimation(mLauncher, closingAnimator::end));
-        }
-        int duration = mCosAppAnimations ? CLOSING_TRANSITION_DURATION_MS
-                : NothingAppAnimation.FALLBACK_CLOSE_DURATION_MS;
-        float durationScale = duration / 330f;
+        int duration = CLOSING_TRANSITION_DURATION_MS;
         float windowCornerRadius = getWindowCornerRadius(mLauncher);
         float startShadowRadius = areAllTargetsTranslucent(appTargets) ? 0 : mMaxShadowRadius;
         closingAnimator.setDuration(duration);
         boolean isFreeform = isFreeformAnimation(appTargets);
-        float translateY = isFreeform
-            ? mClosingFreeformWindowTransY
-            : mClosingWindowTransY * 1.0f;
-        float endScale = isFreeform ? 0.95f : mCosAppAnimations ? 0.94f : 1f;
-        Interpolator alphaInterpolator = !mCosAppAnimations
-                ? clampToDuration(LINEAR, isFreeform ? 0 : 25, isFreeform ? 100 : 125, duration)
-                : isFreeform
-                ? clampToDuration(LINEAR, 0, Math.round(100 * durationScale), duration)
-                : clampToDuration(LINEAR, Math.round(40 * durationScale),
-                        Math.round(210 * durationScale), duration);
+        float translateY = isFreeform ? mClosingFreeformWindowTransY : mClosingWindowTransY;
+        float endScale = isFreeform ? 0.95f : 1f;
+        Interpolator alphaInterpolator = isFreeform
+                ? clampToDuration(LINEAR, 0, 100, duration)
+                : clampToDuration(LINEAR, 25, 125, duration);
         closingAnimator.addUpdateListener(new MultiValueUpdateListener() {
             FloatProp mDy = new FloatProp(0, translateY, DECELERATE_1_7);
             FloatProp mScale = new FloatProp(1f, endScale, DECELERATE_1_7);
@@ -2404,8 +1925,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             @Override
             public void onUpdate(float percent, boolean initOnly) {
-                SurfaceTransaction transaction = mCosAppAnimations
-                        ? cosTransaction : new SurfaceTransaction();
                 for (int i = appTargets.length - 1; i >= 0; i--) {
                     RemoteAnimationTarget target = appTargets[i];
                     SurfaceProperties builder = transaction.forSurface(target.leash);
@@ -2505,6 +2024,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                             }
                         });
                 super.onAnimationStart(animation);
+                InteractionBoost.requestForAnimation(mDragLayer);
             }
 
             @Override
@@ -2535,19 +2055,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         InteractionBoost.requestForAnimation(mDragLayer);
         boolean useFallbackClose = shouldPlayFallbackClosingAnimation(appTargets);
         int rotationChange = getRotationChange(appTargets);
-        if (!mCosAppAnimations) {
-            interruptNothingLaunch();
-            for (RemoteAnimationTarget target : appTargets) {
-                if (target.mode != MODE_CLOSING) continue;
-                NothingTransitionState.Snapshot previous = NothingTransitionState.take(target);
-                if (previous != null && !fromPredictiveBack
-                        && rotationChange == 0 && !useFallbackClose) {
-                    startRect = new RectF(previous.bounds);
-                    startWindowCornerRadius = previous.radius;
-                }
-                break;
-            }
-        }
         RectF islandTarget = null;
         if (!useFallbackClose && rotationChange == 0
                 && !mLauncher.isInState(OVERVIEW) && !mLauncher.getWorkspace().isOverlayShown()) {
@@ -2563,11 +2070,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             islandTarget = LunarisBarAnimation.getTarget(mLauncher, closingTarget);
         }
         View launcherView = islandTarget == null ? findLauncherView(appTargets) : null;
-        if (mCosAppAnimations && islandTarget == null && launcherView != null
+        if (islandTarget == null && launcherView != null
                 && FolderIcon.getAppCloseCover(launcherView) == null
                 && launcherView.getTag() instanceof ItemInfo info
                 && info.shouldUseBackgroundAnimation()) {
-            // Try to create a return animation
             RunnableList onEndCallback = new RunnableList();
             WindowAnimationState windowState = new WindowAnimationState();
             windowState.bounds = startRect;
@@ -2603,13 +2109,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         boolean playWorkspaceReveal = true;
         boolean skipAllAppsScale = false;
-        if (!mCosAppAnimations && islandTarget == null
-                && (playFallBackAnimation || mLauncher.isInState(OVERVIEW))) {
-            rectFSpringAnim = getClosingWindowAnimators(anim, appTargets,
-                    playFallBackAnimation ? launcherView : null, new PointF(),
-                    startRect, startWindowCornerRadius);
-            playWorkspaceReveal = !mLauncher.isInState(OVERVIEW);
-        } else if (mLauncher.isInState(OVERVIEW)) {
+        if (mLauncher.isInState(OVERVIEW)) {
             playWorkspaceReveal = false;
         } else if (!playFallBackAnimation) {
             rectFSpringAnim = islandTarget == null
@@ -2618,20 +2118,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     : getClosingWindowAnimators(anim, appTargets, launcherView, new PointF(),
                             startRect, startWindowCornerRadius, islandTarget);
             if (mLauncher.isInState(LauncherState.ALL_APPS)) {
-                // Skip scaling all apps, otherwise FloatingIconView will get wrong
-                // layout bounds.
                 skipAllAppsScale = true;
             } else {
-                anim.play(mCosAppAnimations
-                        ? new CosWorkspaceRevealAnim(mLauncher, rectFSpringAnim,
-                                rectFSpringAnim.getTargetRect(), !fromPredictiveBack, true,
-                                fromPredictiveBack)
-                                .getAnimators()
-                        : getNothingWorkspaceAnimation().createRevealAnimation(rectFSpringAnim,
-                                rectFSpringAnim.getTargetRect(), !fromPredictiveBack, true,
-                                fromPredictiveBack));
+                anim.play(
+                        new ScalingWorkspaceRevealAnim(mLauncher, rectFSpringAnim,
+                                rectFSpringAnim.getTargetRect(),
+                                !fromPredictiveBack /* playAlphaReveal */,
+                                true /* playBlur */).getAnimators());
 
-                // We play StaggeredWorkspaceAnim as a part of the closing window animation.
                 playWorkspaceReveal = false;
             }
         } else {
@@ -2692,7 +2186,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             }
 
             // Only register the content animation for cancellation when state changes
-            if (!mCosAppAnimations) mLauncher.getStateManager().setCurrentAnimation(anim);
+            mLauncher.getStateManager().setCurrentAnimation(anim);
 
             if (mLauncher.isInState(LauncherState.ALL_APPS)) {
                 Pair<AnimatorSet, Runnable> contentAnimator =
@@ -2706,18 +2200,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     }
                 });
             } else if (playWorkspaceReveal) {
-                anim.play(mCosAppAnimations
-                        ? new CosWorkspaceRevealAnim(mLauncher, null, null, !fromPredictiveBack,
-                                true, fromPredictiveBack)
-                                .getAnimators()
-                        : getNothingWorkspaceAnimation().createRevealAnimation(
-                                rectFSpringAnim, rectFSpringAnim == null ? null
-                                        : rectFSpringAnim.getTargetRect(), !fromPredictiveBack,
-                                true, fromPredictiveBack));
+                anim.play(new WorkspaceRevealAnim(mLauncher, false).getAnimators());
             }
         }
 
-        return new AnimatorBackState(rectFSpringAnim, anim, !mCosAppAnimations);
+        return new AnimatorBackState(rectFSpringAnim, anim);
     }
 
     /** Get animation duration for taskbar for going to home. */
@@ -2747,19 +2234,16 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     protected class WallpaperOpenLauncherAnimationRunner implements RemoteAnimationFactory {
 
-        private BackAnimState mBackAnimState;
-
         @Override
         public void onAnimationStart(int transit,
                 RemoteAnimationTarget[] appTargets,
                 RemoteAnimationTarget[] wallpaperTargets,
                 RemoteAnimationTarget[] nonAppTargets,
                 LauncherAnimationRunner.AnimationResult result) {
-            onAnimationCancelled();
             if (mLauncher.isDestroyed()) {
                 AnimatorSet anim = new AnimatorSet();
                 anim.play(getFallbackClosingWindowAnimators(appTargets));
-                applyAnimation(new AnimatorBackState(null, anim, !mCosAppAnimations), result);
+                result.setAnimation(anim, mLauncher.getApplicationContext());
                 return;
             }
 
@@ -2780,30 +2264,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 }
             }
 
-            BackAnimState backAnimState = createWallpaperOpenAnimations(
+            BackAnimState bankAnimState = createWallpaperOpenAnimations(
                     appTargets, wallpaperTargets, nonAppTargets, resolveRectF,
                     QuickStepContract.getWindowCornerRadius(mLauncher),
                     false /* fromPredictiveBack */);
 
             TaskViewUtils.createSplitAuxiliarySurfacesAnimator(nonAppTargets, false, null);
             mLauncher.clearForceInvisibleFlag(INVISIBLE_ALL);
-            applyAnimation(backAnimState, result);
-        }
-
-        private void applyAnimation(BackAnimState state,
-                LauncherAnimationRunner.AnimationResult result) {
-            mBackAnimState = state;
-            state.addOnAnimCompleteCallback(() -> {
-                if (mBackAnimState == state) mBackAnimState = null;
-            });
-            state.applyToAnimationResult(result, mLauncher);
-        }
-
-        @Override
-        public void onAnimationCancelled() {
-            BackAnimState state = mBackAnimState;
-            mBackAnimState = null;
-            if (state != null) state.cancel();
+            bankAnimState.applyToAnimationResult(result, mLauncher);
         }
     }
 
@@ -2814,10 +2282,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         private final View mV;
         private final RunnableList mOnEndCallback;
-        private AnimatorSet mCosAnimation;
-        private RectFSpringAnim mNothingSpring;
-        private AnimatorSet mNothingAnimation;
-        private boolean mCancelled;
 
         AppLaunchAnimationRunner(View v, RunnableList onEndCallback) {
             mV = v;
@@ -2830,63 +2294,16 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 RemoteAnimationTarget[] wallpaperTargets,
                 RemoteAnimationTarget[] nonAppTargets,
                 LauncherAnimationRunner.AnimationResult result) {
-            if (mCancelled || mLauncher.isDestroyed()) {
-                result.setAnimation(null, mLauncher, mOnEndCallback::executeAllAndDestroy, false);
-                return;
-            }
-            if (!mCosAppAnimations && (!ValueAnimator.areAnimatorsEnabled()
-                    || !(mV.getParent() instanceof ViewGroup)
-                    || getOpeningAppTarget(appTargets) == null
-                    || RemoveAnimationSettingsTracker.INSTANCE.get(mLauncher)
-                            .isRemoveAnimationEnabled())) {
-                result.setAnimation(null, mLauncher, mOnEndCallback::executeAllAndDestroy, false);
-                return;
-            }
-            if (mCosAnimation != null) mCosAnimation.cancel();
             InteractionBoost.requestForAnimation(mDragLayer);
             AnimatorSet anim = new AnimatorSet();
-            if (mCosAppAnimations) {
-                mCosAnimation = anim;
-                anim.addListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        if (mCosAnimation == anim) mCosAnimation = null;
-                    }
-                });
-            }
             boolean launcherClosing =
                     launcherIsATargetWithMode(appTargets, MODE_CLOSING);
 
             final boolean launchingFromWidget = mV instanceof LauncherAppWidgetHostView;
             final boolean launchingFromRecents = isLaunchingFromRecents(mV, appTargets);
             final boolean skipFirstFrame;
-            RectFSpringAnim windowSpring = null;
-            if (!mCosAppAnimations && !launchingFromRecents) {
-                if (mNothingWorkspaceAnimation != null) {
-                    mNothingWorkspaceAnimation.detachCurrentAnimation();
-                }
-                if (mNothingSpring != null) mNothingSpring.interrupt();
-                if (mNothingAnimation != null) mNothingAnimation.cancel();
-                windowSpring = composeNothingLaunchAnimator(anim, mV, appTargets,
-                        wallpaperTargets, nonAppTargets, launcherClosing);
-                mNothingSpring = windowSpring;
-                mNothingAnimation = anim;
-                RectFSpringAnim currentSpring = windowSpring;
-                windowSpring.addAnimatorListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator ignored) {
-                        if (mNothingSpring == currentSpring) {
-                            mNothingSpring = null;
-                            mNothingAnimation = null;
-                        }
-                    }
-                });
-                addCujInstrumentation(windowSpring, launchingFromWidget
-                        ? Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_WIDGET
-                        : Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_ICON);
-                skipFirstFrame = launchingFromWidget;
-            } else if (launchingFromWidget) {
-                composeCosWidgetLaunchAnimator(anim, (LauncherAppWidgetHostView) mV, appTargets,
+            if (launchingFromWidget) {
+                composeWidgetLaunchAnimator(anim, (LauncherAppWidgetHostView) mV, appTargets,
                         wallpaperTargets, nonAppTargets, launcherClosing);
                 addCujInstrumentation(anim, Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_WIDGET);
                 skipFirstFrame = true;
@@ -2897,7 +2314,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         anim, Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_RECENTS);
                 skipFirstFrame = true;
             } else {
-                composeCosIconLaunchAnimator(anim, mV, appTargets, wallpaperTargets, nonAppTargets,
+                composeIconLaunchAnimator(anim, mV, appTargets, wallpaperTargets, nonAppTargets,
                         launcherClosing);
                 addCujInstrumentation(anim, Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_ICON);
                 skipFirstFrame = false;
@@ -2920,15 +2337,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             }
 
             result.setAnimation(anim, mLauncher, mOnEndCallback::executeAllAndDestroy,
-                    skipFirstFrame, windowSpring);
+                    skipFirstFrame);
         }
 
         @Override
         public void onAnimationCancelled() {
-            mCancelled = true;
-            if (mCosAnimation != null) mCosAnimation.cancel();
-            if (mNothingAnimation != null) mNothingAnimation.cancel();
-            if (mNothingSpring != null) mNothingSpring.interrupt();
             mOnEndCallback.executeAllAndDestroy();
         }
     }
@@ -3211,13 +2624,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      * RectFSpringAnim update listener to be used for app to home animation.
      */
     private class SpringAnimRunner implements RectFSpringAnim.OnUpdateListener {
-        private final int mMode;
         private final RemoteAnimationTarget[] mAppTargets;
         private final Matrix mMatrix = new Matrix();
-        private final Matrix mCurrentWindowMatrix = new Matrix();
         private final Point mTmpPos = new Point();
         private final RectF mCurrentRectF = new RectF();
-        private final RectF mLauncherRect = new RectF();
         private final float mStartRadius;
         private final float mEndRadius;
         private final SurfaceTransactionApplier mSurfaceApplier;
@@ -3226,8 +2636,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         private final RectF mWidgetSourceBounds = new RectF();
         private final RectF mWidgetCropBounds = new RectF();
 
-        private float mLastCornerRadius = -1f;
         private final Rect mTmpRect = new Rect();
+        private final SurfaceTransaction mTransaction = new SurfaceTransaction();
 
         /**
          * Constructor for SpringAnimRunner
@@ -3244,33 +2654,23 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         SpringAnimRunner(RemoteAnimationTarget[] appTargets, RectF targetRect,
                 Rect closingWindowStartRect, Rect closingWindowOriginalRect,
                 float startWindowCornerRadius) {
-            this(appTargets, closingWindowStartRect, closingWindowOriginalRect,
-                    startWindowCornerRadius, Math.max(1, targetRect.width()) / 2f, MODE_CLOSING,
-                    new SurfaceTransactionApplier(mDragLayer));
-        }
-
-        SpringAnimRunner(RemoteAnimationTarget[] appTargets, Rect startBounds, Rect originalBounds,
-                float startRadius, float endRadius, int mode, SurfaceTransactionApplier applier) {
-            mMode = mode;
             mAppTargets = appTargets;
-            mStartRadius = startRadius;
-            mEndRadius = endRadius;
-            mSurfaceApplier = applier;
-            mWindowStartBounds.set(startBounds);
-            mWindowOriginalBounds.set(originalBounds);
+            mStartRadius = startWindowCornerRadius;
+            mEndRadius = Math.max(1, targetRect.width()) / 2f;
+            mSurfaceApplier = new SurfaceTransactionApplier(mDragLayer);
+            mWindowStartBounds.set(closingWindowStartRect);
+            mWindowOriginalBounds.set(closingWindowOriginalRect);
 
             // transfer the coordinate based on animation target.
             if (mAppTargets != null) {
                 for (RemoteAnimationTarget t : mAppTargets) {
-                    if (t.mode == mMode && (mCosAppAnimations
-                            || t.windowConfiguration.getWindowingMode()
-                                    != WINDOWING_MODE_PINNED)) {
+                    if (t.mode == MODE_CLOSING) {
                         final RectF transferRect = new RectF(mWindowStartBounds);
                         final RectF result = new RectF();
                         transferRectToTargetCoordinate(t, transferRect, false, result);
                         result.round(mWindowStartBounds);
 
-                        transferRect.set(originalBounds);
+                        transferRect.set(closingWindowOriginalRect);
                         transferRectToTargetCoordinate(t, transferRect, false, result);
                         result.round(mWindowOriginalBounds);
                         break;
@@ -3279,40 +2679,19 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             }
         }
 
-        private static final Interpolator CORNER_LEAD_INTERPOLATOR =
-        new PathInterpolator(0.05f, 0f, 0.1f, 1f);
-
         public float getCornerRadius(float progress) {
-            float curvedProgress = mCosAppAnimations
-                    ? CORNER_LEAD_INTERPOLATOR.getInterpolation(progress) : progress;
-            return mStartRadius + curvedProgress * (mEndRadius - mStartRadius);
+            return Utilities.mapRange(progress, mStartRadius, mEndRadius);
         }
 
         protected boolean isWidget() {
             return false;
         }
 
-        protected RectF getCurrentLauncherRect() {
-            return mLauncherRect;
-        }
-
-        protected Matrix getCurrentMatrix() {
-            return mCurrentWindowMatrix;
-        }
-
-        protected Rect getCurrentCrop() {
-            return mTmpRect;
-        }
-
         @Override
         public void onUpdate(RectF currentRectF, float progress) {
-            mLauncherRect.set(currentRectF);
-            SurfaceTransaction transaction = new SurfaceTransaction();
             for (int i = mAppTargets.length - 1; i >= 0; i--) {
                 RemoteAnimationTarget target = mAppTargets[i];
-                if (!mCosAppAnimations && target.windowConfiguration.getWindowingMode()
-                        == WINDOWING_MODE_PINNED) continue;
-                SurfaceProperties builder = transaction.forSurface(target.leash);
+                SurfaceProperties builder = mTransaction.forSurface(target.leash);
 
                 if (target.localBounds != null) {
                     mTmpPos.set(target.localBounds.left, target.localBounds.top);
@@ -3320,21 +2699,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     mTmpPos.set(target.position.x, target.position.y);
                 }
 
-                if (target.mode == mMode) {
+                if (target.mode == MODE_CLOSING) {
                     transferRectToTargetCoordinate(target, currentRectF, false, mCurrentRectF);
 
                     // Scale the target window to match the currentRectF.
                     final float scale;
 
                     // We need to infer the crop (we crop the window to match the currentRectF).
-                    if (!mCosAppAnimations) {
-                        mWidgetSourceBounds.set(0f, 0f, mWindowOriginalBounds.width(),
-                                mWindowOriginalBounds.height());
-                        scale = NothingAppAnimation.updateWindowCrop(mWidgetSourceBounds,
-                                mCurrentRectF, mMatrix, mWidgetCropBounds);
-                        if (scale <= 0f) continue;
-                        mWidgetCropBounds.round(mTmpRect);
-                    } else if (isWidget()) {
+                    if (isWidget()) {
                         mWidgetSourceBounds.set(0f, 0f, mWindowOriginalBounds.width(),
                                 mWindowOriginalBounds.height());
                         scale = WidgetAnimationUtils.updateWindowCrop(mWidgetSourceBounds,
@@ -3357,39 +2729,25 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     }
 
                     // Match size and position of currentRect.
-                    if (mCosAppAnimations && !isWidget()) {
+                    if (!isWidget()) {
                         mMatrix.setScale(scale, scale);
                         mMatrix.postTranslate(mCurrentRectF.left, mCurrentRectF.top);
                     }
 
-                    if (!mCosAppAnimations) mCurrentWindowMatrix.set(mMatrix);
                     builder.setMatrix(mMatrix)
                             .setWindowCrop(mTmpRect)
-                            .setAlpha(getWindowAlpha(progress));
-                    if (!mCosAppAnimations) builder.setShow();
-
-                    float cornerRadius = getCornerRadius(progress) / scale;
-                    if (!mCosAppAnimations
-                            || Math.abs(mLastCornerRadius - cornerRadius) >= 4f || progress >= 1f) {
-                        builder.setCornerRadius(cornerRadius);
-                        mLastCornerRadius = cornerRadius;
-                    }
-                } else if (target.mode == (mMode == MODE_OPENING ? MODE_CLOSING : MODE_OPENING)) {
+                            .setAlpha(getWindowAlpha(progress))
+                            .setCornerRadius(getCornerRadius(progress) / scale);
+                } else if (target.mode == MODE_OPENING) {
                     mMatrix.setTranslate(mTmpPos.x, mTmpPos.y);
                     builder.setMatrix(mMatrix)
                             .setAlpha(1f);
                 }
             }
-            updateParallelSurface(transaction, progress);
-            mSurfaceApplier.scheduleApply(transaction);
+            mSurfaceApplier.scheduleApply(mTransaction);
         }
 
-        protected void updateParallelSurface(SurfaceTransaction transaction, float progress) { }
-
         protected float getWindowAlpha(float progress) {
-            if (!mCosAppAnimations) {
-                return NothingAppAnimation.getWindowAlpha(progress, mMode == MODE_OPENING);
-            }
             // Alpha interpolates between [1, 0] between progress values [start, end]
             final float start = 0f;
             final float end = 0.85f;

@@ -38,6 +38,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.RemoteException;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Choreographer;
 import android.view.IRemoteAnimationFinishedCallback;
@@ -70,9 +71,7 @@ import com.android.launcher3.util.DisplayController;
 import com.android.launcher3.util.InteractionBoost;
 import com.android.launcher3.util.NavigationMode;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
-import com.android.quickstep.cos.CosAppAnimation;
 import com.android.quickstep.util.BackAnimState;
-import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.systemui.shared.system.QuickStepContract;
 
@@ -100,7 +99,6 @@ public class LauncherBackAnimationController {
     private static final float MAX_SCRIM_ALPHA_DARK = 0.8f;
     private static final float MAX_SCRIM_ALPHA_LIGHT = 0.2f;
     private static final int MIN_BLUR_RADIUS_PRE_COMMIT = 10;
-    private static final int MIN_BLUR_RADIUS_DELTA_PX = 4;
 
     private final QuickstepTransitionManager mQuickstepTransitionManager;
     private final Matrix mTransformMatrix = new Matrix();
@@ -127,7 +125,6 @@ public class LauncherBackAnimationController {
     private boolean mWaitStartTransition = false;
     private OnBackInvokedCallbackStub mBackCallback;
     private IRemoteAnimationFinishedCallback mAnimationFinishedCallback;
-    private BackAnimState mBackAnimState;
     private final BackProgressAnimator mProgressAnimator = new BackProgressAnimator();
     private SurfaceControl mScrimLayer;
     private ValueAnimator mScrimAlphaAnimator;
@@ -135,7 +132,6 @@ public class LauncherBackAnimationController {
     private boolean mOverridingStatusBarFlags;
     private int mMaxBlurRadius;
     private int mLastBlurRadius = 0;
-    private int mLastAppliedBlurRadius = -1;
 
     private boolean mCallbacksRegistered;
     private boolean mBackRegistered;
@@ -301,15 +297,7 @@ public class LauncherBackAnimationController {
         }
 
         @Override
-        public void onAnimationCancelled() {
-            Runnable cancel = () -> {
-                LauncherBackAnimationController controller = mControllerRef.get();
-                if (controller != null && CosAppAnimation.isEnabled(controller.mLauncher)) {
-                    controller.cancelTransitionAnimation();
-                }
-            };
-            if (mHandler != null) mHandler.post(cancel); else cancel.run();
-        }
+        public void onAnimationCancelled() {}
     }
 
     private void onCancelFinished() {
@@ -324,7 +312,6 @@ public class LauncherBackAnimationController {
     /** Unregisters the back to launcher callback in shell. */
     public void unregisterBackCallbacks() {
         if (!mBackRegistered) return;
-        if (CosAppAnimation.isEnabled(mLauncher)) cancelTransitionAnimation();
         if (mBackCallback != null) {
             SystemUiProxy.INSTANCE.get(mLauncher).clearBackToLauncherCallback(mBackCallback);
         }
@@ -391,9 +378,7 @@ public class LauncherBackAnimationController {
             mLauncher.getDepthController().pauseBlursOnWindows(true);
             mLauncher.getDepthController().stateDepth.setValue(
                     LauncherState.BACKGROUND_APP.getDepth(mLauncher));
-            setLauncherScale(CosAppAnimation.isEnabled(mLauncher)
-                    ? ScalingWorkspaceRevealAnim.MIN_SIZE
-                    : NothingAppAnimation.WORKSPACE_MIN_SCALE);
+            setLauncherScale(ScalingWorkspaceRevealAnim.MIN_SIZE);
         }
         if (mScrimLayer == null) {
             addScrimLayer();
@@ -426,7 +411,7 @@ public class LauncherBackAnimationController {
         mScrimLayer = new SurfaceControl.Builder()
                 .setName("Back to launcher background scrim")
                 .setCallsite("LauncherBackAnimationController")
-                .setColorLayer()
+                .setEffectLayer()
                 .setParent(parent)
                 .setOpaque(false)
                 .setHidden(false)
@@ -434,7 +419,6 @@ public class LauncherBackAnimationController {
         final float[] colorComponents = new float[] { 0f, 0f, 0f };
         mScrimAlpha = (isDarkTheme)
                 ? MAX_SCRIM_ALPHA_DARK : MAX_SCRIM_ALPHA_LIGHT;
-        mLastAppliedBlurRadius = -1;
         setBlur(mMaxBlurRadius);
         mTransaction
                 .setColor(mScrimLayer, colorComponents)
@@ -453,7 +437,6 @@ public class LauncherBackAnimationController {
             applyTransaction();
         }
         mScrimLayer = null;
-        mLastAppliedBlurRadius = -1;
     }
 
     private void updateBackProgress(float progress, BackEvent event) {
@@ -498,13 +481,12 @@ public class LauncherBackAnimationController {
     }
 
     private void setBlur(int blurRadius) {
-        if (mLastAppliedBlurRadius >= 0
-                && Math.abs(blurRadius - mLastAppliedBlurRadius) < MIN_BLUR_RADIUS_DELTA_PX
-                && blurRadius != 0 && blurRadius != mMaxBlurRadius) {
-            return;
+        if (Settings.Global.getInt(mLauncher.getContentResolver(),
+                Settings.Global.DISABLE_WINDOW_BLURS, 0) == 1) {
+            mTransaction.setBackgroundBlurRadius(mScrimLayer, 0);
+        } else {
+            mTransaction.setBackgroundBlurRadius(mScrimLayer, blurRadius);
         }
-        mTransaction.setBackgroundBlurRadius(mScrimLayer, blurRadius);
-        mLastAppliedBlurRadius = blurRadius;
     }
 
     /** Transform the target window to match the target rect. */
@@ -540,13 +522,15 @@ public class LauncherBackAnimationController {
         // TODO: Catch the moment when launcher becomes visible after the top app un-occludes
         //  launcher and start animating afterwards. Currently we occasionally get a flicker from
         //  animating when launcher is still invisible.
-        if (mLauncher.hasSomeInvisibleFlag(PENDING_INVISIBLE_BY_WALLPAPER_ANIMATION)) {
+        boolean shouldMoveToRestState =
+                mLauncher.hasSomeInvisibleFlag(PENDING_INVISIBLE_BY_WALLPAPER_ANIMATION)
+                || mLauncher.isInState(LauncherState.BACKGROUND_APP);
+        if (shouldMoveToRestState) {
             mLauncher.addForceInvisibleFlag(INVISIBLE_BY_PENDING_FLAGS);
             mLauncher.getStateManager().moveToRestState();
         }
 
         setLauncherTargetViewVisible(true);
-        if (CosAppAnimation.isEnabled(mLauncher)) mLauncherTargetView = null;
 
         // Explicitly close opened floating views (which is typically called from
         // Launcher#onResumed, but in the predictive back flow launcher is not resumed until
@@ -570,7 +554,6 @@ public class LauncherBackAnimationController {
     }
 
     private void finishAnimation() {
-        mBackAnimState = null;
         mLauncher.setPredictiveBackToHomeInProgress(false);
         if (mBackTarget != null && mBackTarget.leash.isValid()) {
             mBackTarget.leash.release();
@@ -611,14 +594,10 @@ public class LauncherBackAnimationController {
             mLauncher.getDepthController().pauseBlursOnWindows(false);
         }
         mLastBlurRadius = 0;
-        mLastAppliedBlurRadius = -1;
     }
 
     private void startTransitionAnimations(BackAnimState backAnim) {
-        mBackAnimState = backAnim;
-        backAnim.addOnAnimCompleteCallback(() -> {
-            if (mBackAnimState == backAnim) finishAnimation();
-        });
+        backAnim.addOnAnimCompleteCallback(this::finishAnimation);
         if (mScrimLayer == null) {
             // Scrim hasn't been attached yet. Let's attach it.
             addScrimLayer();
@@ -642,25 +621,6 @@ public class LauncherBackAnimationController {
         mLauncher.clearForceInvisibleFlag(INVISIBLE_ALL);
         customizeStatusBarAppearance(true);
         backAnim.start(mLauncher.getStateManager());
-    }
-
-    private void cancelTransitionAnimation() {
-        BackAnimState state = mBackAnimState;
-        mBackAnimState = null;
-        if (state != null) state.cancel();
-        mWaitStartTransition = false;
-        mProgressAnimator.removeOnBackCancelledFinishCallback();
-        mProgressAnimator.reset();
-        if (state == null && mBackInProgress) {
-            customizeStatusBarAppearance(false);
-            if (!mLauncher.getWorkspace().isOverlayShown()
-                    && !mLauncher.isInState(LauncherState.ALL_APPS)) {
-                setLauncherScale(ScalingWorkspaceRevealAnim.MAX_SIZE);
-                mLauncher.getDepthController().stateDepth.setValue(
-                        mLauncher.getStateManager().getState().getDepth(mLauncher));
-            }
-        }
-        finishAnimation();
     }
 
     private void loadResources() {

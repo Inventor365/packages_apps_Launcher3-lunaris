@@ -105,8 +105,7 @@ public class SettingsHomescreen extends ComposeSettingsActivity
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
-        if (LauncherPrefs.COS_APP_ANIMATIONS.getSharedPrefKey().equals(key) ||
-                LauncherPrefs.DOCK_SEARCH.getSharedPrefKey().equals(key) ||
+        if (LauncherPrefs.DOCK_SEARCH.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_SEARCH_WIDGET.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_SEARCH_WIDGET_PENDING_CONFIG.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.COMPACT_SEARCH_BAR.getSharedPrefKey().equals(key) ||
@@ -179,18 +178,6 @@ public class SettingsHomescreen extends ComposeSettingsActivity
             mShowGoogleAppPref = screen.findPreference(KEY_MINUS_ONE);
             mShowGoogleBarPref = screen.findPreference(LauncherPrefs.DOCK_SEARCH.getSharedPrefKey());
             mAutoAddIconsPref = screen.findPreference(SessionCommitReceiver.ADD_ICON_PREFERENCE_KEY);
-
-            SwitchPreferenceCompat cosAnimationsPref = screen.findPreference(
-                    LauncherPrefs.COS_APP_ANIMATIONS.getSharedPrefKey());
-            if (cosAnimationsPref != null) {
-                cosAnimationsPref.setOnPreferenceChangeListener((preference, newValue) -> {
-                    if (!Boolean.TRUE.equals(newValue)) {
-                        return true;
-                    }
-                    getPreferenceManager().showDialog(preference);
-                    return false;
-                });
-            }
 
             Preference clearHomeScreenPref = screen.findPreference(KEY_CLEAR_HOME_SCREEN);
             if (clearHomeScreenPref != null) {

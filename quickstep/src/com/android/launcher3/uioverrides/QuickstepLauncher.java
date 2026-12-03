@@ -541,33 +541,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         if (mUnlockAnimationController != null) {
             mUnlockAnimationController.cancel();
         }
-        RunnableList deferred = new RunnableList();
-        if (com.android.quickstep.AbsSwipeUpHandler.handleNothingHomeFlightLaunch(this,
-                () -> {
-                    if (isDestroyed()) {
-                        deferred.executeAllAndDestroy();
-                        return;
-                    }
-                    RunnableList actual = startActivitySafelyAfterHomeFlight(v, intent, item);
-                    if (actual == null) deferred.executeAllAndDestroy();
-                    else actual.add(deferred::executeAllAndDestroy);
-                }, deferred::executeAllAndDestroy)) return deferred;
-        if (com.android.quickstep.AbsSwipeUpHandler.finishHomeFlightForLaunch(() -> {
-            if (isDestroyed()) {
-                deferred.executeAllAndDestroy();
-                return;
-            }
-            RunnableList actual = startActivitySafelyAfterHomeFlight(v, intent, item);
-            if (actual == null) deferred.executeAllAndDestroy();
-            else actual.add(deferred::executeAllAndDestroy);
-        }, deferred::executeAllAndDestroy)) return deferred;
-        RunnableList result = startActivitySafelyAfterHomeFlight(v, intent, item);
-        if (result == null) deferred.executeAllAndDestroy();
-        else result.add(deferred::executeAllAndDestroy);
-        return result;
-    }
-
-    private RunnableList startActivitySafelyAfterHomeFlight(View v, Intent intent, ItemInfo item) {
         PredictionRowView<?> predictionRowView =
                 getAppsView().getFloatingHeaderView().findFixedRowByType(PredictionRowView.class);
         // Pause the prediction row updates until the transition (if it exists) ends.
@@ -1148,9 +1121,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         if (mUnlockAnimationController != null) {
             mUnlockAnimationController.cancel();
         }
-        if (mAppTransitionManager != null) {
-            mAppTransitionManager.finishNothingAnimationsOnStop();
-        }
         super.onStop();
         if (mTaskbarInteractor != null && FeatureFlags.enableHomeTransitionListener()) {
             mTaskbarInteractor.onLauncherStop();
@@ -1243,14 +1213,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             mUnlockAnimationController.cancel();
         }
         return tryHandleBackKey(event) || super.dispatchKeyEvent(event);
-    }
-
-    @Override
-    public void onPageBeginTransition() {
-        super.onPageBeginTransition();
-        if (mAppTransitionManager != null) {
-            mAppTransitionManager.onWorkspacePageTransitionStart();
-        }
     }
 
     @Override

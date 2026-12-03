@@ -34,13 +34,10 @@ import androidx.annotation.BinderThread;
 import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 
-import com.android.quickstep.RemoteAnimationTargets;
-import com.android.quickstep.util.RectFSpringAnim;
 import com.android.systemui.animation.RemoteAnimationDelegate;
 import com.android.systemui.animation.RemoteAnimationRunnerCompat;
 
 import java.lang.ref.WeakReference;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * This class is needed to wrap any animation runner that is a part of the
@@ -67,7 +64,6 @@ public class LauncherAnimationRunner extends RemoteAnimationRunnerCompat {
     private final Handler mHandler;
     private final boolean mStartAtFrontOfQueue;
     private final WeakReference<RemoteAnimationFactory> mFactory;
-    private final AtomicLong mAnimationGeneration = new AtomicLong();
 
     private AnimationResult mAnimationResult;
 
@@ -90,14 +86,7 @@ public class LauncherAnimationRunner extends RemoteAnimationRunnerCompat {
             RemoteAnimationTarget[] wallpaperTargets,
             RemoteAnimationTarget[] nonAppTargets,
             Runnable runnable) {
-        long generation = mAnimationGeneration.incrementAndGet();
         Runnable r = () -> {
-            if (generation != mAnimationGeneration.get()) {
-                new RemoteAnimationTargets(appTargets, wallpaperTargets, nonAppTargets,
-                        RemoteAnimationTarget.MODE_OPENING).release();
-                UI_HELPER_EXECUTOR.execute(runnable);
-                return;
-            }
             finishExistingAnimation();
             mAnimationResult = new AnimationResult(() -> mAnimationResult = null, runnable);
             getFactory().onAnimationStart(transit, appTargets, wallpaperTargets, nonAppTargets,
@@ -129,9 +118,7 @@ public class LauncherAnimationRunner extends RemoteAnimationRunnerCompat {
     @BinderThread
     @Override
     public void onAnimationCancelled() {
-        long generation = mAnimationGeneration.incrementAndGet();
         postAsyncCallback(mHandler, () -> {
-            if (generation != mAnimationGeneration.get()) return;
             finishExistingAnimation();
             getFactory().onAnimationCancelled();
         });
@@ -146,13 +133,10 @@ public class LauncherAnimationRunner extends RemoteAnimationRunnerCompat {
         private final Runnable mSyncFinishRunnable;
         private final Runnable mASyncFinishRunnable;
 
-        private AnimatorSet mAnimator;
         private Runnable mOnCompleteCallback;
+        private AnimatorSet mAnimator;
         private boolean mFinished = false;
         private boolean mInitialized = false;
-        private RectFSpringAnim mWindowSpring;
-        private boolean mAnimatorEnded;
-        private boolean mSpringEnded = true;
 
         private AnimationResult(Runnable syncFinishRunnable, Runnable asyncFinishRunnable) {
             mSyncFinishRunnable = syncFinishRunnable;
@@ -165,20 +149,11 @@ public class LauncherAnimationRunner extends RemoteAnimationRunnerCompat {
         }
 
         @UiThread
-        private void finish(boolean interrupted) {
+        private void finish(boolean cancelAnimation) {
             if (!mFinished) {
                 mFinished = true;
-                if (mWindowSpring != null) {
-                    if (mWindowSpring.isRunning()) {
-                        if (interrupted && mWindowSpring.isNothing()) {
-                            mWindowSpring.interrupt();
-                        } else {
-                            mWindowSpring.end();
-                        }
-                    }
-                    if (!mAnimatorEnded && mAnimator != null && mAnimator.isStarted()) {
-                        mAnimator.cancel();
-                    }
+                if (cancelAnimation && mAnimator != null && mAnimator.isRunning()) {
+                    mAnimator.cancel();
                 }
                 mSyncFinishRunnable.run();
                 UI_HELPER_EXECUTOR.execute(() -> {
@@ -188,10 +163,6 @@ public class LauncherAnimationRunner extends RemoteAnimationRunnerCompat {
                     }
                 });
             }
-        }
-
-        private void finishIfAnimationsEnded() {
-            if (mAnimatorEnded && mSpringEnded) finish();
         }
 
         @UiThread
@@ -207,58 +178,33 @@ public class LauncherAnimationRunner extends RemoteAnimationRunnerCompat {
         @UiThread
         public void setAnimation(AnimatorSet animation, Context context,
                 @Nullable Runnable onCompleteCallback, boolean skipFirstFrame) {
-            setAnimation(animation, context, onCompleteCallback, skipFirstFrame, null);
-        }
-
-        @UiThread
-        public void setAnimation(AnimatorSet animation, Context context,
-                @Nullable Runnable onCompleteCallback, boolean skipFirstFrame,
-                @Nullable RectFSpringAnim windowSpring) {
             if (mInitialized) {
                 throw new IllegalStateException("Animation already initialized");
             }
             mInitialized = true;
             mAnimator = animation;
             mOnCompleteCallback = onCompleteCallback;
-            mWindowSpring = windowSpring;
-            mSpringEnded = windowSpring == null;
-            if (windowSpring != null) {
-                windowSpring.addAnimatorListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator ignored) {
-                        mSpringEnded = true;
-                        finishIfAnimationsEnded();
-                    }
-                });
-            }
-            if (mAnimator == null) {
+            if (animation == null) {
                 finish();
             } else if (mFinished) {
-                // Animation callback was already finished, skip the animation.
-                mAnimator.start();
-                mAnimator.end();
-                if (mWindowSpring != null) mWindowSpring.end();
+                animation.start();
+                animation.end();
                 if (mOnCompleteCallback != null) {
                     mOnCompleteCallback.run();
                 }
             } else {
-                // Start the animation
-                mAnimator.addListener(new AnimatorListenerAdapter() {
+                animation.addListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
-                        mAnimatorEnded = true;
-                        mSpringEnded = mWindowSpring == null || !mWindowSpring.isRunning();
-                        finishIfAnimationsEnded();
+                        finish();
                     }
                 });
                 if (skipFirstFrame) {
-                    // Because t=0 has the app icon in its original spot, we can skip the
-                    // first frame and have the same movement one frame earlier.
                     Log.d("b/311077782", "LauncherAnimationRunner.setAnimation");
-                    mAnimator.setCurrentPlayTime(
-                            Math.min(getSingleFrameMs(context), mAnimator.getTotalDuration()));
+                    animation.setCurrentPlayTime(
+                            Math.min(getSingleFrameMs(context), animation.getTotalDuration()));
                 }
-                mAnimator.start();
+                animation.start();
             }
         }
 

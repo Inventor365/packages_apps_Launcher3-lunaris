@@ -56,11 +56,8 @@ import com.android.quickstep.util.ActiveGestureLog;
 import com.android.quickstep.util.FolderCoverCloseAnimation;
 import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.LunarisBarAnimation;
-import com.android.quickstep.util.NothingAppAnimation;
-import com.android.quickstep.cos.CosAppAnimation;
-import com.android.quickstep.cos.CosCloseAnimation;
-import com.android.quickstep.cos.CosWorkspaceRevealAnim;
 import com.android.quickstep.util.RectFSpringAnim;
+import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.TaskViewSimulator;
 import com.android.quickstep.views.FloatingWidgetView;
 import com.android.quickstep.views.RecentsView;
@@ -151,11 +148,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 }
 
                 @Override
-                public boolean shouldUseCosCloseAnimation() {
-                    return true;
-                }
-
-                @Override
                 public float getEndRadius(RectF cropRectF) {
                     return endRadius;
                 }
@@ -174,14 +166,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
 
         if (mHandOffAnimationToHome || !canUseWorkspaceView || appCanEnterPip || mIsSwipeForSplit) {
             return new LauncherHomeAnimationFactory() {
-
-                @Override
-                protected float getWindowAlpha(float progress) {
-                    return !CosAppAnimation.isEnabled(mContext) && targetTaskView == null
-                            ? NothingAppAnimation.getFallbackWindowAlpha(progress)
-                            : super.getWindowAlpha(progress);
-                }
-
                 @Nullable
                 @Override
                 public TaskView getTargetTaskView() {
@@ -208,12 +192,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             @Override
             public RectF getWindowTargetRect() {
                 return cover.bounds();
-            }
-
-            @Override
-            public boolean shouldUseCosCloseAnimation() {
-                return !isTargetTranslucent && targetTaskView == null && !mIsSwipingPipToHome
-                        && mRemoteTargetHandles.length == 1;
             }
 
             @Override
@@ -322,8 +300,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                         }
                     });
                 }
-                floatingIconView.setAllowParallelAnimation(anim.isCos()
-                        || (anim.isNothing() && !CosAppAnimation.isEnabled(mContainer)));
                 floatingIconView.setOnTargetChangeListener(
                         mSiblingAnimation::onTargetPositionChanged);
                 floatingIconView.setFastFinishRunnable(mSiblingAnimation::end);
@@ -336,24 +312,12 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             }
 
             @Override
-            public boolean shouldUseCosCloseAnimation() {
-                return !isQsb() && isAnimatingIntoIcon() && !isTargetTranslucent
-                        && targetTaskView == null && !mIsSwipeForSplit && !mIsSwipingPipToHome
-                        && mRemoteTargetHandles.length == 1;
-            }
-
-            @Override
             protected float getWindowAlpha(float progress) {
-                if (mSiblingAnimation != null && mSiblingAnimation.isCos()) {
-                    return 1f - mSiblingAnimation.getCosFadeProgress();
-                }
-                if (mSiblingAnimation != null && mSiblingAnimation.isNothing() && isQsb()) {
+                if (isQsb()) {
                     float t = Math.max(0f, Math.min(1f, (progress - 0.3f) / 0.65f));
                     return 1f - t * t * (3f - 2f * t);
                 }
-                return mSiblingAnimation != null && mSiblingAnimation.isNothing()
-                        ? NothingAppAnimation.getWindowAlpha(progress, false)
-                        : super.getWindowAlpha(progress);
+                return super.getWindowAlpha(progress);
             }
 
             @Override
@@ -362,25 +326,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                     float progress,
                     float radius,
                     int overlayAlpha) {
-                // We want the icon alpha to be 1 once this threshold is met, so that it can be
-                // seen morphing into the icon shape. But before the threshold, we want to limit
-                // the alpha to reduce the blur effect behind the window.
-                boolean useNothingAnimation = mSiblingAnimation != null
-                        && mSiblingAnimation.isNothing();
-                boolean cos = mSiblingAnimation != null && mSiblingAnimation.isCos();
-                float iconAlpha = cos ? mSiblingAnimation.getCosFadeProgress() : useNothingAnimation
-                        ? NothingAppAnimation.getIconAlpha(progress)
-                        : Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
-                float shapeProgressStart = cos ? 0f : useNothingAnimation
-                        ? (isQsb() ? 0.5f : NothingAppAnimation.SHAPE_PROGRESS_START)
-                        : windowAlphaThreshold;
+                float iconAlpha = Interpolators.clampToProgress(
+                        progress, 0f, windowAlphaThreshold);
+                float shapeProgressStart = isQsb() ? 0.5f : windowAlphaThreshold;
                 floatingIconView.update(iconAlpha, currentRect, progress, shapeProgressStart,
                         radius, false, overlayAlpha);
-            }
-
-            @Override
-            public void onReverseToApp() {
-                floatingIconView.setAnimationReversed();
             }
 
             @Override
@@ -471,12 +421,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             @Override
             public void update(RectF currentRect, float progress, float radius, int overlayAlpha) {
                 super.update(currentRect, progress, radius, overlayAlpha);
-                if (mSiblingAnimation != null && mSiblingAnimation.isNothing()) {
-                    float foreground = mapBoundToRange(progress, 0.8f, 1f, 0f, 1f, LINEAR);
-                    floatingWidgetView.update(currentRect, floatingWidgetAlpha,
-                            foreground, 1f - foreground, 1f - progress);
-                    return;
-                }
                 float currentPosProgress = totalDiff > 0f
                         ? Math.abs(posProvider.apply(currentRect) - startPos) / totalDiff : 1f;
                 if (!mThresholdCaptured && progress >= 0.99f) {
@@ -494,9 +438,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
 
             @Override
             protected float getWindowAlpha(float progress) {
-                if (mSiblingAnimation != null && mSiblingAnimation.isNothing()) {
-                    return NothingAppAnimation.getWindowAlpha(progress, false);
-                }
                 return 1 - mapBoundToRange(progress, 0, 0.5f, 0, 1, LINEAR);
             }
 
@@ -555,13 +496,8 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
         @Override
         protected void playScalingRevealAnimation() {
             if (mContainer != null) {
-                if (CosAppAnimation.isEnabled(mContainer)) {
-                    new CosWorkspaceRevealAnim(mContainer, mSiblingAnimation,
-                            getWindowTargetRect(), true, true).start();
-                    return;
-                }
-                mContainer.getAppTransitionManager().getNothingWorkspaceAnimation().reveal(
-                        mSiblingAnimation, getWindowTargetRect(), true, true);
+                new ScalingWorkspaceRevealAnim(
+                        mContainer, mSiblingAnimation, getWindowTargetRect(), true, true).start();
             }
         }
     }
@@ -580,17 +516,6 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
     }
 
     private class LauncherHomeAnimationFactory extends HomeAnimationFactory {
-
-        @Override
-        public void setAnimation(RectFSpringAnim anim) {
-            super.setAnimation(anim);
-            if (CosAppAnimation.isEnabled(mContainer)) {
-                anim.addAnimatorListener(new CosCloseAnimation(mContainer, anim::end));
-            } else {
-                mContainer.getAppTransitionManager().getNothingWorkspaceAnimation()
-                        .trackClosingAnimation(anim);
-            }
-        }
 
         /**
          * Returns a view which should be excluded from the Workspace animation, or null if there
@@ -622,12 +547,8 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
          */
         protected void playScalingRevealAnimation() {
             if (mContainer != null) {
-                if (CosAppAnimation.isEnabled(mContainer)) {
-                    new CosWorkspaceRevealAnim(mContainer, null, null, true, true).start();
-                    return;
-                }
-                mContainer.getAppTransitionManager().getNothingWorkspaceAnimation().reveal(
-                        null, null, true, true);
+                new ScalingWorkspaceRevealAnim(
+                        mContainer, null, null, true, true).start();
             }
         }
     }
