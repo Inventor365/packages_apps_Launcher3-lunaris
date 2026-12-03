@@ -36,8 +36,10 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewTreeObserver;
 
+import com.android.launcher3.CellLayout;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherState;
+import com.android.launcher3.Workspace;
 import com.android.launcher3.anim.PendingAnimation;
 import com.android.launcher3.statemanager.StateManager.StateHandler;
 import com.android.launcher3.statemanager.StateManager.StateListener;
@@ -51,6 +53,7 @@ public final class HomeClockView extends SurfaceView
     private static final String STYLE_SETTING = "lock_screen_custom_clock_style";
     private static final String DYNAMIC_SETTING = "lock_screen_dynamic_clock_enabled";
     private static final String SMALL_SETTING = "lock_screen_home_clock_use_small";
+    private static final String MAIN_PAGE_ONLY_SETTING = "lock_screen_home_clock_main_page_only";
     private static final Uri PROVIDER = Uri.parse("content://com.android.systemui.homeclock");
 
     private static final FloatProperty<HomeClockView> STATE_ALPHA =
@@ -92,6 +95,7 @@ public final class HomeClockView extends SurfaceView
     private boolean mAttached;
     private boolean mSurfaceReady;
     private boolean mEnabled;
+    private boolean mMainPageOnly;
     private boolean mRequested;
     private int mGeneration;
     private int mRequestWidth;
@@ -110,6 +114,7 @@ public final class HomeClockView extends SurfaceView
         return true;
     };
     private boolean mContentVisible = true;
+    private boolean mUnlockEligible = true;
     private boolean mUnlocking;
     private long mUnlockStartTime;
     private long mUnlockDuration;
@@ -129,7 +134,8 @@ public final class HomeClockView extends SurfaceView
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         mAttached = true;
-        for (String key : new String[] {ENABLED_SETTING, STYLE_SETTING, DYNAMIC_SETTING, SMALL_SETTING}) {
+        for (String key : new String[] {ENABLED_SETTING, STYLE_SETTING, DYNAMIC_SETTING,
+                SMALL_SETTING, MAIN_PAGE_ONLY_SETTING}) {
             getContext().getContentResolver().registerContentObserver(
                     Settings.Secure.getUriFor(key), false, mSettingsObserver);
         }
@@ -154,6 +160,7 @@ public final class HomeClockView extends SurfaceView
         }
         mObservedTree = null;
         mUnlockDuration = 0;
+        resetPageTransform();
         releaseClock();
         mLauncher.getStateManager().removeStateListener(this);
         getContext().getContentResolver().unregisterContentObserver(mSettingsObserver);
@@ -192,11 +199,20 @@ public final class HomeClockView extends SurfaceView
                 && Settings.Secure.getInt(getContext().getContentResolver(), ENABLED_SETTING, 0) != 0
                 && (Settings.Secure.getInt(getContext().getContentResolver(), STYLE_SETTING, 0) > 0
                         || Settings.Secure.getInt(getContext().getContentResolver(), DYNAMIC_SETTING, 0) != 0);
-        if (!mEnabled) mUnlockDuration = 0;
+        mMainPageOnly = Settings.Secure.getInt(
+                getContext().getContentResolver(), MAIN_PAGE_ONLY_SETTING, 0) != 0;
+        if (!mEnabled) {
+            mUnlockDuration = 0;
+            resetPageTransform();
+        }
         updateVisibility(mLauncher.getStateManager().getState());
     }
 
     public void onUnlockAnimation(boolean unlocked, long duration, long startDelay) {
+        if (!mUnlockEligible) {
+            mUnlockDuration = 0;
+            return;
+        }
         float scale = ValueAnimator.getDurationScale();
         if (duration <= 0 || scale <= 0) {
             mUnlockDuration = 0;
@@ -243,17 +259,103 @@ public final class HomeClockView extends SurfaceView
         updateClockAlpha();
     }
 
+    public void onWorkspacePageChanged() {
+        if (mAttached && mEnabled) {
+            updateClockAlpha();
+        }
+    }
+
+    private void resetPageTransform() {
+        if (Float.compare(getTranslationX(), 0f) != 0) setTranslationX(0f);
+        if (Float.compare(getScaleX(), 1f) != 0) setScaleX(1f);
+        if (Float.compare(getScaleY(), 1f) != 0) setScaleY(1f);
+        if (isPivotSet()) resetPivot();
+    }
+
     private void updateClockAlpha() {
-        View workspace = mLauncher.getWorkspace();
+        Workspace<?> workspace = mLauncher.getWorkspace();
         View dragLayer = mLauncher.getDragLayer();
+        float pageAlpha = 1f;
+        boolean unlockEligible = true;
+        if (mMainPageOnly && workspace != null) {
+            float tx = 0f;
+            float scaleX = 1f;
+            float scaleY = 1f;
+            float pivotX = getWidth() / 2f;
+            float pivotY = getHeight() / 2f;
+            boolean hasCustomPivot = false;
+            int pageCount = workspace.getChildCount();
+            if (pageCount <= Workspace.DEFAULT_PAGE || !workspace.isMainPageScrollInitialized()) {
+                unlockEligible = workspace.getCurrentPage() == Workspace.DEFAULT_PAGE;
+                pageAlpha = unlockEligible ? 1f : 0f;
+            } else {
+                View mainPage = workspace.getPageAt(Workspace.DEFAULT_PAGE);
+                float progress = workspace.getMainPageScrollProgress();
+                float absProgress = Math.abs(progress);
+                unlockEligible = absProgress < 0.5f;
+                if (mainPage == null || absProgress >= 1f) {
+                    pageAlpha = 0f;
+                } else {
+                    float scrollOffsetX = workspace.getScrollForPage(Workspace.DEFAULT_PAGE)
+                            - workspace.getScrollX();
+                    tx = scrollOffsetX + mainPage.getTranslationX();
+                    if (dragLayer != null) {
+                        tx += dragLayer.getTranslationX();
+                    }
+                    float rotationY = mainPage.getRotationY();
+                    float cosY = Math.abs((float) Math.cos(Math.toRadians(rotationY)));
+                    scaleX = mainPage.getScaleX() * cosY;
+                    scaleY = mainPage.getScaleY();
+                    pageAlpha = mainPage.getAlpha();
+                    if (mainPage instanceof CellLayout) {
+                        View shortcuts = ((CellLayout) mainPage).getShortcutsAndWidgets();
+                        if (shortcuts != null) {
+                            pageAlpha *= shortcuts.getAlpha();
+                        }
+                    }
+                    if (workspace.isRollPageTransitionActive()) {
+                        pageAlpha *= Math.max(0f, 1f - absProgress);
+                    }
+                    if (scaleX < 0.01f || scaleY < 0.01f) {
+                        pageAlpha = 0f;
+                        scaleX = 1f;
+                        scaleY = 1f;
+                    }
+                    if (mainPage.isPivotSet()) {
+                        int dragLeft = dragLayer != null ? dragLayer.getLeft() : 0;
+                        int dragTop = dragLayer != null ? dragLayer.getTop() : 0;
+                        pivotX = dragLeft + workspace.getLeft() + mainPage.getLeft()
+                                - workspace.getScrollForPage(Workspace.DEFAULT_PAGE)
+                                + mainPage.getPivotX() - getLeft();
+                        pivotY = dragTop + workspace.getTop() + mainPage.getTop()
+                                + mainPage.getPivotY() - getTop();
+                        hasCustomPivot = true;
+                    }
+                }
+            }
+            if (hasCustomPivot) {
+                if (Float.compare(getPivotX(), pivotX) != 0) setPivotX(pivotX);
+                if (Float.compare(getPivotY(), pivotY) != 0) setPivotY(pivotY);
+            } else if (isPivotSet()) {
+                resetPivot();
+            }
+            if (Float.compare(getTranslationX(), tx) != 0) setTranslationX(tx);
+            if (Float.compare(getScaleX(), scaleX) != 0) setScaleX(scaleX);
+            if (Float.compare(getScaleY(), scaleY) != 0) setScaleY(scaleY);
+        } else {
+            resetPageTransform();
+        }
         float contentAlpha = (workspace == null ? 1f : workspace.getAlpha())
                 * (dragLayer == null ? 1f : dragLayer.getAlpha());
         float alpha = mDrawerProgress * mDrawerProgress * (3f - 2f * mDrawerProgress)
-                * mStateAlpha * Math.max(0f, Math.min(1f, contentAlpha));
+                * mStateAlpha * Math.max(0f, Math.min(1f, pageAlpha))
+                * Math.max(0f, Math.min(1f, contentAlpha));
         if (Float.compare(getAlpha(), alpha) != 0) setAlpha(alpha);
-        boolean visible = Math.round(alpha * 255f) > 0 || mStateTransitionRunning;
-        if (mContentVisible != visible) {
+        boolean visible = Math.round(alpha * 255f) > 0
+                || (mStateTransitionRunning && pageAlpha > 0f);
+        if (mContentVisible != visible || mUnlockEligible != unlockEligible) {
             mContentVisible = visible;
+            mUnlockEligible = unlockEligible;
             sendContentVisibility();
         }
     }
@@ -262,7 +364,8 @@ public final class HomeClockView extends SurfaceView
         Connection connection = mConnection;
         if (connection == null) return;
         boolean visible = mContentVisible;
-        UI_HELPER_EXECUTOR.execute(() -> connection.setContentVisible(visible));
+        boolean unlockEligible = mUnlockEligible;
+        UI_HELPER_EXECUTOR.execute(() -> connection.setContentVisible(visible, unlockEligible));
     }
 
     private static float stateAlpha(LauncherState state) {
@@ -335,7 +438,13 @@ public final class HomeClockView extends SurfaceView
 
     private void requestRender() {
         if (!canRender()) return;
-        getLocationOnScreen(mScreenPosition);
+        if (getParent() instanceof View) {
+            ((View) getParent()).getLocationOnScreen(mScreenPosition);
+            mScreenPosition[0] += getLeft();
+            mScreenPosition[1] += getTop();
+        } else {
+            getLocationOnScreen(mScreenPosition);
+        }
         if (mRequested && mRequestWidth == getWidth() && mRequestHeight == getHeight()
                 && mRequestX == mScreenPosition[0] && mRequestY == mScreenPosition[1]) return;
         releaseClock();
@@ -355,6 +464,7 @@ public final class HomeClockView extends SurfaceView
         request.putInt("screen_x", mRequestX);
         request.putInt("screen_y", mRequestY);
         request.putBoolean("visible", mContentVisible);
+        request.putBoolean("unlock_eligible", mUnlockEligible);
         addUnlockTiming(request);
         UI_HELPER_EXECUTOR.execute(() -> {
             ContentProviderClient client = null;
@@ -483,13 +593,14 @@ public final class HomeClockView extends SurfaceView
             }
         }
 
-        void setContentVisible(boolean visible) {
+        void setContentVisible(boolean visible, boolean unlockEligible) {
             if (closed) return;
             try {
                 Bundle request = new Bundle();
                 request.putBinder("lifecycle", lifetime);
                 request.putBinder("renderer", renderer);
                 request.putBoolean("visible", visible);
+                request.putBoolean("unlock_eligible", unlockEligible);
                 client.call("visibility", null, request);
             } catch (Exception e) {
                 Log.w(TAG, "Cannot update the home clock visibility", e);
