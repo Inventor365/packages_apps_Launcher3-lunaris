@@ -87,9 +87,11 @@ class WidgetStackView @JvmOverloads constructor(
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var velocityTracker: VelocityTracker? = null
 
-    private var pageIndicatorAlpha = 1f
+    private var pageIndicatorAlpha = 0f
     private var pageIndicatorFadeAnimator: ValueAnimator? = null
     private val dimPageIndicator = Runnable {
+        if (pageIndicatorAlpha <= PAGE_INDICATOR_IDLE_ALPHA) return@Runnable
+        pageIndicatorFadeAnimator?.cancel()
         pageIndicatorFadeAnimator =
             ValueAnimator.ofFloat(pageIndicatorAlpha, PAGE_INDICATOR_IDLE_ALPHA).apply {
                 duration = PAGE_INDICATOR_FADE_DURATION_MS
@@ -455,8 +457,6 @@ class WidgetStackView @JvmOverloads constructor(
         }
         updateWidgetSizes()
         stackInfo?.addListener(this)
-        showPageIndicator()
-        schedulePageIndicatorDim()
     }
 
     fun updateWidgetSizes() {
@@ -521,10 +521,23 @@ class WidgetStackView @JvmOverloads constructor(
 
     private fun showPageIndicator() {
         removeCallbacks(dimPageIndicator)
+        if (pageIndicatorAlpha >= 0.99f) {
+            pageIndicatorFadeAnimator?.cancel()
+            pageIndicatorFadeAnimator = null
+            pageIndicatorAlpha = 1f
+            invalidate()
+            return
+        }
         pageIndicatorFadeAnimator?.cancel()
-        pageIndicatorFadeAnimator = null
-        pageIndicatorAlpha = 1f
-        invalidate()
+        pageIndicatorFadeAnimator =
+            ValueAnimator.ofFloat(pageIndicatorAlpha, 1f).apply {
+                duration = PAGE_INDICATOR_SHOW_DURATION_MS
+                addUpdateListener {
+                    pageIndicatorAlpha = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
     }
 
     private fun schedulePageIndicatorDim() {
@@ -594,13 +607,15 @@ class WidgetStackView @JvmOverloads constructor(
 
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                showPageIndicator()
                 downX = ev.x
                 downY = ev.y
                 lastTouchX = ev.x
                 val wasAnimating = snapAnimator?.isRunning == true
                 snapAnimator?.cancel()
                 isSwiping = wasAnimating
+                if (isSwiping) {
+                    showPageIndicator()
+                }
                 velocityTracker?.recycle()
                 velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
                 // Disallow workspace page scrolling while touching down on stack
@@ -625,7 +640,7 @@ class WidgetStackView @JvmOverloads constructor(
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
             velocityTracker?.recycle()
             velocityTracker = null
-            if (snapAnimator?.isRunning != true) {
+            if (snapAnimator?.isRunning != true && pageIndicatorAlpha > PAGE_INDICATOR_IDLE_ALPHA) {
                 schedulePageIndicatorDim()
             }
         }
@@ -656,6 +671,7 @@ class WidgetStackView @JvmOverloads constructor(
                     val canScrollRight = dx > 0 && currentPage > 0
                     if (canScrollLeft || canScrollRight) {
                         isSwiping = true
+                        showPageIndicator()
                         lastTouchX = ev.x
                         parent?.requestDisallowInterceptTouchEvent(true)
                         return true
@@ -696,6 +712,7 @@ class WidgetStackView @JvmOverloads constructor(
                     val canScrollRight = dx > 0 && currentPage > 0
                     if (canScrollLeft || canScrollRight) {
                         isSwiping = true
+                        showPageIndicator()
                         lastTouchX = ev.x
                         parent?.requestDisallowInterceptTouchEvent(true)
                     } else {
@@ -751,7 +768,6 @@ class WidgetStackView @JvmOverloads constructor(
 
     fun snapToPage(targetPage: Int, animated: Boolean = true, velocity: Float = 0f) {
         snapAnimator?.cancel()
-        showPageIndicator()
         val clampedPage = targetPage.coerceIn(0, max(0, childViews.size - 1))
         val w = width.toFloat()
 
@@ -761,10 +777,12 @@ class WidgetStackView @JvmOverloads constructor(
             stackInfo?.currentIndex = currentPage
             updateViewsForScroll(currentScrollX)
             invalidate()
-            schedulePageIndicatorDim()
             return
         }
 
+        if (childViews.size > 1) {
+            showPageIndicator()
+        }
         val targetScrollX = clampedPage * w
         val startScrollX = currentScrollX
         val distance = abs(targetScrollX - startScrollX)
@@ -822,7 +840,7 @@ class WidgetStackView @JvmOverloads constructor(
         super.dispatchDraw(canvas)
 
         val count = childViews.size
-        if (count <= 1) return
+        if (count <= 1 || pageIndicatorAlpha <= 0.01f) return
 
         val w = width.toFloat()
         if (w <= 0f) return
@@ -900,9 +918,10 @@ class WidgetStackView @JvmOverloads constructor(
     override fun getPoppableType(): PoppableType = PoppableType.WIDGET
 
     companion object {
-        private const val PAGE_INDICATOR_IDLE_ALPHA = 0.3f
-        private const val PAGE_INDICATOR_DIM_DELAY_MS = 2_000L
-        private const val PAGE_INDICATOR_FADE_DURATION_MS = 200L
+        private const val PAGE_INDICATOR_IDLE_ALPHA = 0f
+        private const val PAGE_INDICATOR_DIM_DELAY_MS = 1_000L
+        private const val PAGE_INDICATOR_SHOW_DURATION_MS = 120L
+        private const val PAGE_INDICATOR_FADE_DURATION_MS = 220L
 
         @JvmStatic
         fun inflate(
