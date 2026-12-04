@@ -30,6 +30,7 @@ import android.graphics.RectF
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.HapticFeedbackConstants
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
@@ -801,6 +802,9 @@ class WidgetStackView @JvmOverloads constructor(
                         else -> currentPage
                     }.coerceIn(0, childViews.size - 1)
 
+                    if (targetPage != currentPage) {
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
                     snapToPage(targetPage, animated = true, velocity = velocity)
                     isSwiping = false
                     velocityTracker?.recycle()

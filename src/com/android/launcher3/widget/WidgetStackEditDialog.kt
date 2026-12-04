@@ -26,6 +26,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowInsets
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -55,6 +56,19 @@ object WidgetStackEditDialog {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setGravity(Gravity.BOTTOM)
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        val sheetRoot = dialog.findViewById<View>(R.id.widget_stack_sheet_root)
+        val baseBottomPadding = sheetRoot.paddingBottom
+        sheetRoot.setOnApplyWindowInsetsListener { v, insets ->
+            val navBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            v.setPadding(
+                v.paddingLeft,
+                v.paddingTop,
+                v.paddingRight,
+                baseBottomPadding + navBottom,
+            )
+            insets
         }
 
         val countText = dialog.findViewById<TextView>(R.id.widget_stack_edit_count)

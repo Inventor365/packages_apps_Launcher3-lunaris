@@ -57,6 +57,8 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (id <= 0) return
                 ReminderScheduler.cancel(context, id)
                 ReminderStore.remove(context, id)
+                context.getSystemService(NotificationManager::class.java)
+                    ?.cancel(NOTIFICATION_TAG, id)
                 ReminderWidgetProvider.updateAllWidgets(context)
             }
 

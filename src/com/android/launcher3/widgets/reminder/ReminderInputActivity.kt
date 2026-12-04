@@ -18,6 +18,7 @@ package com.android.launcher3.widgets.reminder
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -114,6 +115,7 @@ class ReminderInputActivity : AppCompatActivity() {
         val item = ReminderStore.add(this, triggerAtMillis, label)
         ReminderScheduler.schedule(this, item)
         ReminderWidgetProvider.updateAllWidgets(this)
+        addButton.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         renderQueue()
     }
 
