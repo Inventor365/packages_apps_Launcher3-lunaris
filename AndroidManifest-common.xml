@@ -410,7 +410,9 @@
             android:name=".widgets.reminder.ReminderInputActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:finishOnTaskLaunch="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
             android:theme="@style/ReminderInputDialogTheme"
             android:windowSoftInputMode="stateVisible|adjustResize" />
     </application>

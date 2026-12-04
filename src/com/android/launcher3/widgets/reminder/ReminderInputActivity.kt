@@ -15,6 +15,7 @@
  */
 package com.android.launcher3.widgets.reminder
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -87,6 +88,12 @@ class ReminderInputActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        renderQueue()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
         renderQueue()
     }
 
