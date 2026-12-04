@@ -36,7 +36,8 @@ class ReminderWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         for (appWidgetId in appWidgetIds) {
-            appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context))
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context, options))
         }
     }
 
@@ -46,7 +47,7 @@ class ReminderWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
-        appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context))
+        appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context, newOptions))
     }
 
     override fun onEnabled(context: Context) {
@@ -56,31 +57,37 @@ class ReminderWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val MAX_VISIBLE_ROWS = 4
+        private const val NARROW_WIDTH_DP = 260
+        private const val COMPACT_MAX_HEIGHT_DP = 130
+        private const val TALL_MIN_HEIGHT_DP = 220
 
         private val ROW_CONTAINER_IDS = intArrayOf(
             R.id.reminder_row_0,
             R.id.reminder_row_1,
             R.id.reminder_row_2,
             R.id.reminder_row_3,
+            R.id.reminder_row_4,
         )
         private val ROW_TIME_IDS = intArrayOf(
             R.id.reminder_row_0_time,
             R.id.reminder_row_1_time,
             R.id.reminder_row_2_time,
             R.id.reminder_row_3_time,
+            R.id.reminder_row_4_time,
         )
         private val ROW_LABEL_IDS = intArrayOf(
             R.id.reminder_row_0_label,
             R.id.reminder_row_1_label,
             R.id.reminder_row_2_label,
             R.id.reminder_row_3_label,
+            R.id.reminder_row_4_label,
         )
         private val ROW_CANCEL_IDS = intArrayOf(
             R.id.reminder_row_0_cancel,
             R.id.reminder_row_1_cancel,
             R.id.reminder_row_2_cancel,
             R.id.reminder_row_3_cancel,
+            R.id.reminder_row_4_cancel,
         )
 
         fun updateAllWidgets(context: Context) {
@@ -88,14 +95,33 @@ class ReminderWidgetProvider : AppWidgetProvider() {
             val componentName = ComponentName(context, ReminderWidgetProvider::class.java)
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
             if (appWidgetIds.isEmpty()) return
-            val views = buildRemoteViews(context)
             for (appWidgetId in appWidgetIds) {
-                appWidgetManager.updateAppWidget(appWidgetId, views)
+                val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+                appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context, options))
             }
         }
 
-        private fun buildRemoteViews(context: Context): RemoteViews {
+        private fun buildRemoteViews(context: Context, options: Bundle?): RemoteViews {
             val rv = RemoteViews(context.packageName, R.layout.widget_reminder)
+
+            val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+            val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+
+            val isNarrow = minWidthDp in 1 until NARROW_WIDTH_DP
+            val isCompact = minHeightDp in 1 until COMPACT_MAX_HEIGHT_DP
+            val maxVisibleRows = when {
+                isCompact -> 0
+                minHeightDp >= TALL_MIN_HEIGHT_DP -> 5
+                else -> 3
+            }
+
+            rv.setTextViewText(
+                R.id.preset_25m,
+                context.getString(
+                    if (isNarrow) R.string.reminder_preset_25m_short
+                    else R.string.reminder_preset_25m
+                ),
+            )
 
             val openInputIntent = PendingIntent.getActivity(
                 context,
@@ -111,6 +137,7 @@ class ReminderWidgetProvider : AppWidgetProvider() {
             rv.setOnClickPendingIntent(R.id.reminder_add_btn, openInputIntent)
             rv.setOnClickPendingIntent(R.id.reminder_empty_state, openInputIntent)
             rv.setOnClickPendingIntent(R.id.reminder_more_count, openInputIntent)
+            rv.setOnClickPendingIntent(R.id.reminder_compact_next, openInputIntent)
 
             bindPresetChip(context, rv, R.id.preset_5m, 101, 5 * 60_000L, "5m Timer")
             bindPresetChip(context, rv, R.id.preset_10m, 102, 10 * 60_000L, "10m Timer")
@@ -122,49 +149,63 @@ class ReminderWidgetProvider : AppWidgetProvider() {
             val items = ReminderStore.getAll(context)
             if (items.isEmpty()) {
                 rv.setViewVisibility(R.id.reminder_count_badge, View.GONE)
-                rv.setViewVisibility(R.id.reminder_empty_state, View.VISIBLE)
+                rv.setViewVisibility(R.id.reminder_compact_next, View.GONE)
+                rv.setViewVisibility(R.id.reminder_empty_state, if (isCompact) View.GONE else View.VISIBLE)
                 rv.setViewVisibility(R.id.reminder_queue_container, View.GONE)
                 rv.setViewVisibility(R.id.reminder_more_count, View.GONE)
             } else {
                 rv.setViewVisibility(R.id.reminder_count_badge, View.VISIBLE)
                 rv.setTextViewText(R.id.reminder_count_badge, items.size.toString())
                 rv.setViewVisibility(R.id.reminder_empty_state, View.GONE)
-                rv.setViewVisibility(R.id.reminder_queue_container, View.VISIBLE)
 
-                for (i in 0 until MAX_VISIBLE_ROWS) {
-                    if (i < items.size) {
-                        val item = items[i]
-                        rv.setViewVisibility(ROW_CONTAINER_IDS[i], View.VISIBLE)
-                        rv.setTextViewText(ROW_TIME_IDS[i], item.formatTriggerTime(context, now))
-                        rv.setTextViewText(ROW_LABEL_IDS[i], item.label)
-                        rv.setOnClickPendingIntent(ROW_CONTAINER_IDS[i], openInputIntent)
-
-                        val cancelIntent = PendingIntent.getBroadcast(
-                            context,
-                            5000 + item.id,
-                            Intent(ReminderReceiver.ACTION_CANCEL_REMINDER).apply {
-                                component = ComponentName(context, ReminderReceiver::class.java)
-                                `package` = context.packageName
-                                data = Uri.parse("quickalarm://cancel/${item.id}")
-                                putExtra(ReminderReceiver.EXTRA_REMINDER_ID, item.id)
-                            },
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                        )
-                        rv.setOnClickPendingIntent(ROW_CANCEL_IDS[i], cancelIntent)
-                    } else {
-                        rv.setViewVisibility(ROW_CONTAINER_IDS[i], View.GONE)
-                    }
-                }
-
-                val extra = items.size - MAX_VISIBLE_ROWS
-                if (extra > 0) {
-                    rv.setViewVisibility(R.id.reminder_more_count, View.VISIBLE)
+                if (isCompact) {
+                    val next = items.first()
+                    rv.setViewVisibility(R.id.reminder_compact_next, View.VISIBLE)
                     rv.setTextViewText(
-                        R.id.reminder_more_count,
-                        context.getString(R.string.reminder_more_count, extra),
+                        R.id.reminder_compact_next,
+                        "${next.formatTriggerTime(context, now)} · ${next.label}",
                     )
-                } else {
+                    rv.setViewVisibility(R.id.reminder_queue_container, View.GONE)
                     rv.setViewVisibility(R.id.reminder_more_count, View.GONE)
+                } else {
+                    rv.setViewVisibility(R.id.reminder_compact_next, View.GONE)
+                    rv.setViewVisibility(R.id.reminder_queue_container, View.VISIBLE)
+
+                    for (i in ROW_CONTAINER_IDS.indices) {
+                        if (i < maxVisibleRows && i < items.size) {
+                            val item = items[i]
+                            rv.setViewVisibility(ROW_CONTAINER_IDS[i], View.VISIBLE)
+                            rv.setTextViewText(ROW_TIME_IDS[i], item.formatTriggerTime(context, now))
+                            rv.setTextViewText(ROW_LABEL_IDS[i], item.label)
+                            rv.setOnClickPendingIntent(ROW_CONTAINER_IDS[i], openInputIntent)
+
+                            val cancelIntent = PendingIntent.getBroadcast(
+                                context,
+                                5000 + item.id,
+                                Intent(ReminderReceiver.ACTION_CANCEL_REMINDER).apply {
+                                    component = ComponentName(context, ReminderReceiver::class.java)
+                                    `package` = context.packageName
+                                    data = Uri.parse("quickalarm://cancel/${item.id}")
+                                    putExtra(ReminderReceiver.EXTRA_REMINDER_ID, item.id)
+                                },
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                            )
+                            rv.setOnClickPendingIntent(ROW_CANCEL_IDS[i], cancelIntent)
+                        } else {
+                            rv.setViewVisibility(ROW_CONTAINER_IDS[i], View.GONE)
+                        }
+                    }
+
+                    val extra = items.size - maxVisibleRows
+                    if (extra > 0) {
+                        rv.setViewVisibility(R.id.reminder_more_count, View.VISIBLE)
+                        rv.setTextViewText(
+                            R.id.reminder_more_count,
+                            context.getString(R.string.reminder_more_count, extra),
+                        )
+                    } else {
+                        rv.setViewVisibility(R.id.reminder_more_count, View.GONE)
+                    }
                 }
             }
 

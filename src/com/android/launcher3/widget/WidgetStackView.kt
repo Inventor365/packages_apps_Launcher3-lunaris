@@ -553,6 +553,9 @@ class WidgetStackView @JvmOverloads constructor(
         for (i in 0 until childCount) {
             getChildAt(i).layout(0, 0, width, height)
         }
+        if (changed) {
+            invalidateOutline()
+        }
         if (!isSwiping && snapAnimator?.isRunning != true) {
             currentScrollX = currentPage * width.toFloat()
         }
@@ -881,6 +884,8 @@ class WidgetStackView @JvmOverloads constructor(
     }
 
     override fun getReorderBounceScale(): Float = reorderBounceScale
+
+    fun getScaleToFit(): Float = scaleToFit
 
     fun setScaleToFit(scale: Float) {
         scaleToFit = scale

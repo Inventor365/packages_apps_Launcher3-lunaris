@@ -759,6 +759,7 @@
     <string name="reminder_preset_10m">+10m</string>
     <string name="reminder_preset_15m">+15m</string>
     <string name="reminder_preset_25m">+25m (Pomo)</string>
+    <string name="reminder_preset_25m_short">+25m</string>
     <string name="reminder_preset_1h">+1h</string>
     <string name="reminder_snooze_5m">Snooze 5m</string>
     <string name="reminder_dismiss">Dismiss</string>

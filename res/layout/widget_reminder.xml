@@ -47,6 +47,25 @@
             android:textColor="@color/reminder_tonal_text"
             android:textSize="11sp"
             android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/reminder_compact_next"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_reminder_badge_bg"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center_vertical"
+            android:paddingStart="9dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="9dp"
+            android:paddingBottom="2dp"
+            android:singleLine="true"
+            android:textColor="@color/reminder_tonal_text"
+            android:textSize="11sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- Tappable input bar + Add pill -->
@@ -177,11 +196,12 @@
     <LinearLayout
         android:id="@+id/reminder_empty_state"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:layout_weight="1"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingTop="8dp"
+        android:paddingBottom="6dp">
 
         <TextView
             android:layout_width="wrap_content"
@@ -207,9 +227,8 @@
     <LinearLayout
         android:id="@+id/reminder_queue_container"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="9dp"
-        android:layout_weight="1"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -374,6 +393,48 @@
 
             <ImageView
                 android:id="@+id/reminder_row_3_cancel"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="@string/reminder_cancel"
+                android:padding="4dp"
+                android:src="@drawable/ic_reminder_close" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/reminder_row_4"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/widget_reminder_row_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="5dp">
+
+            <TextView
+                android:id="@+id/reminder_row_4_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:singleLine="true"
+                android:textColor="@color/reminder_accent_bg"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/reminder_row_4_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/reminder_text_primary"
+                android:textSize="12sp" />
+
+            <ImageView
+                android:id="@+id/reminder_row_4_cancel"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:contentDescription="@string/reminder_cancel"
