@@ -69,3 +69,27 @@ data class ReminderItem(
         }
     }
 }
+
+/** Represents a user-customizable 1-tap preset timer chip for Quick Alarm. */
+data class ReminderPreset(
+    val id: String,
+    val durationMs: Long,
+    val chipLabel: String,
+    val alarmLabel: String,
+) {
+    fun shortChipLabel(): String = "+${formatDurationShort(durationMs)}"
+
+    companion object {
+        fun formatDurationShort(durationMs: Long): String {
+            val totalSec = (durationMs / 1000L).coerceAtLeast(1L)
+            val hours = totalSec / 3600L
+            val minutes = (totalSec % 3600L) / 60L
+            val seconds = totalSec % 60L
+            return buildString {
+                if (hours > 0L) append("${hours}h")
+                if (minutes > 0L) append("${minutes}m")
+                if (seconds > 0L && hours == 0L) append("${seconds}s")
+            }.ifEmpty { "1s" }
+        }
+    }
+}

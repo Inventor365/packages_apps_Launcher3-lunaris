@@ -64,6 +64,14 @@ class ReminderWidgetProvider : AppWidgetProvider() {
         private const val LARGE_MIN_HEIGHT_DP = 210
         private const val TALL_MIN_HEIGHT_DP = 265
 
+        private val PRESET_SLOT_IDS = intArrayOf(
+            R.id.preset_slot_0,
+            R.id.preset_slot_1,
+            R.id.preset_slot_2,
+            R.id.preset_slot_3,
+            R.id.preset_slot_4,
+        )
+
         private val ROW_CONTAINER_IDS = intArrayOf(
             R.id.reminder_row_0,
             R.id.reminder_row_1,
@@ -125,23 +133,21 @@ class ReminderWidgetProvider : AppWidgetProvider() {
                 if (maxHeightDp > 0) maxHeightDp else minHeightDp
             }
 
+            val presets = ReminderStore.getPresets(context)
             val isNarrow = currentWidthDp in 1 until NARROW_WIDTH_DP
             val isCompact = currentHeightDp in 1 until COMPACT_MAX_HEIGHT_DP
-            val maxVisibleRows = when {
+            val baseMaxRows = when {
                 isCompact -> 0
                 currentHeightDp >= TALL_MIN_HEIGHT_DP -> 5
                 currentHeightDp >= LARGE_MIN_HEIGHT_DP -> 4
                 currentHeightDp >= MEDIUM_MIN_HEIGHT_DP -> 3
                 else -> 2
             }
-
-            rv.setTextViewText(
-                R.id.preset_25m,
-                context.getString(
-                    if (isNarrow) R.string.reminder_preset_25m_short
-                    else R.string.reminder_preset_25m
-                ),
-            )
+            val maxVisibleRows = when {
+                isCompact -> 0
+                presets.isEmpty() -> (baseMaxRows + 1).coerceAtMost(ROW_CONTAINER_IDS.size)
+                else -> baseMaxRows
+            }
 
             val openInputIntent = PendingIntent.getActivity(
                 context,
@@ -159,11 +165,34 @@ class ReminderWidgetProvider : AppWidgetProvider() {
             rv.setOnClickPendingIntent(R.id.reminder_more_count, openInputIntent)
             rv.setOnClickPendingIntent(R.id.reminder_compact_next, openInputIntent)
 
-            bindPresetChip(context, rv, R.id.preset_5m, 101, 5 * 60_000L, "5m Timer")
-            bindPresetChip(context, rv, R.id.preset_10m, 102, 10 * 60_000L, "10m Timer")
-            bindPresetChip(context, rv, R.id.preset_15m, 103, 15 * 60_000L, "15m Timer")
-            bindPresetChip(context, rv, R.id.preset_25m, 104, 25 * 60_000L, "Pomodoro")
-            bindPresetChip(context, rv, R.id.preset_1h, 105, 60 * 60_000L, "1h Timer")
+            if (presets.isEmpty()) {
+                rv.setViewVisibility(R.id.reminder_preset_row, View.GONE)
+            } else {
+                rv.setViewVisibility(R.id.reminder_preset_row, View.VISIBLE)
+                for (i in PRESET_SLOT_IDS.indices) {
+                    if (i < presets.size) {
+                        val preset = presets[i]
+                        rv.setViewVisibility(PRESET_SLOT_IDS[i], View.VISIBLE)
+                        val label = if (isNarrow && presets.size >= 4) {
+                            preset.shortChipLabel()
+                        } else {
+                            preset.chipLabel
+                        }
+                        rv.setTextViewText(PRESET_SLOT_IDS[i], label)
+                        bindPresetChip(
+                            context = context,
+                            rv = rv,
+                            viewId = PRESET_SLOT_IDS[i],
+                            requestCode = 101 + i,
+                            slotIndex = i,
+                            durationMs = preset.durationMs,
+                            label = preset.alarmLabel,
+                        )
+                    } else {
+                        rv.setViewVisibility(PRESET_SLOT_IDS[i], View.GONE)
+                    }
+                }
+            }
 
             val now = System.currentTimeMillis()
             val items = ReminderStore.getAll(context)
@@ -237,13 +266,14 @@ class ReminderWidgetProvider : AppWidgetProvider() {
             rv: RemoteViews,
             viewId: Int,
             requestCode: Int,
+            slotIndex: Int,
             durationMs: Long,
             label: String,
         ) {
             val intent = Intent(ReminderReceiver.ACTION_QUICK_PRESET).apply {
                 component = ComponentName(context, ReminderReceiver::class.java)
                 `package` = context.packageName
-                data = Uri.parse("quickalarm://preset/$durationMs")
+                data = Uri.parse("quickalarm://preset/$slotIndex/$durationMs")
                 putExtra(ReminderReceiver.EXTRA_DURATION_MS, durationMs)
                 putExtra(ReminderReceiver.EXTRA_REMINDER_LABEL, label)
             }

@@ -24,6 +24,12 @@ data class ParsedReminder(
     val isRelative: Boolean,
 )
 
+data class ParsedPreset(
+    val durationMs: Long,
+    val chipLabel: String,
+    val alarmLabel: String,
+)
+
 /**
  * Parses natural-language alarm/reminder strings such as:
  * - "11:45 lunch"
@@ -37,6 +43,7 @@ data class ParsedReminder(
 object ReminderParser {
 
     private const val MAX_DURATION_MS = 30L * 24L * 60L * 60L * 1000L
+    private const val MAX_PRESET_DURATION_MS = 24L * 60L * 60L * 1000L
     private const val DEFAULT_LABEL = "Quick Alarm"
 
     private val DURATION_TOKEN_REGEX = Regex(
@@ -63,6 +70,24 @@ object ReminderParser {
         return null
     }
 
+    fun parsePreset(rawInput: String): ParsedPreset? {
+        var remaining = rawInput.trim().trimStart('+').trimStart()
+        if (remaining.lowercase(Locale.US).startsWith("in ")) {
+            remaining = remaining.substring(3).trimStart()
+        }
+        val (durationMs, rest) = parseDurationTokens(remaining, MAX_PRESET_DURATION_MS) ?: return null
+        val shortDuration = ReminderPreset.formatDurationShort(durationMs)
+        val cleaned = rest.trim().trimStart('-', ':', '•').trim()
+            .removePrefix("(").removeSuffix(")").trim()
+        val chipLabel = if (cleaned.isNotEmpty()) "+$shortDuration ($cleaned)" else "+$shortDuration"
+        val alarmLabel = if (cleaned.isNotEmpty()) cleaned else "$shortDuration Timer"
+        return ParsedPreset(
+            durationMs = durationMs,
+            chipLabel = chipLabel,
+            alarmLabel = alarmLabel,
+        )
+    }
+
     private fun parseRelative(input: String, nowMillis: Long): ParsedReminder? {
         var remaining = input
         val hadInPrefix = remaining.lowercase(Locale.US).startsWith("in ")
@@ -70,6 +95,17 @@ object ReminderParser {
             remaining = remaining.substring(3).trimStart()
         }
 
+        val (totalMillis, rest) = parseDurationTokens(remaining, MAX_DURATION_MS) ?: return null
+        val label = sanitizeLabel(rest)
+        return ParsedReminder(
+            triggerAtMillis = nowMillis + totalMillis,
+            label = label,
+            isRelative = true,
+        )
+    }
+
+    private fun parseDurationTokens(input: String, maxDurationMs: Long): Pair<Long, String>? {
+        var remaining = input
         var totalMillis = 0L
         var matchedAny = false
 
@@ -85,20 +121,14 @@ object ReminderParser {
             }
             if (value <= 0L || value > Long.MAX_VALUE / multiplier) return null
             val addMs = value * multiplier
-            if (totalMillis > MAX_DURATION_MS - addMs) return null
+            if (totalMillis > maxDurationMs - addMs) return null
             totalMillis += addMs
             matchedAny = true
             remaining = remaining.substring(match.range.last + 1).trimStart()
         }
 
         if (!matchedAny || totalMillis <= 0L) return null
-
-        val label = sanitizeLabel(remaining)
-        return ParsedReminder(
-            triggerAtMillis = nowMillis + totalMillis,
-            label = label,
-            isRelative = true,
-        )
+        return totalMillis to remaining
     }
 
     private fun parseClockTime(input: String, nowMillis: Long): ParsedReminder? {

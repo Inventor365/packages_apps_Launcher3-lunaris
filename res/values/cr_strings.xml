@@ -761,6 +761,17 @@
     <string name="reminder_preset_25m">+25m (Pomo)</string>
     <string name="reminder_preset_25m_short">+25m</string>
     <string name="reminder_preset_1h">+1h</string>
+    <string name="reminder_presets_title">Quick presets</string>
+    <string name="reminder_presets_edit">Edit</string>
+    <string name="reminder_presets_done">Done</string>
+    <string name="reminder_presets_reset">Reset</string>
+    <string name="reminder_presets_empty">No presets. Tap Edit to add.</string>
+    <string name="reminder_preset_input_hint">e.g. 3m, 45m Study, 2h</string>
+    <string name="reminder_preset_add">+ Add</string>
+    <string name="reminder_preset_invalid">Enter a duration like 3m, 45m Study, or 2h</string>
+    <string name="reminder_preset_max_reached">Max %1$d presets allowed</string>
+    <string name="reminder_preset_duplicate">Preset already exists</string>
+    <string name="reminder_preset_remove_cd">Remove preset %1$s</string>
     <string name="reminder_snooze_5m">Snooze 5m</string>
     <string name="reminder_dismiss">Dismiss</string>
     <string name="reminder_cancel">Cancel alarm</string>

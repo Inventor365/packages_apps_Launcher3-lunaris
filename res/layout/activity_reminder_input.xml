@@ -120,7 +120,7 @@
             android:textSize="12sp"
             android:visibility="gone" />
 
-        <!-- Preset chips -->
+        <!-- Preset header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -129,83 +129,132 @@
             android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/dialog_preset_5m"
                 android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/widget_reminder_chip_bg"
-                android:clickable="true"
-                android:focusable="true"
                 android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:singleLine="true"
-                android:text="@string/reminder_preset_5m"
-                android:textColor="@color/reminder_text_primary"
+                android:text="@string/reminder_presets_title"
+                android:textColor="@color/reminder_text_secondary"
                 android:textSize="11.5sp" />
 
             <TextView
-                android:id="@+id/dialog_preset_10m"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
+                android:id="@+id/dialog_preset_reset"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
-                android:layout_weight="1.1"
-                android:background="@drawable/widget_reminder_chip_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:singleLine="true"
-                android:text="@string/reminder_preset_10m"
-                android:textColor="@color/reminder_text_primary"
-                android:textSize="11.5sp" />
+                android:paddingStart="8dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="3dp"
+                android:text="@string/reminder_presets_reset"
+                android:textColor="@color/reminder_accent_bg"
+                android:textSize="11.5sp"
+                android:visibility="gone" />
 
             <TextView
-                android:id="@+id/dialog_preset_15m"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1.1"
-                android:background="@drawable/widget_reminder_chip_bg"
+                android:id="@+id/dialog_preset_edit_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_reminder_badge_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:singleLine="true"
-                android:text="@string/reminder_preset_15m"
-                android:textColor="@color/reminder_text_primary"
+                android:paddingStart="10dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="3dp"
+                android:text="@string/reminder_presets_edit"
+                android:textColor="@color/reminder_tonal_text"
                 android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <!-- Dynamic preset chips -->
+        <HorizontalScrollView
+            android:id="@+id/dialog_preset_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fillViewport="true"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/dialog_preset_container"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/dialog_preset_empty_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/reminder_presets_empty"
+            android:textColor="@color/reminder_text_hint"
+            android:textSize="11.5sp"
+            android:visibility="gone" />
+
+        <!-- Inline preset add row (shown in Edit mode) -->
+        <LinearLayout
+            android:id="@+id/dialog_preset_editor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/dialog_preset_input"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_reminder_input_bg"
+                    android:hint="@string/reminder_preset_input_hint"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:singleLine="true"
+                    android:textColor="@color/reminder_text_primary"
+                    android:textColorHint="@color/reminder_text_hint"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:id="@+id/dialog_preset_add_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/widget_reminder_badge_bg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="@string/reminder_preset_add"
+                    android:textColor="@color/reminder_tonal_text"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/dialog_preset_25m"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="2.1"
-                android:background="@drawable/widget_reminder_chip_bg"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:singleLine="true"
-                android:text="@string/reminder_preset_25m"
-                android:textColor="@color/reminder_text_primary"
-                android:textSize="11.5sp" />
-
-            <TextView
-                android:id="@+id/dialog_preset_1h"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_weight="0.95"
-                android:background="@drawable/widget_reminder_chip_bg"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:singleLine="true"
-                android:text="@string/reminder_preset_1h"
-                android:textColor="@color/reminder_text_primary"
-                android:textSize="11.5sp" />
+                android:id="@+id/dialog_preset_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/reminder_text_secondary"
+                android:textSize="11sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- Empty state -->

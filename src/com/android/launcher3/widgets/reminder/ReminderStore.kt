@@ -25,9 +25,21 @@ object ReminderStore {
     private const val PREFS_NAME = "quick_alarm_widget_prefs"
     private const val KEY_REMINDERS = "reminders_json"
     private const val KEY_NEXT_ID = "next_id"
+    private const val KEY_PRESETS = "presets_json"
+    private const val KEY_NEXT_PRESET_ID = "next_preset_id"
     private const val INITIAL_ID = 1000
     private const val MAX_ID = 900_000
     private const val EXPIRED_GRACE_MS = 60_000L
+
+    const val MAX_PRESETS = 5
+
+    val DEFAULT_PRESETS: List<ReminderPreset> = listOf(
+        ReminderPreset("preset_5m", 5 * 60_000L, "+5m", "5m Timer"),
+        ReminderPreset("preset_10m", 10 * 60_000L, "+10m", "10m Timer"),
+        ReminderPreset("preset_15m", 15 * 60_000L, "+15m", "15m Timer"),
+        ReminderPreset("preset_25m", 25 * 60_000L, "+25m (Pomo)", "Pomodoro"),
+        ReminderPreset("preset_1h", 60 * 60_000L, "+1h", "1h Timer"),
+    )
 
     private val lock = Any()
 
@@ -88,6 +100,107 @@ object ReminderStore {
             }
             active
         }
+
+    fun getPresets(context: Context): List<ReminderPreset> = synchronized(lock) {
+        loadPresetsLocked(context)
+    }
+
+    fun isUsingDefaultPresets(context: Context): Boolean = synchronized(lock) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_PRESETS)) return@synchronized true
+        loadPresetsLocked(context) == DEFAULT_PRESETS
+    }
+
+    fun addPreset(
+        context: Context,
+        durationMs: Long,
+        chipLabel: String,
+        alarmLabel: String,
+    ): List<ReminderPreset>? = synchronized(lock) {
+        val current = loadPresetsLocked(context)
+        if (current.size >= MAX_PRESETS) return@synchronized null
+        if (current.any {
+                it.durationMs == durationMs && it.alarmLabel.equals(alarmLabel, ignoreCase = true)
+            }) {
+            return@synchronized null
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val nextNum = prefs.getInt(KEY_NEXT_PRESET_ID, 1)
+        val created = ReminderPreset(
+            id = "custom_$nextNum",
+            durationMs = durationMs,
+            chipLabel = chipLabel,
+            alarmLabel = alarmLabel,
+        )
+        val updated = current + created
+        prefs.edit()
+            .putInt(KEY_NEXT_PRESET_ID, nextNum + 1)
+            .putString(KEY_PRESETS, presetsToJson(updated))
+            .apply()
+        updated
+    }
+
+    fun removePreset(context: Context, presetId: String): List<ReminderPreset> = synchronized(lock) {
+        val current = loadPresetsLocked(context)
+        val updated = current.filterNot { it.id == presetId }
+        savePresetsLocked(context, updated)
+        updated
+    }
+
+    fun resetPresets(context: Context): List<ReminderPreset> = synchronized(lock) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().remove(KEY_PRESETS).apply()
+        DEFAULT_PRESETS
+    }
+
+    private fun loadPresetsLocked(context: Context): List<ReminderPreset> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_PRESETS)) return DEFAULT_PRESETS
+        val jsonStr = prefs.getString(KEY_PRESETS, null) ?: return DEFAULT_PRESETS
+        return try {
+            val array = JSONArray(jsonStr)
+            buildList(array.length()) {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val id = obj.optString("id", "")
+                    val durationMs = obj.optLong("durationMs", -1L)
+                    val chipLabel = obj.optString("chipLabel", "")
+                    val alarmLabel = obj.optString("alarmLabel", "")
+                    if (id.isNotEmpty() && durationMs > 0L && chipLabel.isNotEmpty()) {
+                        add(
+                            ReminderPreset(
+                                id = id,
+                                durationMs = durationMs,
+                                chipLabel = chipLabel,
+                                alarmLabel = alarmLabel.ifEmpty { chipLabel },
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            DEFAULT_PRESETS
+        }
+    }
+
+    private fun savePresetsLocked(context: Context, presets: List<ReminderPreset>) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_PRESETS, presetsToJson(presets)).apply()
+    }
+
+    private fun presetsToJson(presets: List<ReminderPreset>): String {
+        val array = JSONArray()
+        for (preset in presets) {
+            array.put(
+                JSONObject()
+                    .put("id", preset.id)
+                    .put("durationMs", preset.durationMs)
+                    .put("chipLabel", preset.chipLabel)
+                    .put("alarmLabel", preset.alarmLabel)
+            )
+        }
+        return array.toString()
+    }
 
     private fun loadRawLocked(context: Context): List<ReminderItem> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
