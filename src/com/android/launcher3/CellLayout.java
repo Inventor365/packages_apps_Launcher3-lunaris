@@ -1592,10 +1592,15 @@ public class CellLayout extends ViewGroup {
                 commitTempPlacement(null);
                 completeAndClearReorderPreviewAnimations();
                 setItemPlacementDirty(false);
+                setUseTempCoords(false);
             } else {
                 beginOrAdjustReorderPreviewAnimations(swapSolution, dragView,
                         ReorderPreviewAnimation.MODE_PREVIEW);
             }
+            mShortcutsAndWidgets.requestLayout();
+        } else if (commit) {
+            revertTempState();
+            setUseTempCoords(false);
             mShortcutsAndWidgets.requestLayout();
         }
         return swapSolution != null && swapSolution.isSolution;

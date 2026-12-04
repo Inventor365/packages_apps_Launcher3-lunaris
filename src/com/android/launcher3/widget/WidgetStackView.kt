@@ -331,6 +331,12 @@ class WidgetStackView @JvmOverloads constructor(
 
     fun onStackResized(newSpanX: Int, newSpanY: Int, committed: Boolean) {
         val stack = stackInfo ?: return
+        snapAnimator?.cancel()
+        snapAnimator = null
+        isSwiping = false
+        val extent = pageExtent()
+        currentScroll = if (extent > 0f) currentPage * extent else 0f
+        updateViewsForScroll(currentScroll)
         childViews.forEach { child ->
             if (child is LauncherAppWidgetHostView) {
                 child.updateSizeRanges(newSpanX, newSpanY)
@@ -598,6 +604,9 @@ class WidgetStackView @JvmOverloads constructor(
         }
         if (changed) {
             invalidateOutline()
+            snapAnimator?.cancel()
+            snapAnimator = null
+            isSwiping = false
         }
         if (!isSwiping && snapAnimator?.isRunning != true) {
             currentScroll = currentPage * pageExtent()
@@ -608,11 +617,17 @@ class WidgetStackView @JvmOverloads constructor(
     private fun updateViewsForScroll(scroll: Float) {
         val extent = pageExtent()
         if (extent <= 0f) return
+        val maxScroll = ((childViews.size - 1) * extent).coerceAtLeast(0f)
+        val effectiveScroll = if (!isSwiping && snapAnimator?.isRunning != true) {
+            scroll.coerceIn(0f, maxScroll)
+        } else {
+            scroll
+        }
         val vertical = isVerticalSwipe
 
         for (i in childViews.indices) {
             val child = childViews[i]
-            val pageOffset = (i * extent) - scroll
+            val pageOffset = (i * extent) - effectiveScroll
             if (vertical) {
                 child.translationX = 0f
                 child.translationY = pageOffset
