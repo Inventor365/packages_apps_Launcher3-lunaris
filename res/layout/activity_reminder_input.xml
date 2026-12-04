@@ -44,13 +44,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/widget_reminder_chip_bg"
+                android:background="@drawable/widget_reminder_badge_bg"
                 android:fontFamily="sans-serif-medium"
-                android:paddingStart="8dp"
+                android:paddingStart="9dp"
                 android:paddingTop="2dp"
-                android:paddingEnd="8dp"
+                android:paddingEnd="9dp"
                 android:paddingBottom="2dp"
-                android:textColor="@color/reminder_accent_bg"
+                android:textColor="@color/reminder_tonal_text"
                 android:textSize="11.5sp"
                 android:visibility="gone" />
 
@@ -80,35 +80,35 @@
             <EditText
                 android:id="@+id/reminder_dialog_input"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_reminder_input_bg"
                 android:hint="@string/reminder_input_hint"
                 android:imeOptions="actionDone"
                 android:importantForAutofill="no"
                 android:inputType="text"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:singleLine="true"
                 android:textColor="@color/reminder_text_primary"
                 android:textColorHint="@color/reminder_text_hint"
-                android:textSize="13.5sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/reminder_dialog_add"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
+                android:layout_height="46dp"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/widget_reminder_add_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
-                android:paddingStart="18dp"
-                android:paddingEnd="18dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
                 android:text="@string/reminder_add"
                 android:textColor="@color/reminder_accent_text"
-                android:textSize="13.5sp" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <TextView

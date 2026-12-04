@@ -51,25 +51,27 @@
     <color name="tile_shape_outline">#33FFFFFF</color>
 
     <!-- Quick Alarm / Reminder widget -->
-    <color name="reminder_widget_bg">#EB252631</color>
-    <color name="reminder_card_stroke">#26FFFFFF</color>
-    <color name="reminder_text_primary">#FFF3F1F8</color>
-    <color name="reminder_text_secondary">#FFB8B6C4</color>
-    <color name="reminder_text_hint">#FF888695</color>
-    <color name="reminder_input_bg">#FF1E1F28</color>
-    <color name="reminder_input_stroke">#FFD39A79</color>
-    <color name="reminder_chip_bg">#FF1B1C24</color>
-    <color name="reminder_chip_stroke">#24FFFFFF</color>
-    <color name="reminder_accent_bg">#FFC9B2FF</color>
-    <color name="reminder_accent_text">#FF1F1635</color>
+    <color name="reminder_widget_bg">@android:color/system_neutral1_900</color>
+    <color name="reminder_card_stroke">@android:color/system_neutral2_800</color>
+    <color name="reminder_text_primary">@android:color/system_neutral1_50</color>
+    <color name="reminder_text_secondary">@android:color/system_neutral2_200</color>
+    <color name="reminder_text_hint">@android:color/system_neutral2_400</color>
+    <color name="reminder_input_bg">@android:color/system_neutral2_800</color>
+    <color name="reminder_input_stroke">@android:color/system_accent1_200</color>
+    <color name="reminder_chip_bg">@android:color/system_neutral2_800</color>
+    <color name="reminder_chip_stroke">@android:color/system_neutral2_700</color>
+    <color name="reminder_accent_bg">@android:color/system_accent1_200</color>
+    <color name="reminder_accent_text">@android:color/system_accent1_900</color>
+    <color name="reminder_tonal_bg">@android:color/system_accent2_700</color>
+    <color name="reminder_tonal_text">@android:color/system_accent1_100</color>
 
     <!-- Widget stack edit sheet -->
-    <color name="widget_stack_sheet_bg">#FF1E1F28</color>
-    <color name="widget_stack_sheet_handle">#4DFFFFFF</color>
-    <color name="widget_stack_sheet_row_bg">#FF292A36</color>
-    <color name="widget_stack_sheet_row_active_bg">#FF34314A</color>
-    <color name="widget_stack_sheet_text_primary">#FFF3F1F8</color>
-    <color name="widget_stack_sheet_text_secondary">#FFB8B6C4</color>
-    <color name="widget_stack_sheet_accent">#FFC9B2FF</color>
-    <color name="widget_stack_sheet_accent_text">#FF1F1635</color>
+    <color name="widget_stack_sheet_bg">@android:color/system_neutral1_900</color>
+    <color name="widget_stack_sheet_handle">@android:color/system_neutral2_600</color>
+    <color name="widget_stack_sheet_row_bg">@android:color/system_neutral2_800</color>
+    <color name="widget_stack_sheet_row_active_bg">@android:color/system_accent2_700</color>
+    <color name="widget_stack_sheet_text_primary">@android:color/system_neutral1_50</color>
+    <color name="widget_stack_sheet_text_secondary">@android:color/system_neutral2_200</color>
+    <color name="widget_stack_sheet_accent">@android:color/system_accent1_200</color>
+    <color name="widget_stack_sheet_accent_text">@android:color/system_accent1_900</color>
 </resources>
