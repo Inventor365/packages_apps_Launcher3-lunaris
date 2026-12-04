@@ -21,6 +21,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -58,8 +59,10 @@ class ReminderWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val NARROW_WIDTH_DP = 260
-        private const val COMPACT_MAX_HEIGHT_DP = 130
-        private const val TALL_MIN_HEIGHT_DP = 220
+        private const val COMPACT_MAX_HEIGHT_DP = 115
+        private const val MEDIUM_MIN_HEIGHT_DP = 155
+        private const val LARGE_MIN_HEIGHT_DP = 210
+        private const val TALL_MIN_HEIGHT_DP = 265
 
         private val ROW_CONTAINER_IDS = intArrayOf(
             R.id.reminder_row_0,
@@ -104,15 +107,32 @@ class ReminderWidgetProvider : AppWidgetProvider() {
         private fun buildRemoteViews(context: Context, options: Bundle?): RemoteViews {
             val rv = RemoteViews(context.packageName, R.layout.widget_reminder)
 
+            val isLandscape =
+                context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+            val maxWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) ?: 0
             val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+            val maxHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
 
-            val isNarrow = minWidthDp in 1 until NARROW_WIDTH_DP
-            val isCompact = minHeightDp in 1 until COMPACT_MAX_HEIGHT_DP
+            val currentWidthDp = if (isLandscape) {
+                if (maxWidthDp > 0) maxWidthDp else minWidthDp
+            } else {
+                if (minWidthDp > 0) minWidthDp else maxWidthDp
+            }
+            val currentHeightDp = if (isLandscape) {
+                if (minHeightDp > 0) minHeightDp else maxHeightDp
+            } else {
+                if (maxHeightDp > 0) maxHeightDp else minHeightDp
+            }
+
+            val isNarrow = currentWidthDp in 1 until NARROW_WIDTH_DP
+            val isCompact = currentHeightDp in 1 until COMPACT_MAX_HEIGHT_DP
             val maxVisibleRows = when {
                 isCompact -> 0
-                minHeightDp >= TALL_MIN_HEIGHT_DP -> 5
-                else -> 3
+                currentHeightDp >= TALL_MIN_HEIGHT_DP -> 5
+                currentHeightDp >= LARGE_MIN_HEIGHT_DP -> 4
+                currentHeightDp >= MEDIUM_MIN_HEIGHT_DP -> 3
+                else -> 2
             }
 
             rv.setTextViewText(
