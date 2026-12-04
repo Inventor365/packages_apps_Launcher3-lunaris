@@ -55,6 +55,7 @@ import com.android.launcher3.logging.StatsLogManager.LauncherEvent
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
+import com.android.launcher3.model.data.WidgetStackInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.popup.PopupContainer.Companion.getOpen
 import com.android.launcher3.util.PendingRequestArgs
@@ -63,6 +64,8 @@ import com.android.launcher3.views.BaseDragLayer
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 import com.android.launcher3.widget.PendingAppWidgetHostView
+import com.android.launcher3.widget.RoundedCornerEnforcement
+import com.android.launcher3.widget.WidgetStackView
 import com.android.launcher3.widget.util.WidgetSizeHandler.Companion.updateSizeRanges
 import kotlin.math.abs
 import kotlin.math.max
@@ -142,6 +145,45 @@ private class WidgetResizeTarget(
             .log(LauncherEvent.LAUNCHER_WIDGET_RESIZE_COMPLETED)
 
         widgetView.removeOnLayoutChangeListener(layoutListener)
+    }
+
+    override fun getResizeAnnouncement(context: Context, spanX: Int, spanY: Int): CharSequence =
+        context.getString(R.string.widget_resized, spanX, spanY)
+}
+
+private class WidgetStackResizeTarget(
+    val stackView: WidgetStackView,
+    bounds: WidgetStackView.StackResizeBounds,
+    private val updateFrameAppearance: () -> Unit,
+) : ResizeTarget {
+    private val layoutListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        updateFrameAppearance()
+    }
+
+    override val view: View = stackView
+    override val itemInfo: ItemInfo = stackView.tag as WidgetStackInfo
+    override val minSpanX: Int = bounds.minSpanX
+    override val minSpanY: Int = bounds.minSpanY
+    override val maxSpanX: Int = bounds.maxSpanX
+    override val maxSpanY: Int = bounds.maxSpanY
+    override val visualScale: Float = 1f
+    override val canResizeFromLeft: Boolean = bounds.canResizeHorizontal
+    override val canResizeFromTop: Boolean = bounds.canResizeVertical
+
+    override fun canResizeTo(cellX: Int, cellY: Int, spanX: Int, spanY: Int): Boolean =
+        stackView.widgetCount > 0
+
+    override fun onResizeApplied(spanX: Int, spanY: Int, committed: Boolean) {
+        stackView.onStackResized(spanX, spanY, committed)
+    }
+
+    override fun onFrameSetup() {
+        updateFrameAppearance()
+        stackView.addOnLayoutChangeListener(layoutListener)
+    }
+
+    override fun onFrameDetached() {
+        stackView.removeOnLayoutChangeListener(layoutListener)
     }
 
     override fun getResizeAnnouncement(context: Context, spanX: Int, spanY: Int): CharSequence =
@@ -499,6 +541,19 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         }
     }
 
+    private fun setCornerRadiusFromStack() {
+        val enforcedRadius = RoundedCornerEnforcement.computeEnforcedRadius(context)
+        if (enforcedRadius > 0f) {
+            val resizeFrame = findViewById<ImageView>(R.id.widget_resize_frame)
+            resizeFrame.drawable.let { drawable ->
+                if (drawable is GradientDrawable) {
+                    val gradientDrawable = drawable.mutate() as GradientDrawable
+                    gradientDrawable.cornerRadius = enforcedRadius
+                }
+            }
+        }
+    }
+
     private fun updateFolderResizeHandlePath(cornerRadius: Float) {
         val right = folderResizeOutlineBounds.right
         val bottom = folderResizeOutlineBounds.bottom
@@ -651,6 +706,29 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         setupForTarget(target, cellLayout, dragLayer)
     }
 
+    private fun setupForWidgetStack(
+        stackView: WidgetStackView,
+        cellLayout: CellLayout,
+        dragLayer: DragLayer,
+    ) {
+        val bounds = stackView.computeResizeBounds(context)
+        val target =
+            WidgetStackResizeTarget(
+                stackView = stackView,
+                bounds = bounds,
+                updateFrameAppearance = { setCornerRadiusFromStack() },
+            )
+        setupForTarget(target, cellLayout, dragLayer)
+        if (!bounds.canResizeHorizontal) {
+            dragHandles.left.visibility = View.INVISIBLE
+            dragHandles.right.visibility = View.INVISIBLE
+        }
+        if (!bounds.canResizeVertical) {
+            dragHandles.top.visibility = View.INVISIBLE
+            dragHandles.bottom.visibility = View.INVISIBLE
+        }
+    }
+
     private fun setupForFolder(
         folderIcon: FolderIcon,
         cellLayout: CellLayout,
@@ -715,12 +793,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             resizeTarget.canResizeFromLeft &&
                 x < touchTargetWidth
         isRightBorderActive =
-            x > width - touchTargetWidth
+            (resizeTarget.maxSpanX > resizeTarget.minSpanX) &&
+                x > width - touchTargetWidth
         isTopBorderActive =
             resizeTarget.canResizeFromTop &&
                 y < touchTargetWidth + topTouchRegionAdjustment
         isBottomBorderActive =
-            y > height - touchTargetWidth + bottomTouchRegionAdjustment
+            (resizeTarget.maxSpanY > resizeTarget.minSpanY) &&
+                y > height - touchTargetWidth + bottomTouchRegionAdjustment
     }
 
     /**
@@ -1454,6 +1534,43 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                             R.string.widget_frame_name,
                             (widget.tag as ItemInfo).contentDescription,
                         )
+                (layoutParams as BaseDragLayer.LayoutParams).customPosition = true
+            }
+
+            dragLayer.addView(frame)
+            frame.mIsOpen = true
+            frame.post { frame.snapToTarget(false) }
+        }
+
+        @JvmStatic
+        fun showForWidgetStack(stackView: WidgetStackView?, cellLayout: CellLayout) {
+            if (stackView == null || stackView.parent == null) return
+            val stackInfo = stackView.tag as? WidgetStackInfo ?: return
+
+            val activityContext = cellLayout.mActivity
+            val dragLayer = activityContext.dragLayer as DragLayer
+
+            closeAllOpenViewsExcept(activityContext, TYPE_ACTION_POPUP)
+
+            val frame =
+                activityContext.layoutInflater.inflate(
+                    R.layout.app_widget_resize_frame,
+                    dragLayer,
+                    false,
+                ) as AppWidgetResizeFrame
+
+            frame.apply {
+                setupForWidgetStack(stackView, cellLayout, dragLayer)
+                tag = stackInfo
+                accessibilityDelegate = activityContext.accessibilityDelegate
+                val label =
+                    stackView.getActiveWidgetInfo()?.contentDescription
+                        ?: stackInfo.contentDescription
+                        ?: context.getString(R.string.edit_widget_stack)
+                contentDescription = activityContext.asContext().getString(
+                    R.string.widget_frame_name,
+                    label,
+                )
                 (layoutParams as BaseDragLayer.LayoutParams).customPosition = true
             }
 

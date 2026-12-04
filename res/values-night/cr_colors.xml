@@ -62,4 +62,14 @@
     <color name="reminder_chip_stroke">#24FFFFFF</color>
     <color name="reminder_accent_bg">#FFC9B2FF</color>
     <color name="reminder_accent_text">#FF1F1635</color>
+
+    <!-- Widget stack edit sheet -->
+    <color name="widget_stack_sheet_bg">#FF1E1F28</color>
+    <color name="widget_stack_sheet_handle">#4DFFFFFF</color>
+    <color name="widget_stack_sheet_row_bg">#FF292A36</color>
+    <color name="widget_stack_sheet_row_active_bg">#FF34314A</color>
+    <color name="widget_stack_sheet_text_primary">#FFF3F1F8</color>
+    <color name="widget_stack_sheet_text_secondary">#FFB8B6C4</color>
+    <color name="widget_stack_sheet_accent">#FFC9B2FF</color>
+    <color name="widget_stack_sheet_accent_text">#FF1F1635</color>
 </resources>

@@ -20,6 +20,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Outline
@@ -201,10 +202,14 @@ class WidgetStackView @JvmOverloads constructor(
 
     fun addWidgetView(info: LauncherAppWidgetInfo, view: View) {
         val stack = stackInfo ?: return
-        if (!WidgetStackInfo.hasMatchingSize(info, stack.spanX, stack.spanY)) return
+        val providerInfo = resolveProviderInfo(info, view)
+        if (!WidgetStackInfo.canFitInSize(info, stack.spanX, stack.spanY, providerInfo)) return
+        if (stack.spanX > 0 && stack.spanY > 0) {
+            info.spanX = stack.spanX
+            info.spanY = stack.spanY
+        }
         if (!stack.getWidgets().contains(info)) {
-            if (!stack.canAdd(info)) return
-            stack.add(info)
+            if (!stack.add(info, providerInfo)) return
         }
         val previousView = childViews.firstOrNull { it.tag == info }
         if (previousView == view) return
@@ -224,6 +229,124 @@ class WidgetStackView @JvmOverloads constructor(
         visibility = VISIBLE
         snapToPage(if (replacing) currentPage else index, !replacing)
     }
+
+    private fun resolveProviderInfo(
+        info: LauncherAppWidgetInfo,
+        view: View?,
+    ): LauncherAppWidgetProviderInfo? {
+        val fromView = (view as? LauncherAppWidgetHostView)?.appWidgetInfo as? LauncherAppWidgetProviderInfo
+        if (fromView != null) return fromView
+        return WidgetManagerHelper(context).getLauncherAppWidgetInfo(info.appWidgetId, info.targetComponent)
+    }
+
+    fun reorderWidget(fromIndex: Int, toIndex: Int) {
+        val stack = stackInfo ?: return
+        if (!stack.moveWidget(fromIndex, toIndex)) return
+        val launcher = activityContext as? Launcher ?: return
+        stack.getWidgets().forEach { launcher.modelWriter.updateItemInDatabase(it) }
+        launcher.modelWriter.updateItemInDatabase(stack)
+    }
+
+    fun computeResizeBounds(context: Context): StackResizeBounds {
+        val stack = stackInfo ?: return StackResizeBounds(1, 1, 1, 1, false, false)
+        val currentX = max(1, stack.spanX)
+        val currentY = max(1, stack.spanY)
+        val idp = Launcher.getLauncher(context).deviceProfile.inv
+        var minX = 1
+        var maxX = max(currentX, idp.numColumns)
+        var minY = 1
+        var maxY = max(currentY, idp.numRows)
+        var canH = true
+        var canV = true
+
+        val widgetHelper = WidgetManagerHelper(context)
+        for (widgetInfo in stack.getWidgets()) {
+            val view = childViews.firstOrNull { it.tag === widgetInfo }
+            val provider =
+                (view as? LauncherAppWidgetHostView)?.appWidgetInfo as? LauncherAppWidgetProviderInfo
+                    ?: widgetHelper.getLauncherAppWidgetInfo(
+                        widgetInfo.appWidgetId,
+                        widgetInfo.targetComponent,
+                    )
+            if (provider == null) {
+                canH = false
+                canV = false
+                break
+            }
+            if ((provider.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL) == 0) {
+                canH = false
+            } else {
+                minX = max(minX, max(1, provider.minSpanX))
+                if (provider.maxSpanX > 0) {
+                    maxX = min(maxX, provider.maxSpanX)
+                }
+            }
+            if ((provider.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL) == 0) {
+                canV = false
+            } else {
+                minY = max(minY, max(1, provider.minSpanY))
+                if (provider.maxSpanY > 0) {
+                    maxY = min(maxY, provider.maxSpanY)
+                }
+            }
+        }
+
+        if (!canH || minX > maxX) {
+            minX = currentX
+            maxX = currentX
+            canH = false
+        } else {
+            minX = min(minX, currentX)
+            maxX = max(maxX, currentX)
+            canH = maxX > minX
+        }
+
+        if (!canV || minY > maxY) {
+            minY = currentY
+            maxY = currentY
+            canV = false
+        } else {
+            minY = min(minY, currentY)
+            maxY = max(maxY, currentY)
+            canV = maxY > minY
+        }
+
+        return StackResizeBounds(
+            minSpanX = minX,
+            maxSpanX = maxX,
+            minSpanY = minY,
+            maxSpanY = maxY,
+            canResizeHorizontal = canH,
+            canResizeVertical = canV,
+        )
+    }
+
+    fun onStackResized(newSpanX: Int, newSpanY: Int, committed: Boolean) {
+        val stack = stackInfo ?: return
+        childViews.forEach { child ->
+            if (child is LauncherAppWidgetHostView) {
+                child.updateSizeRanges(newSpanX, newSpanY)
+            }
+        }
+        if (committed) {
+            stack.resize(newSpanX, newSpanY)
+            val launcher = activityContext as? Launcher
+            if (launcher != null) {
+                launcher.modelWriter.updateItemInDatabase(stack)
+                stack.getWidgets().forEach { launcher.modelWriter.updateItemInDatabase(it) }
+            }
+            requestLayout()
+        }
+    }
+
+    data class StackResizeBounds(
+        val minSpanX: Int,
+        val maxSpanX: Int,
+        val minSpanY: Int,
+        val maxSpanY: Int,
+        val canResizeHorizontal: Boolean,
+        val canResizeVertical: Boolean,
+    )
 
     fun removeCurrentWidget(deleteFromDb: Boolean) {
         getActiveWidgetInfo()?.let { removeWidget(it, deleteFromDb) }
@@ -291,6 +414,30 @@ class WidgetStackView @JvmOverloads constructor(
             snapToPage(index, true)
         }
         sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SCROLLED)
+    }
+
+    override fun onStackReordered(fromIndex: Int, toIndex: Int) {
+        val stack = stackInfo ?: return
+        snapAnimator?.cancel()
+        val orderedInfos = stack.getWidgets()
+        val reorderedViews = mutableListOf<View>()
+        for (wInfo in orderedInfos) {
+            childViews.firstOrNull { it.tag === wInfo }?.let { reorderedViews.add(it) }
+        }
+        if (reorderedViews.size != childViews.size) return
+
+        removeAllViews()
+        childViews.clear()
+        childViews.addAll(reorderedViews)
+        for (view in childViews) {
+            addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            prepareChildView(view)
+        }
+        currentPage = stack.currentIndex.coerceIn(0, max(0, childViews.size - 1))
+        val w = width.toFloat()
+        currentScrollX = if (w > 0f) currentPage * w else 0f
+        updateViewsForScroll(currentScrollX)
+        invalidate()
     }
 
     override fun onAttachedToWindow() {

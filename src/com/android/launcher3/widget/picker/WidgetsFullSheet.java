@@ -26,6 +26,7 @@ import static java.lang.Math.abs;
 import static java.util.Collections.emptyList;
 
 import android.animation.Animator;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Rect;
@@ -71,6 +72,7 @@ import com.android.launcher3.views.RecyclerViewFastScroller;
 import com.android.launcher3.views.SpringRelativeLayout;
 import com.android.launcher3.views.StickyHeaderLayout;
 import com.android.launcher3.widget.BaseWidgetSheet;
+import com.android.launcher3.widget.PendingAddWidgetInfo;
 import com.android.launcher3.widget.WidgetCell;
 import com.android.launcher3.widget.model.WidgetsListBaseEntry;
 import com.android.launcher3.widget.model.WidgetsListContentEntry;
@@ -574,12 +576,35 @@ public class WidgetsFullSheet extends BaseWidgetSheet
 
     @Override
     protected boolean canSelectWidgetForStack(PendingAddItemInfo info) {
-        return WidgetStackInfo.hasMatchingSize(info, mStackTargetSpanX, mStackTargetSpanY);
+        if (!(info instanceof PendingAddWidgetInfo pendingWidget)) {
+            return false;
+        }
+        return WidgetStackInfo.canFitInSize(
+                info, mStackTargetSpanX, mStackTargetSpanY, pendingWidget.info);
     }
 
     private boolean matchesStackSize(WidgetItem item) {
-        return item.widgetInfo != null
-                && item.spanX == mStackTargetSpanX && item.spanY == mStackTargetSpanY;
+        if (item == null || item.widgetInfo == null) {
+            return false;
+        }
+        if (mStackTargetSpanX <= 0 || mStackTargetSpanY <= 0) {
+            return true;
+        }
+        if (item.spanX == mStackTargetSpanX && item.spanY == mStackTargetSpanY) {
+            return true;
+        }
+        int resizeMode = item.widgetInfo.resizeMode;
+        boolean canFitX = item.spanX == mStackTargetSpanX
+                || ((resizeMode & AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0
+                && mStackTargetSpanX >= item.widgetInfo.minSpanX
+                && (item.widgetInfo.maxSpanX <= 0
+                || mStackTargetSpanX <= item.widgetInfo.maxSpanX));
+        boolean canFitY = item.spanY == mStackTargetSpanY
+                || ((resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0
+                && mStackTargetSpanY >= item.widgetInfo.minSpanY
+                && (item.widgetInfo.maxSpanY <= 0
+                || mStackTargetSpanY <= item.widgetInfo.maxSpanY));
+        return canFitX && canFitY;
     }
 
     protected List<WidgetsListBaseEntry> filterWidgetsForStack(

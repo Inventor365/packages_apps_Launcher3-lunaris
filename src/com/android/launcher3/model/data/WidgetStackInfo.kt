@@ -16,15 +16,17 @@
 
 package com.android.launcher3.model.data
 
+import android.appwidget.AppWidgetProviderInfo
 import com.android.launcher3.LauncherSettings
 import com.android.launcher3.util.ContentWriter
+import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 import java.util.Collections
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A type of collection that stacks up to [MAX_STACK_SIZE] widgets of the same size together,
+ * A type of collection that stacks up to [MAX_STACK_SIZE] widgets together,
  * allowing horizontal swiping between them.
  */
 class WidgetStackInfo() : CollectionInfo() {
@@ -62,20 +64,58 @@ class WidgetStackInfo() : CollectionInfo() {
         currentIndex = widgetStackInfo.currentIndex
     }
 
-    fun canAdd(item: ItemInfo): Boolean =
+    @JvmOverloads
+    fun canAdd(item: ItemInfo, providerInfo: LauncherAppWidgetProviderInfo? = null): Boolean =
         widgets.size < MAX_STACK_SIZE &&
             widgets.none { it === item } &&
-            hasMatchingSize(item, spanX, spanY)
+            canFitInSize(item, spanX, spanY, providerInfo)
 
     override fun add(item: ItemInfo) {
-        if (item !is LauncherAppWidgetInfo || !canAdd(item)) {
-            return
+        add(item, null)
+    }
+
+    fun add(item: ItemInfo, providerInfo: LauncherAppWidgetProviderInfo?): Boolean {
+        if (item !is LauncherAppWidgetInfo || !canAdd(item, providerInfo)) {
+            return false
         }
         if (!widgets.contains(item)) {
             item.container = id
             item.rank = widgets.size
+            if (spanX > 0 && spanY > 0) {
+                item.spanX = spanX
+                item.spanY = spanY
+            }
             widgets.add(item)
             listeners.forEach { it.onWidgetAdded(item) }
+            return true
+        }
+        return false
+    }
+
+    fun moveWidget(fromIndex: Int, toIndex: Int): Boolean {
+        if (fromIndex !in widgets.indices || toIndex !in widgets.indices || fromIndex == toIndex) {
+            return false
+        }
+        val activeWidget = getActiveWidget()
+        val moved = widgets.removeAt(fromIndex)
+        widgets.add(toIndex, moved)
+        widgets.forEachIndexed { rank, widget -> widget.rank = rank }
+        currentIndex =
+            activeWidget?.let(widgets::indexOf)?.takeIf { it >= 0 }
+                ?: currentIndex.coerceIn(0, max(0, widgets.lastIndex))
+        listeners.forEach { it.onStackReordered(fromIndex, toIndex) }
+        return true
+    }
+
+    fun resize(newSpanX: Int, newSpanY: Int) {
+        if (newSpanX <= 0 || newSpanY <= 0) return
+        spanX = newSpanX
+        spanY = newSpanY
+        minSpanX = newSpanX
+        minSpanY = newSpanY
+        widgets.forEach { widget ->
+            widget.spanX = newSpanX
+            widget.spanY = newSpanY
         }
     }
 
@@ -121,15 +161,48 @@ class WidgetStackInfo() : CollectionInfo() {
         fun onWidgetAdded(info: LauncherAppWidgetInfo)
         fun onWidgetRemoved(info: LauncherAppWidgetInfo)
         fun onCurrentIndexChanged(index: Int)
+        fun onStackReordered(fromIndex: Int, toIndex: Int) {}
     }
 
     companion object {
-        const val MAX_STACK_SIZE = 4
+        const val MAX_STACK_SIZE = 7
 
         @JvmStatic
         fun hasMatchingSize(item: ItemInfo, spanX: Int, spanY: Int): Boolean =
             (item.itemType == LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET ||
                 item.itemType == LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET) &&
                 spanX > 0 && spanY > 0 && item.spanX == spanX && item.spanY == spanY
+
+        @JvmStatic
+        fun canFitInSize(
+            item: ItemInfo,
+            targetSpanX: Int,
+            targetSpanY: Int,
+            providerInfo: LauncherAppWidgetProviderInfo?,
+        ): Boolean {
+            if ((item.itemType != LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET &&
+                    item.itemType != LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET) ||
+                targetSpanX <= 0 || targetSpanY <= 0
+            ) {
+                return false
+            }
+            if (item.spanX == targetSpanX && item.spanY == targetSpanY) {
+                return true
+            }
+            if (providerInfo == null) {
+                return false
+            }
+            val canFitX =
+                item.spanX == targetSpanX ||
+                    ((providerInfo.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0 &&
+                        targetSpanX >= providerInfo.minSpanX &&
+                        (providerInfo.maxSpanX <= 0 || targetSpanX <= providerInfo.maxSpanX))
+            val canFitY =
+                item.spanY == targetSpanY ||
+                    ((providerInfo.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL) != 0 &&
+                        targetSpanY >= providerInfo.minSpanY &&
+                        (providerInfo.maxSpanY <= 0 || targetSpanY <= providerInfo.maxSpanY))
+            return canFitX && canFitY
+        }
     }
 }

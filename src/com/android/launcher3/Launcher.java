@@ -1510,6 +1510,11 @@ public class Launcher extends StatefulActivity<LauncherState>
             boolean showPendingWidget, boolean updateWidgetSize,
             @Nullable Bitmap widgetPreviewBitmap) {
 
+        if (appWidgetInfo == null) {
+            appWidgetInfo = mAppWidgetManager.getLauncherAppWidgetInfo(appWidgetId,
+                    itemInfo.getTargetComponent());
+        }
+
         WidgetStackView targetStack = null;
         if (itemInfo.container >= 0) {
             View target = mWorkspace.getViewByItemId(itemInfo.container);
@@ -1517,19 +1522,16 @@ public class Launcher extends StatefulActivity<LauncherState>
                     ? stackView.getStackInfo() : null;
             boolean restoring = stack != null && hostView instanceof PendingAppWidgetHostView
                     && stack.getWidgets().stream().anyMatch(w -> w.appWidgetId == appWidgetId);
-            if (stack == null || !WidgetStackInfo.hasMatchingSize(itemInfo, stack.spanX, stack.spanY)
-                    || (!restoring && !stack.canAdd(itemInfo))) {
+            if (stack == null
+                    || !WidgetStackInfo.canFitInSize(
+                            itemInfo, stack.spanX, stack.spanY, appWidgetInfo)
+                    || (!restoring && !stack.canAdd(itemInfo, appWidgetInfo))) {
                 if (!restoring && appWidgetId >= 0) {
                     getAppWidgetHolder().deleteAppWidgetId(appWidgetId);
                 }
                 return;
             }
             targetStack = (WidgetStackView) target;
-        }
-
-        if (appWidgetInfo == null) {
-            appWidgetInfo = mAppWidgetManager.getLauncherAppWidgetInfo(appWidgetId,
-                    itemInfo.getTargetComponent());
         }
 
         if (hostView == null && !showPendingWidget) {
@@ -1541,8 +1543,16 @@ public class Launcher extends StatefulActivity<LauncherState>
         launcherInfo =
                 new LauncherAppWidgetInfo(
                         appWidgetId, appWidgetInfo.provider, appWidgetInfo, hostView);
-        launcherInfo.spanX = itemInfo.spanX;
-        launcherInfo.spanY = itemInfo.spanY;
+        if (targetStack != null) {
+            WidgetStackInfo stackInfo = targetStack.getStackInfo();
+            launcherInfo.spanX = stackInfo.spanX;
+            launcherInfo.spanY = stackInfo.spanY;
+            itemInfo.spanX = stackInfo.spanX;
+            itemInfo.spanY = stackInfo.spanY;
+        } else {
+            launcherInfo.spanX = itemInfo.spanX;
+            launcherInfo.spanY = itemInfo.spanY;
+        }
         launcherInfo.minSpanX = itemInfo.minSpanX;
         launcherInfo.minSpanY = itemInfo.minSpanY;
         launcherInfo.user = appWidgetInfo.getProfile();
