@@ -30,6 +30,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.android.launcher3.Launcher
 import com.android.launcher3.R
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
@@ -58,7 +59,33 @@ object WidgetStackEditDialog {
 
         val countText = dialog.findViewById<TextView>(R.id.widget_stack_edit_count)
         val addBtn = dialog.findViewById<TextView>(R.id.widget_stack_edit_add_btn)
+        val horizontalBtn = dialog.findViewById<TextView>(R.id.widget_stack_dir_horizontal)
+        val verticalBtn = dialog.findViewById<TextView>(R.id.widget_stack_dir_vertical)
         val listContainer = dialog.findViewById<LinearLayout>(R.id.widget_stack_edit_list)
+
+        fun updateOrientationButtons() {
+            val isVertical = stack.isVerticalSwipe
+            val selectedBg = R.drawable.widget_stack_add_btn_bg
+            val unselectedBg = R.drawable.widget_stack_row_bg
+            val selectedText = ContextCompat.getColor(launcher, R.color.widget_stack_sheet_accent_text)
+            val unselectedText =
+                ContextCompat.getColor(launcher, R.color.widget_stack_sheet_text_primary)
+
+            horizontalBtn.setBackgroundResource(if (!isVertical) selectedBg else unselectedBg)
+            horizontalBtn.setTextColor(if (!isVertical) selectedText else unselectedText)
+            verticalBtn.setBackgroundResource(if (isVertical) selectedBg else unselectedBg)
+            verticalBtn.setTextColor(if (isVertical) selectedText else unselectedText)
+        }
+
+        horizontalBtn.setOnClickListener {
+            stackView.setVerticalSwipe(false)
+            updateOrientationButtons()
+        }
+        verticalBtn.setOnClickListener {
+            stackView.setVerticalSwipe(true)
+            updateOrientationButtons()
+        }
+        updateOrientationButtons()
 
         fun rebuildList() {
             val widgets = stack.getWidgets()

@@ -513,7 +513,8 @@ class WorkspaceItemProcessor(
         collection.spanY = c.spanY.coerceAtLeast(1)
         collection.minSpanX = collection.spanX
         collection.minSpanY = collection.spanY
-        collection.currentIndex = c.options
+        collection.isVerticalSwipe = (c.options and WidgetStackInfo.FLAG_VERTICAL_SWIPE) != 0
+        collection.currentIndex = c.options and WidgetStackInfo.INDEX_MASK
         c.markRestored()
         c.checkAndAddItem(collection, loadedItems, memoryLogger)
     }

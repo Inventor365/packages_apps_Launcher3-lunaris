@@ -781,4 +781,7 @@
     <string name="widget_stack_move_down">Move later</string>
     <string name="widget_stack_remove_item">Remove from stack</string>
     <string name="widget_stack_default_item_label">Widget</string>
+    <string name="widget_stack_swipe_direction">Swipe direction</string>
+    <string name="widget_stack_swipe_horizontal">Left / Right</string>
+    <string name="widget_stack_swipe_vertical">Up / Down</string>
 </resources>

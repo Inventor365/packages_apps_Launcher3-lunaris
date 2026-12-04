@@ -76,8 +76,8 @@ class WidgetStackView @JvmOverloads constructor(
     var currentPage = 0
         private set
 
-    private var currentScrollX = 0f
-    private var lastTouchX = 0f
+    private var currentScroll = 0f
+    private var lastTouchPos = 0f
     private var downX = 0f
     private var downY = 0f
     private var isSwiping = false
@@ -124,6 +124,11 @@ class WidgetStackView @JvmOverloads constructor(
     val widgetCount: Int
         get() = childViews.size
 
+    val isVerticalSwipe: Boolean
+        get() = stackInfo?.isVerticalSwipe == true
+
+    private fun pageExtent(): Float = (if (isVerticalSwipe) height else width).toFloat()
+
     init {
         setWillNotDraw(false)
         isFocusable = true
@@ -161,9 +166,9 @@ class WidgetStackView @JvmOverloads constructor(
         }
 
         currentPage = max(0, min(info.currentIndex, childViews.size - 1))
-        val w = width.toFloat()
-        currentScrollX = if (w > 0f) currentPage * w else 0f
-        updateViewsForScroll(currentScrollX)
+        val extent = pageExtent()
+        currentScroll = if (extent > 0f) currentPage * extent else 0f
+        updateViewsForScroll(currentScroll)
         invalidate()
 
         if (childViews.isEmpty()) {
@@ -385,16 +390,27 @@ class WidgetStackView @JvmOverloads constructor(
         }
 
         currentPage = stack.currentIndex
-        val w = width.toFloat()
-        currentScrollX = if (w > 0f) currentPage * w else 0f
+        val extent = pageExtent()
+        currentScroll = if (extent > 0f) currentPage * extent else 0f
         snapToPage(currentPage, false)
+    }
+
+    fun setVerticalSwipe(vertical: Boolean) {
+        val stack = stackInfo ?: return
+        if (stack.isVerticalSwipe == vertical) return
+        stack.isVerticalSwipe = vertical
+        (activityContext as? Launcher)?.modelWriter?.updateItemInDatabase(stack)
+        if (childViews.size > 1) {
+            showPageIndicator()
+            schedulePageIndicatorDim()
+        }
     }
 
     override fun onWidgetAdded(info: LauncherAppWidgetInfo) {
         post {
-            val w = width.toFloat()
-            currentScrollX = if (w > 0f) currentPage * w else 0f
-            updateViewsForScroll(currentScrollX)
+            val extent = pageExtent()
+            currentScroll = if (extent > 0f) currentPage * extent else 0f
+            updateViewsForScroll(currentScroll)
             invalidate()
         }
     }
@@ -402,11 +418,24 @@ class WidgetStackView @JvmOverloads constructor(
     override fun onWidgetRemoved(info: LauncherAppWidgetInfo) {
         post {
             currentPage = max(0, min(currentPage, childViews.size - 1))
-            val w = width.toFloat()
-            currentScrollX = if (w > 0f) currentPage * w else 0f
-            updateViewsForScroll(currentScrollX)
+            val extent = pageExtent()
+            currentScroll = if (extent > 0f) currentPage * extent else 0f
+            updateViewsForScroll(currentScroll)
             invalidate()
         }
+    }
+
+    override fun onSwipeOrientationChanged(isVertical: Boolean) {
+        snapAnimator?.cancel()
+        isSwiping = false
+        childViews.forEach { child ->
+            child.translationX = 0f
+            child.translationY = 0f
+        }
+        val extent = (if (isVertical) height else width).toFloat()
+        currentScroll = if (extent > 0f) currentPage * extent else 0f
+        updateViewsForScroll(currentScroll)
+        invalidate()
     }
 
     override fun onCurrentIndexChanged(index: Int) {
@@ -436,9 +465,9 @@ class WidgetStackView @JvmOverloads constructor(
             prepareChildView(view)
         }
         currentPage = stack.currentIndex.coerceIn(0, max(0, childViews.size - 1))
-        val w = width.toFloat()
-        currentScrollX = if (w > 0f) currentPage * w else 0f
-        updateViewsForScroll(currentScrollX)
+        val extent = pageExtent()
+        currentScroll = if (extent > 0f) currentPage * extent else 0f
+        updateViewsForScroll(currentScroll)
         invalidate()
     }
 
@@ -570,23 +599,30 @@ class WidgetStackView @JvmOverloads constructor(
             invalidateOutline()
         }
         if (!isSwiping && snapAnimator?.isRunning != true) {
-            currentScrollX = currentPage * width.toFloat()
+            currentScroll = currentPage * pageExtent()
         }
-        updateViewsForScroll(currentScrollX)
+        updateViewsForScroll(currentScroll)
     }
 
-    private fun updateViewsForScroll(scrollX: Float) {
-        val w = width.toFloat()
-        if (w <= 0f) return
+    private fun updateViewsForScroll(scroll: Float) {
+        val extent = pageExtent()
+        if (extent <= 0f) return
+        val vertical = isVerticalSwipe
 
         for (i in childViews.indices) {
             val child = childViews[i]
-            val pageOffset = (i * w) - scrollX
-            child.translationX = pageOffset
+            val pageOffset = (i * extent) - scroll
+            if (vertical) {
+                child.translationX = 0f
+                child.translationY = pageOffset
+            } else {
+                child.translationY = 0f
+                child.translationX = pageOffset
+            }
 
-            if (abs(pageOffset) < w) {
+            if (abs(pageOffset) < extent) {
                 child.visibility = VISIBLE
-                val progress = abs(pageOffset) / w
+                val progress = abs(pageOffset) / extent
                 // Subtle scale and alpha for depth and physical realism
                 val scale = 1f - 0.04f * progress
                 val alpha = 1f - 0.15f * progress
@@ -605,11 +641,12 @@ class WidgetStackView @JvmOverloads constructor(
             return super.dispatchTouchEvent(ev)
         }
 
+        val vertical = isVerticalSwipe
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x
                 downY = ev.y
-                lastTouchX = ev.x
+                lastTouchPos = if (vertical) ev.y else ev.x
                 val wasAnimating = snapAnimator?.isRunning == true
                 snapAnimator?.cancel()
                 isSwiping = wasAnimating
@@ -618,15 +655,18 @@ class WidgetStackView @JvmOverloads constructor(
                 }
                 velocityTracker?.recycle()
                 velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
-                // Disallow workspace page scrolling while touching down on stack
+                // Disallow parent page/drawer interception until axis is determined
                 parent?.requestDisallowInterceptTouchEvent(true)
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.x - downX
                 val dy = ev.y - downY
                 if (!isSwiping) {
-                    // If vertical drag dominates, allow workspace/drawer/shade to handle it
-                    if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
+                    if (vertical) {
+                        if (abs(dx) > touchSlop && abs(dx) > abs(dy)) {
+                            parent?.requestDisallowInterceptTouchEvent(false)
+                        }
+                    } else if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
                         parent?.requestDisallowInterceptTouchEvent(false)
                     }
                 }
@@ -656,27 +696,30 @@ class WidgetStackView @JvmOverloads constructor(
             return false
         }
 
+        val vertical = isVerticalSwipe
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x
                 downY = ev.y
-                lastTouchX = ev.x
+                lastTouchPos = if (vertical) ev.y else ev.x
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.x - downX
                 val dy = ev.y - downY
                 velocityTracker?.addMovement(ev)
-                if (!isSwiping && abs(dx) > touchSlop && abs(dx) > abs(dy)) {
-                    val canScrollLeft = dx < 0 && currentPage < childViews.size - 1
-                    val canScrollRight = dx > 0 && currentPage > 0
-                    if (canScrollLeft || canScrollRight) {
+                val primaryDelta = if (vertical) dy else dx
+                val crossDelta = if (vertical) dx else dy
+                if (!isSwiping && abs(primaryDelta) > touchSlop && abs(primaryDelta) > abs(crossDelta)) {
+                    val canScrollNext = primaryDelta < 0 && currentPage < childViews.size - 1
+                    val canScrollPrev = primaryDelta > 0 && currentPage > 0
+                    if (canScrollNext || canScrollPrev) {
                         isSwiping = true
                         showPageIndicator()
-                        lastTouchX = ev.x
+                        lastTouchPos = if (vertical) ev.y else ev.x
                         parent?.requestDisallowInterceptTouchEvent(true)
                         return true
                     } else {
-                        // At the edge of the stack swiping towards next homescreen page
+                        // At stack edge: allow workspace page / drawer / shade to intercept
                         parent?.requestDisallowInterceptTouchEvent(false)
                     }
                 }
@@ -695,42 +738,46 @@ class WidgetStackView @JvmOverloads constructor(
         }
 
         velocityTracker?.addMovement(ev)
+        val vertical = isVerticalSwipe
 
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x
                 downY = ev.y
-                lastTouchX = ev.x
+                lastTouchPos = if (vertical) ev.y else ev.x
                 snapAnimator?.cancel()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.x - downX
                 val dy = ev.y - downY
-                if (!isSwiping && abs(dx) > touchSlop && abs(dx) > abs(dy)) {
-                    val canScrollLeft = dx < 0 && currentPage < childViews.size - 1
-                    val canScrollRight = dx > 0 && currentPage > 0
-                    if (canScrollLeft || canScrollRight) {
+                val primaryDelta = if (vertical) dy else dx
+                val crossDelta = if (vertical) dx else dy
+                val pos = if (vertical) ev.y else ev.x
+                if (!isSwiping && abs(primaryDelta) > touchSlop && abs(primaryDelta) > abs(crossDelta)) {
+                    val canScrollNext = primaryDelta < 0 && currentPage < childViews.size - 1
+                    val canScrollPrev = primaryDelta > 0 && currentPage > 0
+                    if (canScrollNext || canScrollPrev) {
                         isSwiping = true
                         showPageIndicator()
-                        lastTouchX = ev.x
+                        lastTouchPos = pos
                         parent?.requestDisallowInterceptTouchEvent(true)
                     } else {
                         parent?.requestDisallowInterceptTouchEvent(false)
                     }
                 }
                 if (isSwiping) {
-                    val deltaX = lastTouchX - ev.x
-                    lastTouchX = ev.x
-                    val w = width.toFloat()
-                    val maxScroll = ((childViews.size - 1) * w).coerceAtLeast(0f)
-                    val dampedDelta = if ((currentScrollX <= 0f && deltaX < 0f) || (currentScrollX >= maxScroll && deltaX > 0f)) {
-                        deltaX * 0.3f
+                    val delta = lastTouchPos - pos
+                    lastTouchPos = pos
+                    val extent = pageExtent()
+                    val maxScroll = ((childViews.size - 1) * extent).coerceAtLeast(0f)
+                    val dampedDelta = if ((currentScroll <= 0f && delta < 0f) || (currentScroll >= maxScroll && delta > 0f)) {
+                        delta * 0.3f
                     } else {
-                        deltaX
+                        delta
                     }
-                    currentScrollX += dampedDelta
-                    updateViewsForScroll(currentScrollX)
+                    currentScroll += dampedDelta
+                    updateViewsForScroll(currentScroll)
                     invalidate()
                     return true
                 }
@@ -738,21 +785,23 @@ class WidgetStackView @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (isSwiping) {
                     velocityTracker?.computeCurrentVelocity(1000)
-                    val vx = velocityTracker?.xVelocity ?: 0f
-                    val w = width.toFloat()
-                    val progress = if (w > 0f) currentScrollX / w else currentPage.toFloat()
+                    val velocity =
+                        (if (vertical) velocityTracker?.yVelocity else velocityTracker?.xVelocity)
+                            ?: 0f
+                    val extent = pageExtent()
+                    val progress = if (extent > 0f) currentScroll / extent else currentPage.toFloat()
 
                     val deltaProgress = progress - currentPage
                     val targetPage = when {
                         ev.actionMasked == MotionEvent.ACTION_CANCEL -> currentPage
-                        vx < -500f -> currentPage + 1
-                        vx > 500f -> currentPage - 1
+                        velocity < -500f -> currentPage + 1
+                        velocity > 500f -> currentPage - 1
                         deltaProgress > 0.20f -> currentPage + kotlin.math.ceil(deltaProgress).toInt()
                         deltaProgress < -0.20f -> currentPage + kotlin.math.floor(deltaProgress).toInt()
                         else -> currentPage
                     }.coerceIn(0, childViews.size - 1)
 
-                    snapToPage(targetPage, animated = true, velocity = vx)
+                    snapToPage(targetPage, animated = true, velocity = velocity)
                     isSwiping = false
                     velocityTracker?.recycle()
                     velocityTracker = null
@@ -769,13 +818,13 @@ class WidgetStackView @JvmOverloads constructor(
     fun snapToPage(targetPage: Int, animated: Boolean = true, velocity: Float = 0f) {
         snapAnimator?.cancel()
         val clampedPage = targetPage.coerceIn(0, max(0, childViews.size - 1))
-        val w = width.toFloat()
+        val extent = pageExtent()
 
-        if (!animated || w <= 0f) {
+        if (!animated || extent <= 0f) {
             currentPage = clampedPage
-            currentScrollX = clampedPage * w
+            currentScroll = clampedPage * extent
             stackInfo?.currentIndex = currentPage
-            updateViewsForScroll(currentScrollX)
+            updateViewsForScroll(currentScroll)
             invalidate()
             return
         }
@@ -783,21 +832,21 @@ class WidgetStackView @JvmOverloads constructor(
         if (childViews.size > 1) {
             showPageIndicator()
         }
-        val targetScrollX = clampedPage * w
-        val startScrollX = currentScrollX
-        val distance = abs(targetScrollX - startScrollX)
+        val targetScroll = clampedPage * extent
+        val startScroll = currentScroll
+        val distance = abs(targetScroll - startScroll)
 
         if (distance < 1f) {
             currentPage = clampedPage
-            currentScrollX = targetScrollX
+            currentScroll = targetScroll
             stackInfo?.currentIndex = currentPage
-            updateViewsForScroll(currentScrollX)
+            updateViewsForScroll(currentScroll)
             invalidate()
             schedulePageIndicatorDim()
             return
         }
 
-        val baseDuration = 240L + (distance / w * 100L).toLong()
+        val baseDuration = 240L + (distance / extent * 100L).toLong()
         val durationMs = if (abs(velocity) > 1200f) {
             (baseDuration * 0.8f).toLong()
         } else {
@@ -808,13 +857,13 @@ class WidgetStackView @JvmOverloads constructor(
         // High initial responsiveness, zero jarring bounce, smooth settling
         val fluidInterpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
 
-        snapAnimator = ValueAnimator.ofFloat(startScrollX, targetScrollX).apply {
+        snapAnimator = ValueAnimator.ofFloat(startScroll, targetScroll).apply {
             duration = durationMs
             interpolator = fluidInterpolator
             var isCancelled = false
             addUpdateListener { anim ->
-                currentScrollX = anim.animatedValue as Float
-                updateViewsForScroll(currentScrollX)
+                currentScroll = anim.animatedValue as Float
+                updateViewsForScroll(currentScroll)
                 invalidate()
             }
             addListener(object : AnimatorListenerAdapter() {
@@ -825,8 +874,8 @@ class WidgetStackView @JvmOverloads constructor(
                     if (!isCancelled) {
                         currentPage = clampedPage
                         stackInfo?.currentIndex = currentPage
-                        currentScrollX = targetScrollX
-                        updateViewsForScroll(currentScrollX)
+                        currentScroll = targetScroll
+                        updateViewsForScroll(currentScroll)
                         invalidate()
                         schedulePageIndicatorDim()
                     }
@@ -842,50 +891,69 @@ class WidgetStackView @JvmOverloads constructor(
         val count = childViews.size
         if (count <= 1 || pageIndicatorAlpha <= 0.01f) return
 
-        val w = width.toFloat()
-        if (w <= 0f) return
+        val extent = pageExtent()
+        if (extent <= 0f) return
 
         val density = resources.displayMetrics.density
         val dotRadius = 3f * density
         val slotSpacing = 14f * density
-        val activeWidth = 14f * density
-        val bgHPad = 8f * density
-        val bgVPad = 4f * density
+        val activeLength = 14f * density
+        val bgMainPad = 8f * density
+        val bgCrossPad = 4f * density
 
-        val totalTrackWidth = (count - 1) * slotSpacing
-        val trackStartX = (width - totalTrackWidth) / 2f
-        val centerY = height - (14f * density)
+        val totalTrackSpan = (count - 1) * slotSpacing
+        val progress = (currentScroll / extent).coerceIn(0f, (count - 1).toFloat())
+        val halfPill = activeLength / 2f
 
-        // Progress of current scroll (clamped between 0 and count - 1)
-        val progress = (currentScrollX / w).coerceIn(0f, (count - 1).toFloat())
-
-        // 1. Draw capsule background pill
-        val bgRect = RectF(
-            trackStartX - dotRadius - bgHPad,
-            centerY - dotRadius - bgVPad,
-            trackStartX + totalTrackWidth + dotRadius + bgHPad,
-            centerY + dotRadius + bgVPad
-        )
-        val indicatorLayer = canvas.saveLayerAlpha(bgRect, (pageIndicatorAlpha * 255).toInt())
-        canvas.drawRoundRect(bgRect, dotRadius + bgVPad, dotRadius + bgVPad, dotsBgPaint)
-
-        // 2. Draw inactive dots
-        for (i in 0 until count) {
-            val cx = trackStartX + i * slotSpacing
-            canvas.drawCircle(cx, centerY, dotRadius, inactiveDotPaint)
+        if (isVerticalSwipe) {
+            val centerX = width - (14f * density)
+            val trackStartY = (height - totalTrackSpan) / 2f
+            val bgRect = RectF(
+                centerX - dotRadius - bgCrossPad,
+                trackStartY - dotRadius - bgMainPad,
+                centerX + dotRadius + bgCrossPad,
+                trackStartY + totalTrackSpan + dotRadius + bgMainPad,
+            )
+            val indicatorLayer = canvas.saveLayerAlpha(bgRect, (pageIndicatorAlpha * 255).toInt())
+            canvas.drawRoundRect(bgRect, dotRadius + bgCrossPad, dotRadius + bgCrossPad, dotsBgPaint)
+            for (i in 0 until count) {
+                val cy = trackStartY + i * slotSpacing
+                canvas.drawCircle(centerX, cy, dotRadius, inactiveDotPaint)
+            }
+            val activeCenterY = trackStartY + progress * slotSpacing
+            val activeRect = RectF(
+                centerX - dotRadius,
+                activeCenterY - halfPill,
+                centerX + dotRadius,
+                activeCenterY + halfPill,
+            )
+            canvas.drawRoundRect(activeRect, dotRadius, dotRadius, activeDotPaint)
+            canvas.restoreToCount(indicatorLayer)
+        } else {
+            val trackStartX = (width - totalTrackSpan) / 2f
+            val centerY = height - (14f * density)
+            val bgRect = RectF(
+                trackStartX - dotRadius - bgMainPad,
+                centerY - dotRadius - bgCrossPad,
+                trackStartX + totalTrackSpan + dotRadius + bgMainPad,
+                centerY + dotRadius + bgCrossPad,
+            )
+            val indicatorLayer = canvas.saveLayerAlpha(bgRect, (pageIndicatorAlpha * 255).toInt())
+            canvas.drawRoundRect(bgRect, dotRadius + bgCrossPad, dotRadius + bgCrossPad, dotsBgPaint)
+            for (i in 0 until count) {
+                val cx = trackStartX + i * slotSpacing
+                canvas.drawCircle(cx, centerY, dotRadius, inactiveDotPaint)
+            }
+            val activeCenterX = trackStartX + progress * slotSpacing
+            val activeRect = RectF(
+                activeCenterX - halfPill,
+                centerY - dotRadius,
+                activeCenterX + halfPill,
+                centerY + dotRadius,
+            )
+            canvas.drawRoundRect(activeRect, dotRadius, dotRadius, activeDotPaint)
+            canvas.restoreToCount(indicatorLayer)
         }
-
-        // 3. Draw active sliding pill smoothly tracking scroll progress
-        val activeCenterX = trackStartX + progress * slotSpacing
-        val halfPill = activeWidth / 2f
-        val activeRect = RectF(
-            activeCenterX - halfPill,
-            centerY - dotRadius,
-            activeCenterX + halfPill,
-            centerY + dotRadius
-        )
-        canvas.drawRoundRect(activeRect, dotRadius, dotRadius, activeDotPaint)
-        canvas.restoreToCount(indicatorLayer)
     }
 
     override fun getWorkspaceVisualDragBounds(bounds: Rect) {

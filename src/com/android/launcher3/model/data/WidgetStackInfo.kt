@@ -34,6 +34,14 @@ class WidgetStackInfo() : CollectionInfo() {
     private val widgets = mutableListOf<LauncherAppWidgetInfo>()
     private val listeners = CopyOnWriteArrayList<OnStackChangeListener>()
 
+    var isVerticalSwipe: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                listeners.forEach { it.onSwipeOrientationChanged(value) }
+            }
+        }
+
     var currentIndex: Int = 0
         set(value) {
             val clamped =
@@ -61,6 +69,7 @@ class WidgetStackInfo() : CollectionInfo() {
     constructor(widgetStackInfo: WidgetStackInfo) : this() {
         copyFrom(widgetStackInfo)
         widgetStackInfo.widgets.forEach { widgets.add(it) }
+        isVerticalSwipe = widgetStackInfo.isVerticalSwipe
         currentIndex = widgetStackInfo.currentIndex
     }
 
@@ -154,7 +163,9 @@ class WidgetStackInfo() : CollectionInfo() {
 
     override fun onAddToDatabase(writer: ContentWriter) {
         super.onAddToDatabase(writer)
-        writer.put(LauncherSettings.Favorites.OPTIONS, currentIndex)
+        val encodedOptions =
+            (currentIndex and INDEX_MASK) or (if (isVerticalSwipe) FLAG_VERTICAL_SWIPE else 0)
+        writer.put(LauncherSettings.Favorites.OPTIONS, encodedOptions)
     }
 
     interface OnStackChangeListener {
@@ -162,10 +173,13 @@ class WidgetStackInfo() : CollectionInfo() {
         fun onWidgetRemoved(info: LauncherAppWidgetInfo)
         fun onCurrentIndexChanged(index: Int)
         fun onStackReordered(fromIndex: Int, toIndex: Int) {}
+        fun onSwipeOrientationChanged(isVertical: Boolean) {}
     }
 
     companion object {
         const val MAX_STACK_SIZE = 7
+        const val INDEX_MASK = 0xFF
+        const val FLAG_VERTICAL_SWIPE = 1 shl 8
 
         @JvmStatic
         fun hasMatchingSize(item: ItemInfo, spanX: Int, spanY: Int): Boolean =
