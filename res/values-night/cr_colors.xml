@@ -49,4 +49,17 @@
     <!-- Widgets -->
     <color name="tile_shape_selected">@android:color/system_accent1_200</color>
     <color name="tile_shape_outline">#33FFFFFF</color>
+
+    <!-- Quick Alarm / Reminder widget -->
+    <color name="reminder_widget_bg">#EB252631</color>
+    <color name="reminder_card_stroke">#26FFFFFF</color>
+    <color name="reminder_text_primary">#FFF3F1F8</color>
+    <color name="reminder_text_secondary">#FFB8B6C4</color>
+    <color name="reminder_text_hint">#FF888695</color>
+    <color name="reminder_input_bg">#FF1E1F28</color>
+    <color name="reminder_input_stroke">#FFD39A79</color>
+    <color name="reminder_chip_bg">#FF1B1C24</color>
+    <color name="reminder_chip_stroke">#24FFFFFF</color>
+    <color name="reminder_accent_bg">#FFC9B2FF</color>
+    <color name="reminder_accent_text">#FF1F1635</color>
 </resources>

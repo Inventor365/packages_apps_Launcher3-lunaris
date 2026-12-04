@@ -55,4 +55,17 @@
     <color name="tile_shape_outline">#1F000000</color>
     <color name="battery_device_primary_color">@android:color/system_accent1_200</color>
     <color name="battery_device_secondary_color">@android:color/system_neutral1_900</color>
+
+    <!-- Quick Alarm / Reminder widget -->
+    <color name="reminder_widget_bg">#F7F5FA</color>
+    <color name="reminder_card_stroke">#1F000000</color>
+    <color name="reminder_text_primary">#FF1C1B1F</color>
+    <color name="reminder_text_secondary">#FF5F5D68</color>
+    <color name="reminder_text_hint">#FF7E7B88</color>
+    <color name="reminder_input_bg">#FFFFFFFF</color>
+    <color name="reminder_input_stroke">#FFB98365</color>
+    <color name="reminder_chip_bg">#FFECE8F2</color>
+    <color name="reminder_chip_stroke">#1A000000</color>
+    <color name="reminder_accent_bg">#FF6750A4</color>
+    <color name="reminder_accent_text">#FFFFFFFF</color>
 </resources>

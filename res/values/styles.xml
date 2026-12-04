@@ -732,6 +732,15 @@
         <item name="android:windowLightStatusBar">?android:attr/isLightTheme</item>
     </style>
 
+    <style name="ReminderInputDialogTheme" parent="@style/TileWidgetConfigTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.55</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
     <style name="QsbIconTint">
         <item name="qsbIconTintPrimary">@color/qsb_primary</item>
         <item name="qsbIconTintQuaternary">@color/qsb_quaternary</item>

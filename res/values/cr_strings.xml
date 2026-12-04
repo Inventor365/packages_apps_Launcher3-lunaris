@@ -747,4 +747,27 @@
     <string name="widget_tile_shape_heart">Heart</string>
     <string name="widget_tile_shape_apply">Apply</string>
     <string name="widget_tile_shape_cancel">Cancel</string>
+
+    <!-- Quick Alarm / Reminder widget -->
+    <string name="reminder_widget_label">Quick Alarm</string>
+    <string name="reminder_widget_description">Set quick timers and natural-language alarms right from your home screen</string>
+    <string name="reminder_input_hint">e.g. 11:45 lunch, in 10m tea, 5s…</string>
+    <string name="reminder_add">Add</string>
+    <string name="reminder_empty_title">No alarms queued</string>
+    <string name="reminder_empty_formats">Formats: 11:45, 14:30 meeting, in 10m tea, 30s</string>
+    <string name="reminder_preset_5m">+5m</string>
+    <string name="reminder_preset_10m">+10m</string>
+    <string name="reminder_preset_15m">+15m</string>
+    <string name="reminder_preset_25m">+25m (Pomo)</string>
+    <string name="reminder_preset_1h">+1h</string>
+    <string name="reminder_snooze_5m">Snooze 5m</string>
+    <string name="reminder_dismiss">Dismiss</string>
+    <string name="reminder_cancel">Cancel alarm</string>
+    <string name="reminder_channel_name">Quick Alarms</string>
+    <string name="reminder_default_label">Quick Alarm</string>
+    <string name="reminder_invalid_format">Try: 11:45 lunch, in 10m tea, or 30s</string>
+    <string name="reminder_more_count">+%1$d more</string>
+    <string name="reminder_preview_format">%1$s (%2$s) · %3$s</string>
+    <string name="reminder_time_tomorrow">Tomorrow %1$s</string>
+    <string name="reminder_ringing_text">Alarm for %1$s</string>
 </resources>
