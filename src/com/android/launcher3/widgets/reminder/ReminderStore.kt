@@ -16,6 +16,7 @@
 package com.android.launcher3.widgets.reminder
 
 import android.content.Context
+import com.android.launcher3.R
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -30,15 +31,41 @@ object ReminderStore {
     private const val INITIAL_ID = 1000
     private const val MAX_ID = 900_000
     private const val EXPIRED_GRACE_MS = 60_000L
+    const val MISSED_WINDOW_MS = 5 * 60_000L
 
     const val MAX_PRESETS = 5
 
-    val DEFAULT_PRESETS: List<ReminderPreset> = listOf(
-        ReminderPreset("preset_5m", 5 * 60_000L, "+5m", "5m Timer"),
-        ReminderPreset("preset_10m", 10 * 60_000L, "+10m", "10m Timer"),
-        ReminderPreset("preset_15m", 15 * 60_000L, "+15m", "15m Timer"),
-        ReminderPreset("preset_25m", 25 * 60_000L, "+25m (Pomo)", "Pomodoro"),
-        ReminderPreset("preset_1h", 60 * 60_000L, "+1h", "1h Timer"),
+    fun defaultPresets(context: Context): List<ReminderPreset> = listOf(
+        ReminderPreset(
+            "preset_5m",
+            5 * 60_000L,
+            context.getString(R.string.reminder_preset_5m),
+            context.getString(R.string.reminder_timer_label, "5m"),
+        ),
+        ReminderPreset(
+            "preset_10m",
+            10 * 60_000L,
+            context.getString(R.string.reminder_preset_10m),
+            context.getString(R.string.reminder_timer_label, "10m"),
+        ),
+        ReminderPreset(
+            "preset_15m",
+            15 * 60_000L,
+            context.getString(R.string.reminder_preset_15m),
+            context.getString(R.string.reminder_timer_label, "15m"),
+        ),
+        ReminderPreset(
+            "preset_25m",
+            25 * 60_000L,
+            context.getString(R.string.reminder_preset_25m),
+            context.getString(R.string.reminder_pomodoro_label),
+        ),
+        ReminderPreset(
+            "preset_1h",
+            60 * 60_000L,
+            context.getString(R.string.reminder_preset_1h),
+            context.getString(R.string.reminder_timer_label, "1h"),
+        ),
     )
 
     private val lock = Any()
@@ -46,13 +73,17 @@ object ReminderStore {
     fun getAll(context: Context): List<ReminderItem> = synchronized(lock) {
         val now = System.currentTimeMillis()
         val raw = loadRawLocked(context)
-        val active = raw
+        val retained = raw.filter { it.triggerAtMillis > now - MISSED_WINDOW_MS }
+        if (retained.size != raw.size) {
+            saveLocked(context, retained)
+        }
+        retained
             .filter { it.triggerAtMillis > now - EXPIRED_GRACE_MS }
             .sortedBy { it.triggerAtMillis }
-        if (active.size != raw.size) {
-            saveLocked(context, active)
-        }
-        active
+    }
+
+    fun getAllIncludingExpired(context: Context): List<ReminderItem> = synchronized(lock) {
+        loadRawLocked(context).sortedBy { it.triggerAtMillis }
     }
 
     fun add(context: Context, triggerAtMillis: Long, label: String): ReminderItem =
@@ -70,7 +101,7 @@ object ReminderStore {
                 createdAtMillis = now,
             )
             val updated = (loadRawLocked(context)
-                .filter { it.triggerAtMillis > now - EXPIRED_GRACE_MS } + item)
+                .filter { it.triggerAtMillis > now - MISSED_WINDOW_MS } + item)
                 .sortedBy { it.triggerAtMillis }
             prefs.edit()
                 .putInt(KEY_NEXT_ID, nextId + 1)
@@ -108,7 +139,8 @@ object ReminderStore {
     fun isUsingDefaultPresets(context: Context): Boolean = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!prefs.contains(KEY_PRESETS)) return@synchronized true
-        loadPresetsLocked(context) == DEFAULT_PRESETS
+        loadPresetsLocked(context).map { it.id to it.durationMs } ==
+            defaultPresets(context).map { it.id to it.durationMs }
     }
 
     fun addPreset(
@@ -150,13 +182,13 @@ object ReminderStore {
     fun resetPresets(context: Context): List<ReminderPreset> = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().remove(KEY_PRESETS).apply()
-        DEFAULT_PRESETS
+        defaultPresets(context)
     }
 
     private fun loadPresetsLocked(context: Context): List<ReminderPreset> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.contains(KEY_PRESETS)) return DEFAULT_PRESETS
-        val jsonStr = prefs.getString(KEY_PRESETS, null) ?: return DEFAULT_PRESETS
+        if (!prefs.contains(KEY_PRESETS)) return defaultPresets(context)
+        val jsonStr = prefs.getString(KEY_PRESETS, null) ?: return defaultPresets(context)
         return try {
             val array = JSONArray(jsonStr)
             buildList(array.length()) {
@@ -179,7 +211,7 @@ object ReminderStore {
                 }
             }
         } catch (_: Exception) {
-            DEFAULT_PRESETS
+            defaultPresets(context)
         }
     }
 

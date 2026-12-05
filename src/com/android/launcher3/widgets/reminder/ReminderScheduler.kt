@@ -22,11 +22,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.UserManager
+import java.util.Calendar
 
 /** Schedules, cancels, and restores exact alarms for queued Quick Alarms. */
 object ReminderScheduler {
 
-    private const val MISSED_WINDOW_MS = 5 * 60_000L
+    private const val REFRESH_REQUEST_CODE = 1
 
     fun schedule(context: Context, item: ReminderItem) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
@@ -77,17 +78,54 @@ object ReminderScheduler {
             return
         }
         val now = System.currentTimeMillis()
-        val items = ReminderStore.getAll(context)
+        val items = ReminderStore.getAllIncludingExpired(context)
         for (item in items) {
             if (item.triggerAtMillis > now) {
                 schedule(context, item)
-            } else if (now - item.triggerAtMillis <= MISSED_WINDOW_MS) {
+            } else if (now - item.triggerAtMillis <= ReminderStore.MISSED_WINDOW_MS) {
                 ReminderReceiver.fireNotification(context, item.id, item.label, item.triggerAtMillis)
                 ReminderStore.remove(context, item.id)
             } else {
                 ReminderStore.remove(context, item.id)
             }
         }
+    }
+
+    fun scheduleDayChangeRefresh(context: Context, hasReminders: Boolean) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val intent = Intent(ReminderReceiver.ACTION_REFRESH_WIDGETS).apply {
+            component = ComponentName(context, ReminderReceiver::class.java)
+            `package` = context.packageName
+        }
+        if (!hasReminders) {
+            PendingIntent.getBroadcast(
+                context,
+                REFRESH_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )?.let {
+                alarmManager.cancel(it)
+                it.cancel()
+            }
+            return
+        }
+        val nextMidnight = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 1)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        alarmManager.set(
+            AlarmManager.RTC,
+            nextMidnight,
+            PendingIntent.getBroadcast(
+                context,
+                REFRESH_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
     }
 
     private fun createTriggerPendingIntent(context: Context, item: ReminderItem): PendingIntent {

@@ -282,6 +282,7 @@ import com.android.launcher3.widget.model.WidgetsListBaseEntry;
 import com.android.launcher3.widget.picker.WidgetsFullSheet;
 import com.android.launcher3.widget.picker.model.WidgetPickerDataProvider;
 import com.android.launcher3.widget.util.WidgetSizeHandler;
+import com.android.launcher3.widgets.WidgetRefreshReceiver;
 import com.android.systemui.plugins.LauncherOverlayPlugin;
 import com.android.systemui.plugins.PluginListener;
 import com.android.systemui.plugins.shared.LauncherOverlayManager;
@@ -493,6 +494,8 @@ public class Launcher extends StatefulActivity<LauncherState>
         updateDisallowBack();
 
         mAppWidgetHolder.startListening();
+        final Context appContext = getApplicationContext();
+        UI_HELPER_EXECUTOR.execute(() -> WidgetRefreshReceiver.INSTANCE.registerIfInUse(appContext));
         mAppWidgetHolder.addProviderChangeListener(() -> refreshAndBindWidgetsForPackageUser(null));
         mWidgetVisibilityTracker = new WidgetVisibilityTracker(this, mAppWidgetHolder, mWorkspace,
             mStateManager);

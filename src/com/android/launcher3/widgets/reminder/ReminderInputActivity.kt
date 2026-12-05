@@ -15,6 +15,7 @@
  */
 package com.android.launcher3.widgets.reminder
 
+import android.Manifest
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
@@ -30,6 +31,8 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.android.launcher3.R
@@ -57,6 +60,11 @@ class ReminderInputActivity : AppCompatActivity() {
     private lateinit var presetAddButton: TextView
     private lateinit var presetError: TextView
     private var isEditingPresets = false
+
+    private val requestNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            warnIfAlarmsCannotRing()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -138,6 +146,23 @@ class ReminderInputActivity : AppCompatActivity() {
         inputField.requestFocus()
         renderPresets()
         renderQueue()
+        if (savedInstanceState == null) {
+            ensureNotificationAccess()
+        }
+    }
+
+    private fun ensureNotificationAccess() {
+        if (!ReminderReceiver.hasNotificationPermission(this)) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            warnIfAlarmsCannotRing()
+        }
+    }
+
+    private fun warnIfAlarmsCannotRing() {
+        if (!ReminderReceiver.canPostNotifications(this)) {
+            Toast.makeText(this, R.string.reminder_notifications_disabled, Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onResume() {
@@ -151,6 +176,7 @@ class ReminderInputActivity : AppCompatActivity() {
         setIntent(intent)
         renderPresets()
         renderQueue()
+        ensureNotificationAccess()
     }
 
     private fun renderPresets() {
@@ -224,7 +250,7 @@ class ReminderInputActivity : AppCompatActivity() {
 
     private fun submitNewPreset() {
         val raw = presetInput.text?.toString().orEmpty()
-        val parsed = ReminderParser.parsePreset(raw)
+        val parsed = ReminderParser.parsePreset(raw) { getString(R.string.reminder_timer_label, it) }
         if (parsed == null) {
             presetError.setText(R.string.reminder_preset_invalid)
             presetError.visibility = View.VISIBLE
@@ -256,7 +282,7 @@ class ReminderInputActivity : AppCompatActivity() {
 
     private fun submitInput() {
         val raw = inputField.text?.toString().orEmpty()
-        val parsed = ReminderParser.parse(raw)
+        val parsed = ReminderParser.parse(raw, getString(R.string.reminder_default_label))
         if (parsed == null) {
             previewText.visibility = View.VISIBLE
             previewText.setTextColor(ContextCompat.getColor(this, R.color.reminder_text_secondary))
@@ -283,12 +309,12 @@ class ReminderInputActivity : AppCompatActivity() {
             previewText.visibility = View.GONE
             return
         }
-        val parsed = ReminderParser.parse(trimmed)
+        val parsed = ReminderParser.parse(trimmed, getString(R.string.reminder_default_label))
         previewText.visibility = View.VISIBLE
         if (parsed != null) {
             val previewItem = ReminderItem(0, parsed.triggerAtMillis, parsed.label, 0L)
             val timeStr = previewItem.formatTriggerTime(this)
-            val countdownStr = previewItem.formatCountdown()
+            val countdownStr = previewItem.formatCountdown(this)
             previewText.setTextColor(ContextCompat.getColor(this, R.color.reminder_accent_bg))
             previewText.text = getString(
                 R.string.reminder_preview_format,
@@ -325,7 +351,7 @@ class ReminderInputActivity : AppCompatActivity() {
                 item.formatTriggerTime(this, now)
             row.findViewById<TextView>(R.id.item_reminder_label).text = item.label
             row.findViewById<TextView>(R.id.item_reminder_countdown).text =
-                item.formatCountdown(now)
+                item.formatCountdown(this, now)
             row.findViewById<ImageButton>(R.id.item_reminder_cancel).setOnClickListener {
                 ReminderScheduler.cancel(this, item.id)
                 ReminderStore.remove(this, item.id)

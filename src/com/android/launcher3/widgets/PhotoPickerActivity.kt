@@ -18,11 +18,12 @@ package com.android.launcher3.widgets
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
 import android.provider.Settings
+import android.util.Log
 import android.widget.Button
 import android.widget.Switch
 import android.widget.Toast
@@ -33,12 +34,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 
 import com.android.launcher3.R
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
+import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
-import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,8 +56,9 @@ class PhotoPickerActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
                 savePhoto(uri)
+            } else {
+                finish()
             }
-            finish()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,7 +85,8 @@ class PhotoPickerActivity : AppCompatActivity() {
                 if (isChecked) 1 else 0,
                 UserHandle.USER_CURRENT
             )
-            WidgetRefreshReceiver.refreshAll(applicationContext)
+            val appContext = applicationContext
+            UI_HELPER_EXECUTOR.execute { PhotoWidgetProvider.refresh(appContext) }
         }
 
         pickPhotoButton?.setOnClickListener {
@@ -95,59 +97,76 @@ class PhotoPickerActivity : AppCompatActivity() {
     }
 
     private fun savePhoto(photoUri: Uri) {
-        val savedImagePath =
-            saveImageToInternalStorage(applicationContext, photoUri, "home_widget", "HOME_WIDGET_PHOTO")
-        if (savedImagePath == null) {
-            Toast.makeText(this, R.string.photo_widget_save_failed, Toast.LENGTH_SHORT).show()
-            return
+        val appContext = applicationContext
+        val grayscale = switchGrayscale.isChecked
+        UI_HELPER_EXECUTOR.execute {
+            val savedImagePath = saveImageToInternalStorage(appContext, photoUri)
+            if (savedImagePath != null) {
+                val resolver: ContentResolver = appContext.contentResolver
+                Settings.System.putStringForUser(
+                    resolver, "home_photo_widget_uri", savedImagePath, UserHandle.USER_CURRENT
+                )
+                Settings.System.putIntForUser(
+                    resolver,
+                    "home_photo_widget_grayscale",
+                    if (grayscale) 1 else 0,
+                    UserHandle.USER_CURRENT
+                )
+                PhotoWidgetProvider.refresh(appContext)
+            }
+            MAIN_EXECUTOR.execute {
+                Toast.makeText(
+                    appContext,
+                    if (savedImagePath != null) R.string.photo_widget_selected
+                    else R.string.photo_widget_save_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+                finish()
+            }
         }
-        val resolver: ContentResolver = applicationContext.contentResolver
-        Settings.System.putStringForUser(
-            resolver, "home_photo_widget_uri", savedImagePath, UserHandle.USER_CURRENT
-        )
-        Settings.System.putIntForUser(
-            resolver,
-            "home_photo_widget_grayscale",
-            if (switchGrayscale.isChecked) 1 else 0,
-            UserHandle.USER_CURRENT
-        )
-        WidgetRefreshReceiver.refreshAll(applicationContext)
-        Toast.makeText(this, R.string.photo_widget_selected, Toast.LENGTH_SHORT).show()
     }
 
-    private fun saveImageToInternalStorage(context: Context, imgUri: Uri, featurePath: String, filePrefix: String): String? {
-        var inputStream: InputStream? = null
-        try {
-            inputStream = context.contentResolver.openInputStream(imgUri)
-            if (imgUri.toString().startsWith("content://com.google.android.apps.photos.contentprovider")) {
-                val segments = imgUri.pathSegments
-                if (segments.size > 2) {
-                    val mediaUriString = URLDecoder.decode(segments[2], StandardCharsets.UTF_8.name())
-                    val mediaUri = Uri.parse(mediaUriString)
-                    inputStream = context.contentResolver.openInputStream(mediaUri)
-                } else {
-                    throw Exception("Failed to parse Google Photos content URI")
+    private fun saveImageToInternalStorage(context: Context, imgUri: Uri): String? {
+        return try {
+            val source = ImageDecoder.createSource(context.contentResolver, imgUri)
+            val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val width = info.size.width
+                val height = info.size.height
+                val longest = maxOf(width, height)
+                if (longest > MAX_SAVED_SIZE) {
+                    val scale = MAX_SAVED_SIZE.toFloat() / longest
+                    decoder.setTargetSize(
+                        (width * scale).toInt().coerceAtLeast(1),
+                        (height * scale).toInt().coerceAtLeast(1)
+                    )
                 }
             }
-            val bitmap = BitmapFactory.decodeStream(inputStream) ?: return null
-            val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val imageFileName = "$filePrefix" + "_$timeStamp.png"
-
-            val directory = File(context.getExternalFilesDir(null), "risingOS/$featurePath")
+            val directory = File(context.getExternalFilesDir(null), "risingOS/$FEATURE_PATH")
             if (!directory.exists() && !directory.mkdirs()) {
                 return null
             }
-            val files = directory.listFiles { _, name -> name.startsWith(filePrefix) && name.endsWith(".png") }
-            files?.forEach { it.delete() }
-            val file = File(directory, imageFileName)
+            val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val file = File(directory, "${FILE_PREFIX}_$timeStamp.webp")
             FileOutputStream(file).use { outputStream ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+                if (!bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 95, outputStream)) {
+                    return null
+                }
             }
-            return file.absolutePath
+            directory.listFiles { _, name -> name.startsWith(FILE_PREFIX) }
+                ?.filter { it != file }
+                ?.forEach { it.delete() }
+            file.absolutePath
         } catch (e: Exception) {
-        } finally {
-            inputStream?.close()
+            Log.w(TAG, "Failed to save widget photo", e)
+            null
         }
-        return null
+    }
+
+    companion object {
+        private const val TAG = "PhotoPickerActivity"
+        private const val FEATURE_PATH = "home_widget"
+        private const val FILE_PREFIX = "HOME_WIDGET_PHOTO"
+        private const val MAX_SAVED_SIZE = 1080
     }
 }

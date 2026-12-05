@@ -18,15 +18,12 @@ package com.android.launcher3.widgets
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.content.Intent
 
 abstract class BaseToggleWidgetProvider : AppWidgetProvider() {
 
-    abstract fun getToggleActionIntent(context: Context, appWidgetId: Int): Intent
     abstract fun isServiceActive(context: Context): Boolean
     abstract fun getLayoutId(): Int
     abstract fun updateWidget(context: Context)
-    abstract fun onUpdate(context: Context)
 
     override fun onUpdate(
         context: Context,
@@ -35,7 +32,6 @@ abstract class BaseToggleWidgetProvider : AppWidgetProvider() {
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         updateWidget(context)
-        onUpdate(context)
         WidgetRefreshReceiver.register(context)
     }
 

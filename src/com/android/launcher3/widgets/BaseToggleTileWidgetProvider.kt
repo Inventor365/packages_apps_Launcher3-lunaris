@@ -17,8 +17,8 @@ package com.android.launcher3.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.widget.RemoteViews
 
 import com.android.launcher3.R
@@ -28,25 +28,25 @@ abstract class BaseToggleTileWidgetProvider : BaseToggleWidgetProvider() {
     abstract fun toggleService(context: Context)
 
     protected abstract fun getIconResource(isActive: Boolean): Int
+
     protected abstract fun getActionString(): String
 
-    override fun onUpdate(context: Context) {
+    fun toggleAndRefresh(context: Context) {
+        toggleService(context)
         updateWidget(context)
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == getActionString()) {
-            toggleService(context)
-            updateWidget(context)
-        }
-    }
-
     override fun updateWidget(context: Context) {
-        val appWidgetIds = getAppWidgetIds(context)
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, this::class.java))
         if (appWidgetIds.isEmpty()) return
         val isActive = isServiceActive(context)
-        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            0,
+            TileActionReceiver.intent(context, getActionString()),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         appWidgetIds.forEach { appWidgetId ->
             val remoteViews = RemoteViews(context.packageName, getLayoutId()).apply {
                 // The shape lives on the view carrying android.R.id.background: the launcher
@@ -59,19 +59,11 @@ abstract class BaseToggleTileWidgetProvider : BaseToggleWidgetProvider() {
                     else R.color.battery_device_primary_color
                 ))
                 setImageViewResource(R.id.widget_icon, getIconResource(isActive))
-                val pendingIntent = PendingIntent.getBroadcast(
-                    context,
-                    appWidgetId,
-                    getToggleActionIntent(context, appWidgetId),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
                 setOnClickPendingIntent(android.R.id.background, pendingIntent)
             }
             appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
         }
     }
-
-    protected abstract fun getAppWidgetIds(context: Context): IntArray
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)

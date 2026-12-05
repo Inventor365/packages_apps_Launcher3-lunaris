@@ -26,7 +26,6 @@ import static java.lang.Math.abs;
 import static java.util.Collections.emptyList;
 
 import android.animation.Animator;
-import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Rect;
@@ -590,21 +589,8 @@ public class WidgetsFullSheet extends BaseWidgetSheet
         if (mStackTargetSpanX <= 0 || mStackTargetSpanY <= 0) {
             return true;
         }
-        if (item.spanX == mStackTargetSpanX && item.spanY == mStackTargetSpanY) {
-            return true;
-        }
-        int resizeMode = item.widgetInfo.resizeMode;
-        boolean canFitX = item.spanX == mStackTargetSpanX
-                || ((resizeMode & AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0
-                && mStackTargetSpanX >= item.widgetInfo.minSpanX
-                && (item.widgetInfo.maxSpanX <= 0
-                || mStackTargetSpanX <= item.widgetInfo.maxSpanX));
-        boolean canFitY = item.spanY == mStackTargetSpanY
-                || ((resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0
-                && mStackTargetSpanY >= item.widgetInfo.minSpanY
-                && (item.widgetInfo.maxSpanY <= 0
-                || mStackTargetSpanY <= item.widgetInfo.maxSpanY));
-        return canFitX && canFitY;
+        return WidgetStackInfo.canSpanFit(item.spanX, item.spanY,
+                mStackTargetSpanX, mStackTargetSpanY, item.widgetInfo);
     }
 
     protected List<WidgetsListBaseEntry> filterWidgetsForStack(

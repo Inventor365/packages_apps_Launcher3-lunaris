@@ -52,21 +52,19 @@ data class ReminderItem(
         }
     }
 
-    fun formatCountdown(nowMillis: Long = System.currentTimeMillis()): String {
+    fun formatCountdown(context: Context, nowMillis: Long = System.currentTimeMillis()): String {
         val diffSec = ((triggerAtMillis - nowMillis) + 999L) / 1000L
-        if (diffSec <= 0L) return "now"
+        if (diffSec <= 0L) return context.getString(R.string.reminder_countdown_now)
         val hours = diffSec / 3600L
         val minutes = (diffSec % 3600L) / 60L
         val seconds = diffSec % 60L
-        return buildString {
-            append("in ")
-            when {
-                hours > 0L && minutes > 0L -> append("${hours}h ${minutes}m")
-                hours > 0L -> append("${hours}h")
-                minutes > 0L -> append("${minutes}m")
-                else -> append("${seconds}s")
-            }
+        val duration = when {
+            hours > 0L && minutes > 0L -> "${hours}h ${minutes}m"
+            hours > 0L -> "${hours}h"
+            minutes > 0L -> "${minutes}m"
+            else -> "${seconds}s"
         }
+        return context.getString(R.string.reminder_countdown_in, duration)
     }
 }
 

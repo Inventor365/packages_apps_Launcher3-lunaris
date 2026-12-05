@@ -48,52 +48,42 @@ class BatteryWidgetProvider : BaseWidgetProvider() {
         update(context)
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == ACTION_WIDGET_CLICK) {
-            update(context)
-            // Without usage access there is no screen time to show, so send the user to the
-            // screen that lets them grant it instead of the battery saver screen.
-            val target = if (hasUsageStatsAccess(context)) {
-                Settings.ACTION_BATTERY_SAVER_SETTINGS
-            } else {
-                Settings.ACTION_USAGE_ACCESS_SETTINGS
-            }
-            context.startActivity(Intent(target).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            })
-        }
-    }
-
-    private fun update(context: Context) {
+    private fun update(context: Context, force: Boolean = true) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val appWidgetIds = appWidgetManager.getAppWidgetIds(
             ComponentName(context, BatteryWidgetProvider::class.java)
         )
         if (appWidgetIds.isEmpty()) return
-        val batteryInfo = getBatteryInfo(context)
+        val batteryIntent = context.registerReceiver(
+            null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        )
+        val stateKey = listOf(
+            batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+            batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1),
+            batteryIntent?.getIntExtra("max_charging_current", -1),
+        ).joinToString()
+        if (!force && stateKey == lastStateKey) return
+        lastStateKey = stateKey
+        val batteryInfo = getBatteryInfo(context, batteryIntent)
         val deviceName = Build.MODEL
         val remoteViews = RemoteViews(context.packageName, getLayoutId()).apply {
             setTextViewText(R.id.batteryLevel, batteryInfo)
             setImageViewBitmap(R.id.phone_icon, getWidgetIcon(context, batteryInfo))
             setTextViewText(R.id.deviceName, deviceName)
-            val intent = Intent(context, BatteryWidgetProvider::class.java).apply {
-                action = ACTION_WIDGET_CLICK
-            }
             val pendingIntent = PendingIntent.getBroadcast(
-                context, 0, intent, PendingIntent.FLAG_IMMUTABLE
+                context,
+                0,
+                TileActionReceiver.intent(context, TileActionReceiver.ACTION_BATTERY_CLICK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             setOnClickPendingIntent(R.id.batteryRootLayout, pendingIntent)
         }
         appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, remoteViews) }
     }
 
-    private fun getBatteryInfo(context: Context): String {
+    private fun getBatteryInfo(context: Context, batteryIntent: Intent?): String {
         val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val batteryLevel = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        val batteryIntent = context.registerReceiver(
-            null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        )
         val currentCharging = batteryIntent?.getIntExtra("max_charging_current", -1) ?: -1
         val isCharging = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ==
             BatteryManager.BATTERY_STATUS_CHARGING
@@ -143,11 +133,24 @@ class BatteryWidgetProvider : BaseWidgetProvider() {
     }
 
     companion object {
-        private const val ACTION_WIDGET_CLICK =
-            "com.android.launcher3.widgets.action.BATTERY_WIDGET_CLICK"
+        @Volatile
+        private var lastStateKey: String? = null
 
         fun refresh(context: Context) {
-            BatteryWidgetProvider().onWidgetUpdate(context)
+            BatteryWidgetProvider().update(context, force = false)
+        }
+
+        fun onClick(context: Context) {
+            val provider = BatteryWidgetProvider()
+            provider.update(context)
+            val target = if (provider.hasUsageStatsAccess(context)) {
+                Settings.ACTION_BATTERY_SAVER_SETTINGS
+            } else {
+                Settings.ACTION_USAGE_ACCESS_SETTINGS
+            }
+            context.startActivity(Intent(target).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            })
         }
 
         fun generateBitmap(

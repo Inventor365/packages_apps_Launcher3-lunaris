@@ -381,6 +381,10 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.TileActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widgets.reminder.ReminderWidgetProvider"
             android:label="@string/reminder_widget_label"
             android:exported="true">

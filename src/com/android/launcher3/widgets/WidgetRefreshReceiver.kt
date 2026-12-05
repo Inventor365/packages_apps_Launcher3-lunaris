@@ -22,8 +22,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.telephony.SubscriptionManager
 
 import androidx.core.content.ContextCompat
 
@@ -37,6 +42,8 @@ import androidx.core.content.ContextCompat
  */
 object WidgetRefreshReceiver : BroadcastReceiver() {
 
+    private const val MOBILE_DATA_SETTING = "mobile_data"
+
     private val components = listOf(
         BatteryWidgetProvider::class.java,
         PhotoWidgetProvider::class.java,
@@ -47,9 +54,19 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
 
     private var registered = false
 
+    private val mobileDataObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            appContext?.let { DataToggleWidgetProvider.refresh(it) }
+        }
+    }
+
+    private var appContext: Context? = null
+
+    @Synchronized
     fun register(context: Context) {
         if (registered) return
         val appContext = context.applicationContext
+        this.appContext = appContext
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
@@ -57,25 +74,56 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
             addAction(ConnectivityManager.CONNECTIVITY_ACTION)
         }
         ContextCompat.registerReceiver(
-            appContext, this, filter, ContextCompat.RECEIVER_EXPORTED
+            appContext, this, filter, ContextCompat.RECEIVER_NOT_EXPORTED
         )
+        val resolver = appContext.contentResolver
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(MOBILE_DATA_SETTING), false, mobileDataObserver
+        )
+        val dataSubId = SubscriptionManager.getDefaultDataSubscriptionId()
+        if (SubscriptionManager.isValidSubscriptionId(dataSubId)) {
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(MOBILE_DATA_SETTING + dataSubId),
+                false,
+                mobileDataObserver
+            )
+        }
         registered = true
     }
 
+    fun registerIfInUse(context: Context) {
+        if (isInUse(context.applicationContext)) {
+            register(context)
+            refreshAll(context)
+        }
+    }
+
+    @Synchronized
     fun unregisterIfUnused(context: Context) {
         if (!registered) return
         val appContext = context.applicationContext
-        val appWidgetManager = AppWidgetManager.getInstance(appContext)
-        val inUse = components.any {
-            appWidgetManager.getAppWidgetIds(ComponentName(appContext, it)).isNotEmpty()
-        }
-        if (inUse) return
+        if (isInUse(appContext)) return
         appContext.unregisterReceiver(this)
+        appContext.contentResolver.unregisterContentObserver(mobileDataObserver)
         registered = false
     }
 
+    private fun isInUse(appContext: Context): Boolean {
+        val appWidgetManager = AppWidgetManager.getInstance(appContext) ?: return false
+        return components.any {
+            appWidgetManager.getAppWidgetIds(ComponentName(appContext, it)).isNotEmpty()
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
-        refreshAll(context)
+        val appContext = context.applicationContext
+        when (intent.action) {
+            Intent.ACTION_BATTERY_CHANGED -> BatteryWidgetProvider.refresh(appContext)
+            WifiManager.WIFI_STATE_CHANGED_ACTION -> WifiWidgetProvider.refresh(appContext)
+            BluetoothAdapter.ACTION_STATE_CHANGED ->
+                BluetoothToggleWidgetProvider.refresh(appContext)
+            ConnectivityManager.CONNECTIVITY_ACTION -> DataToggleWidgetProvider.refresh(appContext)
+        }
     }
 
     /** Refreshes every Rising widget. */

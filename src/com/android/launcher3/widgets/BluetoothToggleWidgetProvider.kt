@@ -15,12 +15,9 @@
  */
 package com.android.launcher3.widgets
 
-import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
-import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Context
-import android.content.Intent
-import android.widget.RemoteViews
+
 import com.android.launcher3.R
 
 class BluetoothToggleWidgetProvider : BaseToggleTileWidgetProvider() {
@@ -31,28 +28,21 @@ class BluetoothToggleWidgetProvider : BaseToggleTileWidgetProvider() {
         }
     }
 
-    private var appWidgetIds: IntArray? = null
-
     override fun getLayoutId() = R.layout.widget_bluetooth_tile
 
-    override fun getToggleActionIntent(context: Context, appWidgetId: Int): Intent {
-        return Intent(context, this::class.java).apply {
-            action = "TOGGLE_BLUETOOTH"
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        }
-    }
+    private fun adapter(context: Context) =
+        context.getSystemService(BluetoothManager::class.java)?.adapter
 
     override fun isServiceActive(context: Context): Boolean {
-        val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
-        return bluetoothAdapter?.isEnabled == true
+        return adapter(context)?.isEnabled == true
     }
 
     override fun toggleService(context: Context) {
-        val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
-        if (bluetoothAdapter != null && bluetoothAdapter.isEnabled) {
+        val bluetoothAdapter = adapter(context) ?: return
+        if (bluetoothAdapter.isEnabled) {
             bluetoothAdapter.disable()
         } else {
-            bluetoothAdapter?.enable()
+            bluetoothAdapter.enable()
         }
     }
 
@@ -60,14 +50,5 @@ class BluetoothToggleWidgetProvider : BaseToggleTileWidgetProvider() {
         return if (isActive) R.drawable.ic_bluetooth_icon_on else R.drawable.ic_bluetooth_icon_off
     }
 
-    override fun getActionString() = "TOGGLE_BLUETOOTH"
-
-    override fun getAppWidgetIds(context: Context): IntArray {
-        if (appWidgetIds == null) {
-            appWidgetIds = AppWidgetManager.getInstance(context).getAppWidgetIds(
-                android.content.ComponentName(context, this::class.java)
-            )
-        }
-        return appWidgetIds ?: IntArray(0)
-    }
+    override fun getActionString() = TileActionReceiver.ACTION_TOGGLE_BLUETOOTH
 }

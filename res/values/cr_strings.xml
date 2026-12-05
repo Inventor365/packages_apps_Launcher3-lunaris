@@ -782,6 +782,11 @@
     <string name="reminder_preview_format">%1$s (%2$s) · %3$s</string>
     <string name="reminder_time_tomorrow">Tomorrow %1$s</string>
     <string name="reminder_ringing_text">Alarm for %1$s</string>
+    <string name="reminder_timer_label">%1$s Timer</string>
+    <string name="reminder_pomodoro_label">Pomodoro</string>
+    <string name="reminder_countdown_in">in %1$s</string>
+    <string name="reminder_countdown_now">now</string>
+    <string name="reminder_notifications_disabled">Notifications are off for the launcher, so Quick Alarms won\'t ring</string>
 
     <!-- Widget stack One UI sheet -->
     <string name="edit_widget_stack">Edit stack</string>

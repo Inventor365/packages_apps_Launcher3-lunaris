@@ -44,7 +44,6 @@ object ReminderParser {
 
     private const val MAX_DURATION_MS = 30L * 24L * 60L * 60L * 1000L
     private const val MAX_PRESET_DURATION_MS = 24L * 60L * 60L * 1000L
-    private const val DEFAULT_LABEL = "Quick Alarm"
 
     private val DURATION_TOKEN_REGEX = Regex(
         """^(\d+)\s*(hours?|hrs?|hr|h|minutes?|mins?|min|m|seconds?|secs?|sec|s)(?=$|\s|\d)""",
@@ -61,16 +60,20 @@ object ReminderParser {
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
     )
 
-    fun parse(rawInput: String, nowMillis: Long = System.currentTimeMillis()): ParsedReminder? {
+    fun parse(
+        rawInput: String,
+        defaultLabel: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): ParsedReminder? {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) return null
 
-        parseRelative(trimmed, nowMillis)?.let { return it }
-        parseClockTime(trimmed, nowMillis)?.let { return it }
-        return null
+        val parsed = parseRelative(trimmed, nowMillis) ?: parseClockTime(trimmed, nowMillis)
+            ?: return null
+        return if (parsed.label.isEmpty()) parsed.copy(label = defaultLabel) else parsed
     }
 
-    fun parsePreset(rawInput: String): ParsedPreset? {
+    fun parsePreset(rawInput: String, timerLabel: (String) -> String): ParsedPreset? {
         var remaining = rawInput.trim().trimStart('+').trimStart()
         if (remaining.lowercase(Locale.US).startsWith("in ")) {
             remaining = remaining.substring(3).trimStart()
@@ -80,7 +83,7 @@ object ReminderParser {
         val cleaned = rest.trim().trimStart('-', ':', '•').trim()
             .removePrefix("(").removeSuffix(")").trim()
         val chipLabel = if (cleaned.isNotEmpty()) "+$shortDuration ($cleaned)" else "+$shortDuration"
-        val alarmLabel = if (cleaned.isNotEmpty()) cleaned else "$shortDuration Timer"
+        val alarmLabel = if (cleaned.isNotEmpty()) cleaned else timerLabel(shortDuration)
         return ParsedPreset(
             durationMs = durationMs,
             chipLabel = chipLabel,
@@ -193,6 +196,6 @@ object ReminderParser {
 
     private fun sanitizeLabel(raw: String): String {
         val cleaned = raw.trim().trimStart('-', ':', '•').trim()
-        return if (cleaned.isEmpty()) DEFAULT_LABEL else cleaned
+        return cleaned
     }
 }

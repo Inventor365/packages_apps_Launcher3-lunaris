@@ -28,7 +28,7 @@ import android.widget.RemoteViews
 
 import com.android.launcher3.R
 
-import java.io.ByteArrayOutputStream
+import java.io.File
 
 class PhotoWidgetProvider : BaseWidgetProvider() {
 
@@ -36,8 +36,64 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
         const val ACTION_SELECT_PHOTO = "com.android.launcher3.action.SELECT_PHOTO"
         const val MAX_IMAGE_SIZE = 500
 
+        private var cachedKey: String? = null
+        private var cachedBitmap: Bitmap? = null
+
         fun refresh(context: Context) {
             PhotoWidgetProvider().onWidgetUpdate(context)
+        }
+
+        @Synchronized
+        private fun loadBitmap(path: String?, grayscale: Boolean): Bitmap? {
+            if (path.isNullOrEmpty()) return null
+            val file = File(path)
+            if (!file.isFile) return null
+            val key = "$path|${file.lastModified()}|${file.length()}|$grayscale"
+            if (key == cachedKey) return cachedBitmap
+            val bitmap = decodeSampled(path)
+                ?.let { scaleBitmap(it) }
+                ?.let { if (grayscale) applyGrayscale(it) else it }
+            cachedKey = key
+            cachedBitmap = bitmap
+            return bitmap
+        }
+
+        private fun decodeSampled(path: String): Bitmap? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sampleSize = 1
+            while (bounds.outWidth / (sampleSize * 2) >= MAX_IMAGE_SIZE &&
+                bounds.outHeight / (sampleSize * 2) >= MAX_IMAGE_SIZE
+            ) {
+                sampleSize *= 2
+            }
+            return BitmapFactory.decodeFile(
+                path, BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            )
+        }
+
+        private fun applyGrayscale(bitmap: Bitmap): Bitmap {
+            val grayscaleBitmap =
+                Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+            val paint = Paint().apply {
+                colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+            }
+            Canvas(grayscaleBitmap).drawBitmap(bitmap, 0f, 0f, paint)
+            return grayscaleBitmap
+        }
+
+        private fun scaleBitmap(bitmap: Bitmap): Bitmap {
+            val width = bitmap.width
+            val height = bitmap.height
+            if (width <= MAX_IMAGE_SIZE && height <= MAX_IMAGE_SIZE) return bitmap
+            val scale = MAX_IMAGE_SIZE.toFloat() / maxOf(width, height)
+            return Bitmap.createScaledBitmap(
+                bitmap,
+                (width * scale).toInt().coerceAtLeast(1),
+                (height * scale).toInt().coerceAtLeast(1),
+                true
+            )
         }
     }
 
@@ -59,11 +115,7 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
         val isGrayscale = Settings.System.getIntForUser(
             context.contentResolver, "home_photo_widget_grayscale", 0, UserHandle.USER_CURRENT
         ) == 1
-        val bitmap = photoFilePath
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { BitmapFactory.decodeFile(it) }
-            ?.let { if (isGrayscale) applyGrayscale(it) else it }
-            ?.let { compress(it) }
+        val bitmap = loadBitmap(photoFilePath, isGrayscale)
         appWidgetIds.forEach { appWidgetId ->
             val shape = WidgetShapes.getShape(context, appWidgetId)
             // The heart is a non-convex path, so the framework cannot clip the photo to it.
@@ -96,52 +148,6 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
                 setOnClickPendingIntent(android.R.id.background, pendingIntent)
             }
             appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
-        }
-    }
-
-    private fun applyGrayscale(bitmap: Bitmap): Bitmap {
-        val width = bitmap.width
-        val height = bitmap.height
-        val grayscaleBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(grayscaleBitmap)
-        val paint = Paint()
-        val colorMatrix = ColorMatrix()
-        colorMatrix.setSaturation(0f)
-        val colorFilter = ColorMatrixColorFilter(colorMatrix)
-        paint.colorFilter = colorFilter
-        canvas.drawBitmap(bitmap, 0f, 0f, paint)
-        return grayscaleBitmap
-    }
-
-    private fun compress(bitmap: Bitmap): Bitmap {
-        val scaledBitmap = scaleBitmap(bitmap)
-        val byteArrayOutputStream = ByteArrayOutputStream()
-        scaledBitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 100, byteArrayOutputStream)
-        val byteArray = byteArrayOutputStream.toByteArray()
-        return BitmapFactory.decodeByteArray(byteArray, 0, byteArray.size)
-    }
-
-    private fun scaleBitmap(bitmap: Bitmap): Bitmap {
-        val width = bitmap.width
-        val height = bitmap.height
-        val newWidth = if (width > MAX_IMAGE_SIZE) MAX_IMAGE_SIZE else width
-        val newHeight = if (height > MAX_IMAGE_SIZE) MAX_IMAGE_SIZE else height
-        return if (width > MAX_IMAGE_SIZE || height > MAX_IMAGE_SIZE) {
-            val aspectRatio = width.toFloat() / height.toFloat()
-            val newAspectRatio = newWidth.toFloat() / newHeight.toFloat()
-            val scaledWidth = if (aspectRatio > newAspectRatio) {
-                MAX_IMAGE_SIZE
-            } else {
-                (MAX_IMAGE_SIZE * aspectRatio).toInt()
-            }
-            val scaledHeight = if (aspectRatio > newAspectRatio) {
-                (MAX_IMAGE_SIZE / aspectRatio).toInt()
-            } else {
-                MAX_IMAGE_SIZE
-            }
-            Bitmap.createScaledBitmap(bitmap, scaledWidth, scaledHeight, true)
-        } else {
-            bitmap
         }
     }
 }

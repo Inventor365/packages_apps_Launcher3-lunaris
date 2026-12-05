@@ -32,6 +32,8 @@ class TileWidgetConfigActivity : AppCompatActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private lateinit var shapeCards: Map<String, MaterialCardView>
+    private var originalShape: String? = null
+    private var confirmed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +44,12 @@ class TileWidgetConfigActivity : AppCompatActivity() {
         appWidgetId = intent?.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+        originalShape = if (savedInstanceState?.containsKey(KEY_ORIGINAL_SHAPE) == true) {
+            savedInstanceState.getString(KEY_ORIGINAL_SHAPE)
+        } else {
+            WidgetShapes.getStoredShape(this, appWidgetId)
+        }
 
         setContentView(R.layout.activity_tile_widget_config)
         shapeCards = mapOf(
@@ -59,6 +67,7 @@ class TileWidgetConfigActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btn_cancel).setOnClickListener { finish() }
         findViewById<Button>(R.id.btn_apply).setOnClickListener {
+            confirmed = true
             WidgetRefreshReceiver.refreshAll(this)
             setResult(
                 Activity.RESULT_OK,
@@ -66,6 +75,19 @@ class TileWidgetConfigActivity : AppCompatActivity() {
             )
             finish()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_ORIGINAL_SHAPE, originalShape)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing && !confirmed) {
+            WidgetShapes.restoreShape(this, appWidgetId, originalShape)
+            WidgetRefreshReceiver.refreshAll(this)
+        }
+        super.onDestroy()
     }
 
     /**
@@ -99,5 +121,9 @@ class TileWidgetConfigActivity : AppCompatActivity() {
                 else -> R.string.widget_tile_shape_rounded
             }
         )
+    }
+
+    companion object {
+        private const val KEY_ORIGINAL_SHAPE = "original_shape"
     }
 }

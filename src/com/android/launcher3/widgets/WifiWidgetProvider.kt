@@ -15,12 +15,9 @@
  */
 package com.android.launcher3.widgets
 
-import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.content.Intent
 import android.net.wifi.WifiManager
-import android.widget.RemoteViews
+
 import com.android.launcher3.R
 
 class WifiWidgetProvider : BaseToggleTileWidgetProvider() {
@@ -31,24 +28,16 @@ class WifiWidgetProvider : BaseToggleTileWidgetProvider() {
         }
     }
 
-    private var appWidgetIds: IntArray? = null
-
     override fun getLayoutId() = R.layout.widget_wifi_tile
 
-    override fun getToggleActionIntent(context: Context, appWidgetId: Int): Intent {
-        return Intent(context, this::class.java).apply {
-            action = "TOGGLE_WIFI"
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        }
-    }
-
     override fun isServiceActive(context: Context): Boolean {
-        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        return wifiManager.isWifiEnabled
+        val wifiManager = context.applicationContext.getSystemService(WifiManager::class.java)
+        return wifiManager?.isWifiEnabled == true
     }
 
     override fun toggleService(context: Context) {
-        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val wifiManager =
+            context.applicationContext.getSystemService(WifiManager::class.java) ?: return
         wifiManager.isWifiEnabled = !wifiManager.isWifiEnabled
     }
 
@@ -56,14 +45,5 @@ class WifiWidgetProvider : BaseToggleTileWidgetProvider() {
         return if (isActive) R.drawable.ic_wifi_24 else R.drawable.ic_wifi_off_24
     }
 
-    override fun getActionString() = "TOGGLE_WIFI"
-
-    override fun getAppWidgetIds(context: Context): IntArray {
-        if (appWidgetIds == null) {
-            appWidgetIds = AppWidgetManager.getInstance(context).getAppWidgetIds(
-                android.content.ComponentName(context, this::class.java)
-            )
-        }
-        return appWidgetIds ?: IntArray(0)
-    }
+    override fun getActionString() = TileActionReceiver.ACTION_TOGGLE_WIFI
 }

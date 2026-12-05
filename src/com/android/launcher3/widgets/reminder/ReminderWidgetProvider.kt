@@ -57,6 +57,10 @@ class ReminderWidgetProvider : AppWidgetProvider() {
         updateAllWidgets(context)
     }
 
+    override fun onDisabled(context: Context) {
+        ReminderScheduler.scheduleDayChangeRefresh(context, hasReminders = false)
+    }
+
     companion object {
         private const val NARROW_WIDTH_DP = 260
         private const val COMPACT_MAX_HEIGHT_DP = 115
@@ -105,6 +109,10 @@ class ReminderWidgetProvider : AppWidgetProvider() {
             val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
             val componentName = ComponentName(context, ReminderWidgetProvider::class.java)
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            ReminderScheduler.scheduleDayChangeRefresh(
+                context,
+                appWidgetIds.isNotEmpty() && ReminderStore.getAll(context).isNotEmpty(),
+            )
             if (appWidgetIds.isEmpty()) return
             for (appWidgetId in appWidgetIds) {
                 val options = appWidgetManager.getAppWidgetOptions(appWidgetId)

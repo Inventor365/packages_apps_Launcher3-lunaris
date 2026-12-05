@@ -29,6 +29,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.text.format.DateFormat
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.android.launcher3.R
 import java.text.SimpleDateFormat
@@ -50,6 +51,13 @@ class ReminderReceiver : BroadcastReceiver() {
                 val item = ReminderStore.add(context, triggerAt, label)
                 ReminderScheduler.schedule(context, item)
                 ReminderWidgetProvider.updateAllWidgets(context)
+                if (!canPostNotifications(context)) {
+                    context.startActivity(
+                        Intent(context, ReminderInputActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        }
+                    )
+                }
             }
 
             ACTION_CANCEL_REMINDER -> {
@@ -93,6 +101,8 @@ class ReminderReceiver : BroadcastReceiver() {
                 ReminderWidgetProvider.updateAllWidgets(context)
             }
 
+            ACTION_REFRESH_WIDGETS -> ReminderWidgetProvider.updateAllWidgets(context)
+
             ACTION_DISMISS_REMINDER -> {
                 val id = intent.getIntExtra(EXTRA_REMINDER_ID, -1)
                 if (id > 0) {
@@ -113,12 +123,15 @@ class ReminderReceiver : BroadcastReceiver() {
             "com.android.launcher3.widgets.reminder.ACTION_SNOOZE_REMINDER"
         const val ACTION_DISMISS_REMINDER =
             "com.android.launcher3.widgets.reminder.ACTION_DISMISS_REMINDER"
+        const val ACTION_REFRESH_WIDGETS =
+            "com.android.launcher3.widgets.reminder.ACTION_REFRESH_WIDGETS"
 
         const val EXTRA_DURATION_MS = "extra_duration_ms"
         const val EXTRA_REMINDER_ID = "extra_reminder_id"
         const val EXTRA_REMINDER_LABEL = "extra_reminder_label"
         const val EXTRA_TRIGGER_AT = "extra_trigger_at"
 
+        private const val TAG = "ReminderReceiver"
         private const val CHANNEL_ID = "quick_alarm_alerts"
         private const val NOTIFICATION_TAG = "quick_alarm_notification"
         private const val SNOOZE_DURATION_MS = 5 * 60_000L
@@ -149,12 +162,23 @@ class ReminderReceiver : BroadcastReceiver() {
             nm.createNotificationChannel(channel)
         }
 
+        fun hasNotificationPermission(context: Context): Boolean =
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+
+        fun canPostNotifications(context: Context): Boolean {
+            if (!hasNotificationPermission(context)) return false
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return false
+            if (!nm.areNotificationsEnabled()) return false
+            val channel = nm.getNotificationChannel(CHANNEL_ID) ?: return true
+            return channel.importance != NotificationManager.IMPORTANCE_NONE
+        }
+
         fun fireNotification(context: Context, id: Int, label: String, triggerAtMillis: Long) {
-            if (ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
+            if (!hasNotificationPermission(context)) {
+                Log.w(TAG, "Quick Alarm $id not shown: notification permission not granted")
                 return
             }
 

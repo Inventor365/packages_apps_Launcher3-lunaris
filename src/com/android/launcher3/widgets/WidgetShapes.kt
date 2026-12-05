@@ -53,6 +53,29 @@ object WidgetShapes {
         return prefs.getString(DEFAULT_KEY, ROUNDED) ?: ROUNDED
     }
 
+    fun getStoredShape(context: Context, appWidgetId: Int): String? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getString(
+            if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) DEFAULT_KEY
+            else key(appWidgetId),
+            null
+        )
+    }
+
+    fun restoreShape(context: Context, appWidgetId: Int, shape: String?) {
+        if (shape != null) {
+            setShape(context, appWidgetId, shape)
+            return
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(
+                if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) DEFAULT_KEY
+                else key(appWidgetId)
+            )
+            .apply()
+    }
+
     fun setShape(context: Context, appWidgetId: Int, shape: String) {
         val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {

@@ -200,19 +200,30 @@ class WidgetStackInfo() : CollectionInfo() {
             ) {
                 return false
             }
-            if (item.spanX == targetSpanX && item.spanY == targetSpanY) {
+            return canSpanFit(item.spanX, item.spanY, targetSpanX, targetSpanY, providerInfo)
+        }
+
+        @JvmStatic
+        fun canSpanFit(
+            spanX: Int,
+            spanY: Int,
+            targetSpanX: Int,
+            targetSpanY: Int,
+            providerInfo: LauncherAppWidgetProviderInfo?,
+        ): Boolean {
+            if (spanX == targetSpanX && spanY == targetSpanY) {
                 return true
             }
             if (providerInfo == null) {
                 return false
             }
             val canFitX =
-                item.spanX == targetSpanX ||
+                spanX == targetSpanX ||
                     ((providerInfo.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0 &&
                         targetSpanX >= providerInfo.minSpanX &&
                         (providerInfo.maxSpanX <= 0 || targetSpanX <= providerInfo.maxSpanX))
             val canFitY =
-                item.spanY == targetSpanY ||
+                spanY == targetSpanY ||
                     ((providerInfo.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL) != 0 &&
                         targetSpanY >= providerInfo.minSpanY &&
                         (providerInfo.maxSpanY <= 0 || targetSpanY <= providerInfo.maxSpanY))
