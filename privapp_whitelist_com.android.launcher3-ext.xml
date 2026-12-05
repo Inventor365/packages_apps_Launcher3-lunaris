@@ -32,6 +32,7 @@
         <permission name="android.permission.MODIFY_PHONE_STATE"/>
         <permission name="android.permission.MODIFY_DAY_NIGHT_MODE"/>
         <permission name="android.permission.CONTROL_DISPLAY_COLOR_TRANSFORMS"/>
+        <permission name="android.permission.SCHEDULE_EXACT_ALARM"/>
         <permission name="com.android.alarm.permission.SET_ALARM"/>
         <permission name="com.libremobileos.permission.START_FREEFORM"/>
     </privapp-permissions>
