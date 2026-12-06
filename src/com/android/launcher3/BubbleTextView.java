@@ -102,10 +102,12 @@ import com.android.launcher3.dragndrop.DraggableView;
 import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.graphics.PreloadIconDelegate;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.icons.BitmapInfo;
 import com.android.launcher3.icons.BitmapInfo.DrawableCreationFlags;
 import com.android.launcher3.icons.DotRenderer;
 import com.android.launcher3.icons.DotRenderer.IconShapeInfo;
 import com.android.launcher3.icons.FastBitmapDrawable;
+import com.android.launcher3.icons.HighResIconLoader;
 import com.android.launcher3.icons.IconCache.ItemInfoUpdateReceiver;
 import com.android.launcher3.icons.IconThemeController;
 import com.android.launcher3.icons.LauncherIcons;
@@ -161,6 +163,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     private static final float MIN_LETTER_SPACING = -0.05f;
     private static final int MAX_SEARCH_LOOP_COUNT = 20;
     private static final int MAX_CUSTOM_ICON_SIZE_DP = 160;
+    private static final long HIGH_RES_ICON_RESIZE_DELAY_MS = 150;
     private static final Character NEW_LINE = '\n';
     private static final String EMPTY = "";
     private static final StringMatcherUtility.StringMatcher MATCHER =
@@ -205,6 +208,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     private final MultiTranslateDelegate mTranslateDelegate = new MultiTranslateDelegate(this);
     protected final ActivityContext mActivity;
     private FastBitmapDrawable mIcon;
+    @Nullable private BitmapInfo mHighResIconSource;
+    @Nullable private HighResIconLoader.Result mHighResIcon;
+    private int mHighResIconRequest;
+    private final Runnable mHighResIconUpdater = this::updateHighResIcon;
     private DeviceProfile mDeviceProfile;
     private boolean mCenterVertically;
 
@@ -622,10 +629,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     }
 
     private void setNonPendingIcon(ItemInfoWithIcon info) {
-        FastBitmapDrawable iconDrawable =
-                info.newIcon(getContext(), getIconCreationFlagsForInfo(info));
-        if (mIsShowingMinimalPopup) {
-            iconDrawable.setAnimationEnabled(false);
+        HighResIconLoader.Result highRes = wantsHighResIcon(info) && hasHighResIconFor(info.bitmap)
+                ? mHighResIcon : null;
+        FastBitmapDrawable iconDrawable = newIconDrawable(info, highRes);
+        if (highRes == null) {
+            clearHighResIconState();
         }
         mSuperIconAdaptiveDrawable = null;
         mSuperIconBadge = null;
@@ -642,6 +650,92 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             loadSuperIconDrawableIfNecessary();
             loadSuperIconShortcutsIfNecessary();
         }
+        scheduleHighResIconUpdate(0);
+    }
+
+    private FastBitmapDrawable newIconDrawable(ItemInfoWithIcon info,
+            @Nullable HighResIconLoader.Result highRes) {
+        int flags = getIconCreationFlagsForInfo(info);
+        FastBitmapDrawable iconDrawable = highRes == null
+                ? info.newIcon(getContext(), flags)
+                : info.newIcon(getContext(), flags, highRes.bitmapInfo, highRes.iconShape);
+        if (mIsShowingMinimalPopup) {
+            iconDrawable.setAnimationEnabled(false);
+        }
+        return iconDrawable;
+    }
+
+    private void clearHighResIconState() {
+        mHighResIconSource = null;
+        mHighResIcon = null;
+        mHighResIconRequest++;
+    }
+
+    private boolean isIconFrom(BitmapInfo bitmapInfo) {
+        return mIcon.isSameInfo(bitmapInfo)
+                || (mHighResIconSource != null && mHighResIconSource == bitmapInfo);
+    }
+
+    private boolean hasHighResIconFor(BitmapInfo source) {
+        return mHighResIcon != null
+                && mHighResIconSource == source
+                && mHighResIcon.bitmapInfo.icon.getWidth() == mIconSize
+                && mHighResIcon.shapeDelegate
+                        == ThemeManager.INSTANCE.get(getContext()).getIconShape();
+    }
+
+    private boolean wantsHighResIcon(ItemInfoWithIcon info) {
+        return hasCustomWorkspaceIconSize(info)
+                && HighResIconLoader.canRender(info)
+                && mIconSize > info.bitmap.icon.getWidth();
+    }
+
+    private void scheduleHighResIconUpdate(long delayMs) {
+        if (mHighResIconSource == null && !(getTag() instanceof ItemInfoWithIcon info
+                && wantsHighResIcon(info))) {
+            return;
+        }
+        removeCallbacks(mHighResIconUpdater);
+        postDelayed(mHighResIconUpdater, delayMs);
+    }
+
+    private void updateHighResIcon() {
+        if (mIcon == null || !(getTag() instanceof ItemInfoWithIcon info) || info.bitmap == null
+                || !isIconFrom(info.bitmap) || extractPreloadDelegate(mIcon) != null) {
+            return;
+        }
+        if (!wantsHighResIcon(info)) {
+            if (mHighResIconSource != null) {
+                clearHighResIconState();
+                setIcon(newIconDrawable(info, null));
+            }
+            return;
+        }
+        final BitmapInfo source = info.bitmap;
+        if (hasHighResIconFor(source)) {
+            return;
+        }
+        final int size = mIconSize;
+        final int request = ++mHighResIconRequest;
+        final Context context = getContext();
+        MODEL_EXECUTOR.execute(() -> {
+            HighResIconLoader.Result result =
+                    HighResIconLoader.render(context, info, source, size);
+            if (result == null) {
+                return;
+            }
+            post(() -> {
+                if (request != mHighResIconRequest || getTag() != info || info.bitmap != source
+                        || mIconSize != size || mIcon == null || !isIconFrom(source)
+                        || extractPreloadDelegate(mIcon) != null) {
+                    return;
+                }
+                FastBitmapDrawable iconDrawable = newIconDrawable(info, result);
+                mHighResIconSource = source;
+                mHighResIcon = result;
+                setIcon(iconDrawable);
+            });
+        });
     }
 
     /**
@@ -2003,6 +2097,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         applyCompoundDrawables(getIconOrTransparentColor());
         requestLayout();
         invalidate();
+        scheduleHighResIconUpdate(HIGH_RES_ICON_RESIZE_DELAY_MS);
     }
 
     /** Absolute resize limit, independent of the global icon size and grid cell dimensions. */
