@@ -24,6 +24,7 @@ import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.AbstractFloatingViewHelper
 import com.android.launcher3.DropTargetHandler
 import com.android.launcher3.Flags
+import com.android.launcher3.FolderUngrouper
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherConstants
 import com.android.launcher3.R
@@ -33,6 +34,7 @@ import com.android.launcher3.accessibility.LauncherAccessibilityDelegate
 import com.android.launcher3.allapps.PrivateProfileManager
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
+import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.folder.FolderThumbnailManager
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
@@ -98,6 +100,22 @@ class PopupDataSource @Inject constructor() {
             iconResId = R.drawable.ic_custom_seekbar_reset,
             labelResId = R.string.folder_thumbnail_reset,
             popupAction = handleResetFolderThumbnail,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        )
+
+    private val handleUngroupFolder =
+        { activityContext: ActivityContext, _: ItemInfo, view: View ->
+            if (activityContext is Launcher && view is FolderIcon) {
+                AbstractFloatingView.closeAllOpenViews(activityContext)
+                FolderUngrouper.ungroup(activityContext, view)
+            }
+        }
+
+    val ungroupFolderPopupData =
+        PopupData(
+            iconResId = R.drawable.ic_folder_ungroup,
+            labelResId = R.string.batch_edit_ungroup_folder,
+            popupAction = handleUngroupFolder,
             category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
         )
 

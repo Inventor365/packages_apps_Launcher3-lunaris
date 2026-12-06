@@ -43,11 +43,16 @@ constructor(
 ) : PopupDataRepository {
     private val widgetManagerHelper = WidgetManagerHelper(context)
     private val folderSystemShortcuts =
-        listOf(popupDataSource.setFolderThumbnailPopupData, popupDataSource.removePopupData)
+        listOf(
+            popupDataSource.setFolderThumbnailPopupData,
+            popupDataSource.ungroupFolderPopupData,
+            popupDataSource.removePopupData,
+        )
     private val folderWithThumbnailSystemShortcuts =
         listOf(
             popupDataSource.setFolderThumbnailPopupData,
             popupDataSource.resetFolderThumbnailPopupData,
+            popupDataSource.ungroupFolderPopupData,
             popupDataSource.removePopupData,
         )
     private val appPairSystemShortcuts = listOf(popupDataSource.removePopupData)

@@ -249,8 +249,14 @@ final class WorkspaceFolderActions {
 
     private void ungroup(FolderIcon folder) {
         if (!canEdit() || !isAvailable(folder)) return;
-        FolderInfo info = folder.mInfo;
         String name = folderName(folder);
+        if (ungroupAcrossPages(folder)) {
+            complete(mLauncher.getString(R.string.batch_edit_folder_ungrouped, name));
+        }
+    }
+
+    boolean ungroupAcrossPages(FolderIcon folder) {
+        FolderInfo info = folder.mInfo;
         ArrayList<ItemInfo> items = new ArrayList<>(info.getContents());
         items.sort(Folder.ITEM_POS_COMPARATOR);
         CellLayout source = parentLayout(folder);
@@ -273,7 +279,7 @@ final class WorkspaceFolderActions {
             if (item.id == ItemInfo.NO_ID || item.container != info.id
                     || !FolderInfo.willAcceptItemType(item.itemType)) {
                 showMessage(R.string.batch_edit_folder_unavailable);
-                return;
+                return false;
             }
             Placement placement = null;
             for (PagePlan page : pages) {
@@ -287,14 +293,14 @@ final class WorkspaceFolderActions {
                 placement = page.place(item);
                 if (placement == null) {
                     showMessage(R.string.batch_edit_no_space);
-                    return;
+                    return false;
                 }
                 pages.add(page);
             }
             placement.view = mLauncher.getItemInflater().inflateItem(item, template, CONTAINER_DESKTOP);
             if (placement.view == null) {
                 showMessage(R.string.batch_edit_folder_unavailable);
-                return;
+                return false;
             }
             placements.add(placement);
         }
@@ -331,7 +337,7 @@ final class WorkspaceFolderActions {
         }
         mLauncher.getModelWriter().ungroupFolderInDatabase(info, items);
         mWorkspace.snapToPage(firstPage);
-        complete(mLauncher.getString(R.string.batch_edit_folder_ungrouped, name));
+        return true;
     }
 
     private void complete(String announcement) {
