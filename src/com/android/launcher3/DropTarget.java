@@ -163,4 +163,8 @@ public interface DropTarget {
     default @Nullable View getDropView() {
         return (View) this;
     }
+
+    default boolean acceptsWorkspaceBatchDrag() {
+        return false;
+    }
 }

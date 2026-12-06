@@ -612,10 +612,10 @@ public abstract class DragController<T extends ActivityContext>
         mCoordinatesTemp[1] = y;
         final Rect r = mRectTemp;
         final ArrayList<DropTarget> dropTargets = mDropTargets;
-        final int count = mOptions != null && mOptions.isWorkspaceBatchDrag ? 0 : dropTargets.size();
-        for (int i = count - 1; i >= 0; i--) {
+        final boolean batchDrag = mOptions != null && mOptions.isWorkspaceBatchDrag;
+        for (int i = dropTargets.size() - 1; i >= 0; i--) {
             DropTarget target = dropTargets.get(i);
-            if (!target.isDropEnabled())
+            if ((batchDrag && !target.acceptsWorkspaceBatchDrag()) || !target.isDropEnabled())
                 continue;
 
             target.getHitRectRelativeToDragLayer(r);

@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.PathInterpolator;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,13 +26,16 @@ import com.android.launcher3.graphics.DragPreviewProvider;
 import com.android.launcher3.graphics.WorkspaceSelectionBadge;
 import com.android.launcher3.icons.BitmapRenderer;
 import com.android.launcher3.icons.FastBitmapDrawable;
+import com.android.launcher3.model.ModelWriter;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.touch.ItemLongClickListener;
 import com.android.launcher3.util.GridOccupancy;
+import com.android.launcher3.util.IntSet;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.WorkspaceBatchPlacement;
 import com.android.launcher3.views.BaseDragLayer;
+import com.android.launcher3.views.Snackbar;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,6 +46,9 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 public final class WorkspaceBatchEditor {
+    private static final int TOOLBAR_ENTER_DURATION = 367;
+    private static final int TOOLBAR_ENTER_OFFSET_DP = 64;
+
     private final Launcher mLauncher;
     private final Workspace<?> mWorkspace;
     private final LinkedHashSet<BubbleTextView> mSelected = new LinkedHashSet<>();
@@ -49,9 +56,12 @@ public final class WorkspaceBatchEditor {
     private final Map<View, NonSelectableState> mNonSelectableViews = new LinkedHashMap<>();
     private final ArrayList<BubbleTextView> mDragged = new ArrayList<>();
     private View mToolbar;
+    private View mPanel;
+    private PagePreviewStrip mStrip;
     private TextView mCount;
     private View mMove;
     private View mFolders;
+    private View mRemove;
     private WorkspaceFolderActions mFolderActions;
     private boolean mActive;
     private boolean mDragging;
@@ -120,10 +130,11 @@ public final class WorkspaceBatchEditor {
         mActive = true;
         mPendingCleanup = false;
         ensureToolbar();
+        mPanel = mToolbar.findViewById(R.id.batch_edit_panel);
         GradientDrawable background = new GradientDrawable();
         background.setColor(Themes.getAttrColor(mLauncher, R.attr.popupColorPrimary));
         background.setCornerRadius(dp(24));
-        mToolbar.setBackground(background);
+        mPanel.setBackground(background);
         BaseDragLayer.LayoutParams lp = new BaseDragLayer.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.BOTTOM;
@@ -133,6 +144,11 @@ public final class WorkspaceBatchEditor {
         mCount = mToolbar.findViewById(R.id.batch_edit_count);
         mMove = mToolbar.findViewById(R.id.batch_edit_move);
         mFolders = mToolbar.findViewById(R.id.batch_edit_folders);
+        mRemove = mToolbar.findViewById(R.id.batch_edit_remove);
+        mRemove.setOnClickListener(v -> removeSelected());
+        mStrip = mToolbar.findViewById(R.id.batch_edit_page_preview);
+        mStrip.bind(this);
+        mLauncher.getDragController().addDropTarget(mStrip);
         if (mFolderActions == null) mFolderActions = new WorkspaceFolderActions(mLauncher, mWorkspace);
         mFolders.setOnClickListener(v -> mFolderActions.show(new ArrayList<>(mSelected)));
         mToolbar.findViewById(R.id.batch_edit_done).setOnClickListener(v -> finish());
@@ -144,6 +160,10 @@ public final class WorkspaceBatchEditor {
             CellLayout empty = mWorkspace.getScreenWithId(Workspace.EXTRA_EMPTY_SCREEN_ID);
             if (empty != null) mWorkspace.snapToPage(mWorkspace.indexOfChild(empty));
         });
+        mToolbar.setAlpha(0f);
+        mToolbar.setTranslationY(dp(TOOLBAR_ENTER_OFFSET_DP));
+        mToolbar.animate().alpha(1f).translationY(0f).setDuration(TOOLBAR_ENTER_DURATION)
+                .setInterpolator(new PathInterpolator(0f, 0f, 0.33f, 1f)).start();
         refreshIcons();
     }
 
@@ -169,11 +189,17 @@ public final class WorkspaceBatchEditor {
         mDragged.clear();
         mLastOccupied = null;
         mLastSpans = mLastPositions = null;
+        mLauncher.getDragController().removeDropTarget(mStrip);
+        mStrip.unbind();
+        mToolbar.animate().cancel();
         mLauncher.getDragLayer().removeView(mToolbar);
         mToolbar = null;
+        mPanel = null;
+        mStrip = null;
         mCount = null;
         mMove = null;
         mFolders = null;
+        mRemove = null;
         mActive = mDragging = false;
         mClosing = false;
         mPendingCleanup = true;
@@ -278,7 +304,8 @@ public final class WorkspaceBatchEditor {
             if (parent != null) parent.markCellsAsUnoccupiedForView(icon);
             icon.setVisibility(View.INVISIBLE);
         }
-        mToolbar.setVisibility(View.INVISIBLE);
+        mPanel.setVisibility(View.INVISIBLE);
+        updateToolbar();
     }
 
     public void onDragEnd() {
@@ -287,7 +314,7 @@ public final class WorkspaceBatchEditor {
         mDragged.clear();
         mDragging = false;
         if (mActive && !mClosing) {
-            mToolbar.setVisibility(View.VISIBLE);
+            mPanel.setVisibility(View.VISIBLE);
             refreshIcons();
         }
     }
@@ -318,6 +345,60 @@ public final class WorkspaceBatchEditor {
     void onFolderActionCompleted() {
         mSelected.clear();
         refreshIcons();
+    }
+
+    void onPagesChanged() {
+        if (mActive && mStrip != null) mStrip.post(this::updateToolbar);
+    }
+
+    int[][] previewPageDrop(CellLayout target) {
+        int[][] positions = mDragging ? plan(target, mDragged, 0, 0) : null;
+        if (positions == null) return null;
+        int[][] cells = new int[positions.length][];
+        for (int i = 0; i < positions.length; i++) {
+            cells[i] = new int[] {positions[i][0], positions[i][1],
+                    mLastSpans[i][0], mLastSpans[i][1]};
+        }
+        return cells;
+    }
+
+    boolean canDropOnPage(CellLayout target) {
+        if (previewPageDrop(target) != null) return true;
+        showNoSpace();
+        return false;
+    }
+
+    int[][] dropOnPage(CellLayout target) {
+        int[][] cells = previewPageDrop(target);
+        if (cells == null) {
+            showNoSpace();
+            return null;
+        }
+        if (!move(target, new ArrayList<>(mDragged), 0, 0, false)) return null;
+        return cells;
+    }
+
+    private void removeSelected() {
+        if (mDragging || mSelected.isEmpty() || mLauncher.isWorkspaceLocked()
+                || LauncherPrefs.WORKSPACE_LOCK.get(mLauncher)) return;
+        ArrayList<BubbleTextView> icons = new ArrayList<>(mSelected);
+        icons.removeIf(icon -> !isSelectable(icon));
+        if (icons.isEmpty()) return;
+        ModelWriter writer = mLauncher.getModelWriter();
+        IntSet pages = new IntSet();
+        writer.prepareToUndoDelete();
+        for (BubbleTextView icon : icons) {
+            ItemInfo info = (ItemInfo) icon.getTag();
+            pages.add(info.screenId);
+            mLauncher.removeItem(icon, info, true, "batch edit remove");
+        }
+        mSelected.clear();
+        refreshIcons();
+        Snackbar.show(mLauncher, R.string.item_removed, R.string.undo, writer::commitDelete,
+                () -> {
+                    mLauncher.setPagesToBindSynchronously(pages);
+                    writer.abortDelete();
+                });
     }
 
     private int[][] plan(CellLayout target, List<BubbleTextView> icons, int x, int y) {
@@ -381,27 +462,28 @@ public final class WorkspaceBatchEditor {
         drag.deferDragViewCleanupPostAnimation = false;
         int[] cell = new int[2];
         target.pointToCellExact((int) x, (int) y, cell);
-        move(target, new ArrayList<>(mDragged), cell[0], cell[1]);
+        move(target, new ArrayList<>(mDragged), cell[0], cell[1], true);
     }
 
     private void moveToCurrentPage() {
         if (mDragging || !mWorkspace.isFinishedSwitchingState()
                 || mWorkspace.isPageInTransition()) return;
         move((CellLayout) mWorkspace.getPageAt(mWorkspace.getNextPage()),
-                new ArrayList<>(mSelected), 0, 0);
+                new ArrayList<>(mSelected), 0, 0, true);
     }
 
-    private void move(CellLayout target, ArrayList<BubbleTextView> icons, int x, int y) {
+    private boolean move(CellLayout target, ArrayList<BubbleTextView> icons, int x, int y,
+            boolean snap) {
         int[][] positions = plan(target, icons, x, y);
         if (positions == null) {
             showNoSpace();
-            return;
+            return false;
         }
         if (Workspace.EXTRA_EMPTY_SCREEN_IDS.contains(mWorkspace.getCellLayoutId(target))) {
             mWorkspace.commitExtraEmptyScreens();
         }
         int screenId = mWorkspace.getCellLayoutId(target);
-        if (screenId < 0) return;
+        if (screenId < 0) return false;
 
         for (BubbleTextView icon : icons) parentLayout(icon).removeView(icon);
         ArrayList<ItemInfo> items = new ArrayList<>(icons.size());
@@ -421,11 +503,12 @@ public final class WorkspaceBatchEditor {
             items.add(info);
         }
         mLauncher.getModelWriter().moveItemsInDatabase(items, CONTAINER_DESKTOP, screenId);
-        mWorkspace.snapToPage(mWorkspace.indexOfChild(target));
+        if (snap) mWorkspace.snapToPage(mWorkspace.indexOfChild(target));
         mSelected.clear();
         refreshIcons();
         mWorkspace.announceForAccessibility(mLauncher.getResources().getQuantityString(
                 R.plurals.batch_edit_moved, icons.size(), icons.size()));
+        return true;
     }
 
     private void updateToolbar() {
@@ -435,6 +518,8 @@ public final class WorkspaceBatchEditor {
                 : mLauncher.getResources().getQuantityString(R.plurals.batch_edit_count, count, count));
         mMove.setEnabled(count > 0 && !mDragging);
         mFolders.setEnabled(!mDragging);
+        mRemove.setEnabled(count > 0 && !mDragging);
+        mStrip.refresh();
     }
 
     private void showNoSpace() {

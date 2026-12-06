@@ -38,7 +38,7 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
 
     override fun getTransitionDuration(context: ActivityContext, isToState: Boolean) = 150
 
-    override fun getVisibleElements(launcherUiState: LauncherUiState) = WORKSPACE_PAGE_INDICATOR
+    override fun getVisibleElements(launcherUiState: LauncherUiState) = 0
 
     override fun <T> getDepthUnchecked(context: T): Float where T : Context?, T : ActivityContext? {
         return DEPTH_15_PERCENT

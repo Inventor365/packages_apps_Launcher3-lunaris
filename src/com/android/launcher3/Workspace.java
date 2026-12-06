@@ -684,6 +684,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         cl.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         super.onViewAdded(child);
         mLauncher.updatePaginationArrowVisibilities();
+        if (mBatchEditor != null) mBatchEditor.onPagesChanged();
     }
 
     @Override
@@ -693,6 +694,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
         super.onViewRemoved(child);
         mLauncher.updatePaginationArrowVisibilities();
+        if (mBatchEditor != null) mBatchEditor.onPagesChanged();
     }
 
     /**
