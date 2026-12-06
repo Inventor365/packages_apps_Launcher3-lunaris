@@ -665,6 +665,10 @@
 
     <string name="hotseat_bottom_space_default_title">Default hotseat spacing</string>
     <string name="hotseat_bottom_space_default_summary">Use the default bottom spacing for the hotseat. Disable for a reduced spacing.</string>
+    <string name="dock_custom_icon_count_title">Custom dock icon count</string>
+    <string name="dock_custom_icon_count_summary_on">Dock icon count is set separately</string>
+    <string name="dock_custom_icon_count_summary_off">Dock follows the app grid</string>
+    <string name="dock_icon_count_title">Dock icons</string>
 
     <!-- Custom icon -->
     <string name="app_info_custom_icon_title">Custom icon</string>

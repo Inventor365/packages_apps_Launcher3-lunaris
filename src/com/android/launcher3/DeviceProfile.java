@@ -143,6 +143,7 @@ public class DeviceProfile {
     public int hotseatCellHeightPx;
     private int mHotseatColumnSpan;
     private int mHotseatWidthPx; // not used in vertical bar layout
+    private int mHotseatExtraWidthPx;
     // In portrait: size = height, in landscape: size = width
     public int hotseatBarSizePx;
     public int hotseatBarBottomSpacePx;
@@ -758,6 +759,12 @@ public class DeviceProfile {
         }
         hotseatQsbWidth = calculateQsbWidth(hotseatBorderSpace);
 
+        mHotseatExtraWidthPx = 0;
+        if (inv.isCustomDockIconCount && !isQsbInline && !mDeviceProperties.isTwoPanels()
+                && !getHotseatProfile().getAreNavButtonsInline()) {
+            fitCustomDockIconCount();
+        }
+
         // Spaces should be correct when the nav buttons are not inline
         if (!getHotseatProfile().getAreNavButtonsInline()) {
             return;
@@ -800,6 +807,24 @@ public class DeviceProfile {
         } while (
                 hotseatBorderSpace < getHotseatProfile().getMinIconSpacePx()
                         && numShownHotseatIcons > 1);
+    }
+
+    private void fitCustomDockIconCount() {
+        int minIconSpacePx = getHotseatProfile().getMinIconSpacePx();
+        if (hotseatBorderSpace >= minIconSpacePx) {
+            return;
+        }
+        int requiredWidthPx = getWorkspaceIconProfile().getIconSizePx() * numShownHotseatIcons
+                + minIconSpacePx * (numShownHotseatIcons - 1);
+        int maxWidthPx = mDeviceProperties.getAvailableWidthPx()
+                - 2 * mWorkspaceProfile.getEdgeMarginPx();
+        int widthPx = Math.min(requiredWidthPx, maxWidthPx);
+        if (widthPx > mHotseatWidthPx) {
+            mHotseatExtraWidthPx = widthPx - mHotseatWidthPx;
+            mHotseatWidthPx = widthPx;
+            hotseatBorderSpace = calculateHotseatBorderSpace(widthPx, 0);
+        }
+        hotseatBorderSpace = max(0, hotseatBorderSpace);
     }
 
     private void updateHotseatWidthAndBorderSpace(int columns) {
@@ -1309,7 +1334,8 @@ public class DeviceProfile {
                 }
             } else {
                 int sideSpacing = isQsbInline ? (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2 : 
-                        (mDeviceProperties.getAvailableWidthPx() - (hotseatQsbWidth + iconExtraSpacePx)) / 2;
+                        (mDeviceProperties.getAvailableWidthPx() - (hotseatQsbWidth + iconExtraSpacePx
+                                + mHotseatExtraWidthPx)) / 2;
                 if (isRtl) {
                     hotseatBarPadding.left = sideSpacing + mInsets.left;
                     hotseatBarPadding.right = sideSpacing + getAdditionalQsbSpace() + mInsets.right;
@@ -1323,7 +1349,8 @@ public class DeviceProfile {
             hotseatBarPadding.bottom = hotseatBarBottomPadding;
         } else {
             int sideSpacing = isQsbInline ? (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2 : 
-                            (mDeviceProperties.getAvailableWidthPx() - (hotseatQsbWidth + iconExtraSpacePx)) / 2;
+                            (mDeviceProperties.getAvailableWidthPx() - (hotseatQsbWidth + iconExtraSpacePx
+                                + mHotseatExtraWidthPx)) / 2;
             if (isRtl) {
                 hotseatBarPadding.set(sideSpacing + mInsets.left,
                         0,
@@ -1706,6 +1733,7 @@ public class DeviceProfile {
         writer.println(prefix + pxToDpStr("hotseatBarSizePx", hotseatBarSizePx));
         writer.println(prefix + "\tmHotseatColumnSpan: " + mHotseatColumnSpan);
         writer.println(prefix + pxToDpStr("mHotseatWidthPx", mHotseatWidthPx));
+        writer.println(prefix + pxToDpStr("mHotseatExtraWidthPx", mHotseatExtraWidthPx));
         writer.println(prefix + pxToDpStr("hotseatCellHeightPx", hotseatCellHeightPx));
         writer.println(prefix + pxToDpStr("hotseatBarBottomSpacePx", hotseatBarBottomSpacePx));
         writer.println(prefix + pxToDpStr("mHotseatBarEdgePaddingPx",

@@ -100,7 +100,7 @@ public class AutoInstallsLayout {
 
         // Try with grid size and hotseat count
         String layoutName = String.format(Locale.ENGLISH, FORMATTED_LAYOUT_RES_WITH_HOSTEAT,
-                grid.numColumns, grid.numRows, grid.numDatabaseHotseatIcons);
+                grid.numColumns, grid.numRows, grid.numGridHotseatIcons);
         int layoutId = partner.getXmlResId(layoutName);
 
         // Try with only grid size

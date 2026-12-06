@@ -22,6 +22,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -37,6 +38,7 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreferenceCompat;
 
+import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.LauncherPrefs;
@@ -45,6 +47,7 @@ import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.search.universal.CalendarProvider;
+import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
 import com.android.launcher3.smartspace.SmartspaceEvent;
 import com.android.launcher3.notification.NotificationListener;
 import com.android.launcher3.util.SettingsCache;
@@ -133,7 +136,9 @@ public class SettingsHomescreen extends ComposeSettingsActivity
                 LauncherPrefs.SHOW_QUICKSPACE_WEATHER_PROVIDER.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.SHOW_QUICKSPACE_WEATHER_TEXT.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.AUTO_HIDE_DOTS.getSharedPrefKey().equals(key) ||
-                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT.getSharedPrefKey().equals(key)) {
+                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.DOCK_CUSTOM_ICON_COUNT.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.DOCK_ICON_COUNT.getSharedPrefKey().equals(key)) {
             LauncherAppState.INSTANCE.executeIfCreated(app -> app.setNeedsRestart());
         }
     }
@@ -196,6 +201,7 @@ public class SettingsHomescreen extends ComposeSettingsActivity
 
             updateIsGoogleAppEnabled();
             updateAutoAddIconsPreferenceState();
+            setupDockIconCountPrefs();
 
             if (!VibratorWrapper.INSTANCE.get(getContext()).hasVibrator()) {
                 PreferenceCategory generalCategory = (PreferenceCategory) findPreference(KEY_GENERAL_CATEGORY);
@@ -214,6 +220,30 @@ public class SettingsHomescreen extends ComposeSettingsActivity
 
             getPreferenceManager().getSharedPreferences()
                     .registerOnSharedPreferenceChangeListener(this);
+        }
+
+        private void setupDockIconCountPrefs() {
+            Context context = getContext();
+            Preference customCountPref = findPreference(
+                    LauncherPrefs.DOCK_CUSTOM_ICON_COUNT.getSharedPrefKey());
+            CustomSeekBarPreference countPref = findPreference(
+                    LauncherPrefs.DOCK_ICON_COUNT.getSharedPrefKey());
+            if (context == null || customCountPref == null || countPref == null) {
+                return;
+            }
+            InvariantDeviceProfile idp = InvariantDeviceProfile.INSTANCE.get(context);
+            if (idp.deviceType != InvariantDeviceProfile.TYPE_PHONE) {
+                customCountPref.setVisible(false);
+                countPref.setVisible(false);
+                return;
+            }
+            int gridCount = Utilities.boundToRange(idp.numGridHotseatIcons,
+                    InvariantDeviceProfile.MIN_CUSTOM_DOCK_ICONS,
+                    InvariantDeviceProfile.MAX_CUSTOM_DOCK_ICONS);
+            countPref.setDefaultValue(gridCount, false);
+            if (!LauncherPrefs.get(context).has(LauncherPrefs.DOCK_ICON_COUNT)) {
+                countPref.setValue(gridCount);
+            }
         }
 
         private void updateIsGoogleAppEnabled() {

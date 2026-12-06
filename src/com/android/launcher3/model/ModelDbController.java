@@ -576,7 +576,7 @@ public class ModelDbController {
                 .appendQueryParameter("version", "1")
                 .appendQueryParameter("gridWidth", Integer.toString(grid.numColumns))
                 .appendQueryParameter("gridHeight", Integer.toString(grid.numRows))
-                .appendQueryParameter("hotseatSize", Integer.toString(grid.numDatabaseHotseatIcons))
+                .appendQueryParameter("hotseatSize", Integer.toString(grid.numGridHotseatIcons))
                 .build();
     }
 

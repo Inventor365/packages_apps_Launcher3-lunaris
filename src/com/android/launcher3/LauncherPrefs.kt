@@ -353,6 +353,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val HOTSEAT_QSB_STROKE_WIDTH = backedUpItem("pref_hotseat_qsb_stroke_width", 0)
         @JvmField val HOTSEAT_QSB_HEIGHT = backedUpItem("pref_hotseat_qsb_height", true)
         @JvmField val HOTSEAT_BOTTOM_SPACE_DEFAULT = backedUpItem("pref_hotseat_bottom_space_default", true)
+        @JvmField val DOCK_CUSTOM_ICON_COUNT = backedUpItem("pref_dock_custom_icon_count", false)
+        @JvmField val DOCK_ICON_COUNT = backedUpItem("pref_dock_icon_count", -1)
         @JvmField val ICON_SIZE = backedUpItem("pref_custom_icon_size", 100)
         @JvmField val RECENTS_CLEAR_ALL = backedUpItem("pref_recents_clear_all", true)
         @JvmField val RECENTS_LENS = backedUpItem("pref_recents_lens", true)

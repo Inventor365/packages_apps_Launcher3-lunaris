@@ -97,7 +97,8 @@ public class HotseatEduController {
         }
         boolean isPortrait = !mLauncher.getDeviceProfile().isVerticalBarLayout();
         int hotseatItemsNum = mLauncher.getDeviceProfile().numShownHotseatIcons;
-        for (int i = 0; i < hotseatItemsNum; i++) {
+        int itemsToMove = Math.min(hotseatItemsNum, mLauncher.getDeviceProfile().inv.numColumns);
+        for (int i = 0; i < itemsToMove; i++) {
             int x = isPortrait ? i : 0;
             int y = isPortrait ? 0 : hotseatItemsNum - i - 1;
             View child = mHotseat.getChildAt(x, y);

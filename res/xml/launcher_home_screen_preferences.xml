@@ -75,6 +75,23 @@
             android:persistent="true"
             launcher:iconSpaceReserved="false" />
 
+        <SwitchPreferenceCompat
+            android:key="pref_dock_custom_icon_count"
+            android:title="@string/dock_custom_icon_count_title"
+            android:summaryOn="@string/dock_custom_icon_count_summary_on"
+            android:summaryOff="@string/dock_custom_icon_count_summary_off"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+            android:key="pref_dock_icon_count"
+            android:title="@string/dock_icon_count_title"
+            android:persistent="true"
+            android:max="7"
+            settings:min="2"
+            android:dependency="pref_dock_custom_icon_count" />
+
     </PreferenceCategory>
 
     <PreferenceCategory
