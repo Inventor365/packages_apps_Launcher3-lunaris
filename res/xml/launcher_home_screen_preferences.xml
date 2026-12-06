@@ -168,6 +168,16 @@
             android:persistent="true"
             launcher:iconSpaceReserved="false" />
 
+        <ListPreference
+            android:key="pref_app_animation_speed"
+            android:title="@string/app_animation_speed_title"
+            android:summary="%s"
+            android:entries="@array/app_animation_speed_entries"
+            android:entryValues="@array/app_animation_speed_values"
+            android:defaultValue="normal"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
         <SwitchPreferenceCompat
             android:key="pref_app_launch_blur"
             android:title="@string/pref_app_launch_blur_title"

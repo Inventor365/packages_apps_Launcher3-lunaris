@@ -117,6 +117,18 @@
         <item>tilt</item>
     </string-array>
 
+    <string-array name="app_animation_speed_entries">
+        <item>@string/app_animation_speed_fast</item>
+        <item>@string/app_animation_speed_medium</item>
+        <item>@string/app_animation_speed_normal</item>
+    </string-array>
+
+    <string-array name="app_animation_speed_values" translatable="false">
+        <item>fast</item>
+        <item>medium</item>
+        <item>normal</item>
+    </string-array>
+
     <string-array name="recents_styles_entries">
         <item>@string/recents_style_default</item>
         <item>@string/recents_style_stock</item>

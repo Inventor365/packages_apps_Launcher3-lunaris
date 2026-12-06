@@ -645,6 +645,11 @@
     <string name="workspace_page_transition_flip">Flip</string>
     <string name="workspace_page_transition_tilt">Tilt</string>
 
+    <string name="app_animation_speed_title">App animation speed</string>
+    <string name="app_animation_speed_fast">Fast</string>
+    <string name="app_animation_speed_medium">Medium</string>
+    <string name="app_animation_speed_normal">Normal</string>
+
     <!-- App launch blur -->
     <string name="pref_app_launch_blur_title">App launch/close blur</string>
     <string name="pref_app_launch_blur_summary">Show blur effect when launching or closing apps</string>
