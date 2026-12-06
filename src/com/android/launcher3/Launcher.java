@@ -266,6 +266,7 @@ import com.android.launcher3.views.FloatingSurfaceView;
 import com.android.launcher3.views.ListenerView;
 import com.android.launcher3.views.OptionsPopupView;
 import com.android.launcher3.views.ScrimView;
+import com.android.launcher3.views.UninstallDissolveView;
 import com.android.launcher3.views.UpdateDeferrableView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
@@ -2698,6 +2699,7 @@ public class Launcher extends StatefulActivity<LauncherState>
      */
     @Override
     public void bindWorkspaceComponentsRemoved(Predicate<ItemInfo> matcher) {
+        UninstallDissolveView.playForRemovedItems(this, matcher);
         mWorkspace.getBatchEditor().onItemsRemoved(matcher);
         mModelCallbacks.bindWorkspaceComponentsRemoved(matcher);
     }
