@@ -71,6 +71,9 @@ public class PreviewBackground extends DelegatedCellDrawing {
     @VisibleForTesting protected static final float HOVER_SCALE = 1.1f;
     @VisibleForTesting protected static final int HOVER_ANIMATION_DURATION = 300;
 
+    private static final int SHAPE_ESTIMATE_SIZE = 1000;
+    private static final float DIAGONAL_INSET_TO_RADIUS = (float) (1 / (1 - Math.sqrt(0.5)));
+
     private final Context mContext;
     private final PorterDuffXfermode mShadowPorterDuffXfermode
             = new PorterDuffXfermode(PorterDuff.Mode.DST_OUT);
@@ -81,6 +84,9 @@ public class PreviewBackground extends DelegatedCellDrawing {
     private final Rect mBackgroundBounds = new Rect();
     private final Rect mTargetBackgroundBounds = new Rect();
     private final RectF mScaledBackgroundBounds = new RectF();
+
+    private ShapeDelegate mEstimatedShape;
+    private float mEstimatedRadiusRatio;
 
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -463,7 +469,8 @@ public class PreviewBackground extends DelegatedCellDrawing {
             RectF bounds,
             float scale) {
         if (!(shape instanceof ShapeDelegate.RoundedSquare roundedSquare)) {
-            return 0f;
+            return getEstimatedRadiusRatio(shape)
+                    * Math.min(bounds.width(), bounds.height()) / 2f;
         }
 
         if ((mSpanX == 2 && mSpanY == 1) || (mSpanX == 1 && mSpanY == 2)) {
@@ -493,6 +500,38 @@ public class PreviewBackground extends DelegatedCellDrawing {
         return Math.min(
                 fixedRadius,
                 Math.min(bounds.width(), bounds.height()) / 2f);
+    }
+
+    private float getEstimatedRadiusRatio(ShapeDelegate shape) {
+        if (!shape.equals(mEstimatedShape)) {
+            mEstimatedShape = shape;
+            mEstimatedRadiusRatio = estimateRadiusRatio(shape);
+        }
+        return mEstimatedRadiusRatio;
+    }
+
+    private static float estimateRadiusRatio(ShapeDelegate shape) {
+        int size = SHAPE_ESTIMATE_SIZE;
+        int half = size / 2;
+        Path path = new Path();
+        shape.addToPathInBounds(path, new RectF(0, 0, size, size));
+        Region region = new Region();
+        region.setPath(path, new Region(0, 0, size, size));
+        if (region.isEmpty()) {
+            return 0f;
+        }
+        int maxInset = 0;
+        int[][] corners = {{0, 0, 1, 1}, {size - 1, 0, -1, 1},
+                {0, size - 1, 1, -1}, {size - 1, size - 1, -1, -1}};
+        for (int[] corner : corners) {
+            int inset = 0;
+            while (inset < half && !region.contains(
+                    corner[0] + corner[2] * inset, corner[1] + corner[3] * inset)) {
+                inset++;
+            }
+            maxInset = Math.max(maxInset, inset);
+        }
+        return Math.min(1f, maxInset * DIAGONAL_INSET_TO_RADIUS / half);
     }
 
     private void drawShapeInBounds(
