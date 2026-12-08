@@ -60,6 +60,15 @@
             launcher:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
+            android:key="pref_sleep_gesture_animation"
+            android:title="@string/pref_sleep_gesture_animation_title"
+            android:summary="@string/pref_sleep_gesture_animation_summary"
+            android:defaultValue="true"
+            android:persistent="true"
+            android:dependency="pref_sleep_gesture"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
             android:key="pref_hotseat_qsb_height"
             android:title="@string/hotseat_qsb_height_title"
             android:summary="@string/hotseat_qsb_height_summary"
