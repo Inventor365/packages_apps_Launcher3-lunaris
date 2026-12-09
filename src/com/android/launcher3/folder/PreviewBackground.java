@@ -81,6 +81,14 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
     private final Matrix mShaderMatrix = new Matrix();
     private final Path mPath = new Path();
+    private final Path mBlurPath = new Path();
+    private final RectF mBlurPathBounds = new RectF();
+    private float mBlurPathScale = Float.NaN;
+    private ShapeDelegate mBlurPathShape;
+    private int mBlurPathSpanX;
+    private int mBlurPathSpanY;
+    private int mBlurPathPreviewSize;
+    private boolean mBlurPathCircularExpanded;
     private final Rect mBackgroundBounds = new Rect();
     private final Rect mTargetBackgroundBounds = new Rect();
     private final RectF mScaledBackgroundBounds = new RectF();
@@ -446,8 +454,23 @@ public class PreviewBackground extends DelegatedCellDrawing {
     boolean drawPreviewBlur(Canvas canvas) {
         if (!(mInvalidateDelegate instanceof FolderIcon icon)) return false;
         RectF bounds = getBoundsAtScale(mScale);
-        getDrawnShapePath(mPath);
-        return icon.drawPreviewBlur(canvas, bounds, mPath, getDrawnCornerRadius());
+        ShapeDelegate shape = getShape();
+        if (shape != mBlurPathShape || mBlurPathScale != mScale
+                || mBlurPathSpanX != mSpanX || mBlurPathSpanY != mSpanY
+                || mBlurPathPreviewSize != previewSize
+                || mBlurPathCircularExpanded != mCircularExpandedFolders
+                || !mBlurPathBounds.equals(bounds)) {
+            mBlurPath.reset();
+            addShapeToPathInBounds(mBlurPath, bounds, mScale);
+            mBlurPathShape = shape;
+            mBlurPathScale = mScale;
+            mBlurPathSpanX = mSpanX;
+            mBlurPathSpanY = mSpanY;
+            mBlurPathPreviewSize = previewSize;
+            mBlurPathCircularExpanded = mCircularExpandedFolders;
+            mBlurPathBounds.set(bounds);
+        }
+        return icon.drawPreviewBlur(canvas, bounds, mBlurPath, getDrawnCornerRadius());
     }
 
     void drawBackground(Canvas canvas, boolean drewBlur) {
