@@ -68,6 +68,17 @@
             android:dependency="pref_sleep_gesture"
             launcher:iconSpaceReserved="false" />
 
+        <ListPreference
+            android:key="pref_sleep_gesture_animation_style"
+            android:title="@string/pref_sleep_gesture_animation_style_title"
+            android:summary="%s"
+            android:entries="@array/sleep_gesture_animation_style_entries"
+            android:entryValues="@array/sleep_gesture_animation_style_values"
+            android:defaultValue="suction"
+            android:persistent="true"
+            android:dependency="pref_sleep_gesture_animation"
+            launcher:iconSpaceReserved="false" />
+
         <SwitchPreferenceCompat
             android:key="pref_hotseat_qsb_height"
             android:title="@string/hotseat_qsb_height_title"

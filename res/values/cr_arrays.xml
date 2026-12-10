@@ -129,6 +129,18 @@
         <item>normal</item>
     </string-array>
 
+    <string-array name="sleep_gesture_animation_style_entries">
+        <item>@string/sleep_gesture_animation_style_suction</item>
+        <item>@string/sleep_gesture_animation_style_burn</item>
+        <item>@string/sleep_gesture_animation_style_pulse</item>
+    </string-array>
+
+    <string-array name="sleep_gesture_animation_style_values" translatable="false">
+        <item>suction</item>
+        <item>burn</item>
+        <item>pulse</item>
+    </string-array>
+
     <string-array name="recents_styles_entries">
         <item>@string/recents_style_default</item>
         <item>@string/recents_style_stock</item>

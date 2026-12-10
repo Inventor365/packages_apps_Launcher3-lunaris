@@ -1504,7 +1504,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             if (mScreenOffAnimator == null) {
                 mScreenOffAnimator = new ScreenOffSuctionAnimator(this);
             }
-            if (mScreenOffAnimator.start(x, y, getTaskbarRootView(), sleep)) {
+            final int style = ScreenOffSuctionAnimator.styleFromPref(
+                    LauncherPrefs.SLEEP_GESTURE_ANIMATION_STYLE.get(this));
+            if (mScreenOffAnimator.start(x, y, getTaskbarRootView(), style, sleep)) {
                 return;
             }
         }

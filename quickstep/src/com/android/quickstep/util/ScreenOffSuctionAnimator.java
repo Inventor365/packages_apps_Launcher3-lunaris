@@ -72,7 +72,13 @@ public final class ScreenOffSuctionAnimator {
 
     private static final String TAG = "ScreenOffSuction";
 
+    public static final int STYLE_SUCTION = 0;
+    public static final int STYLE_BURN = 1;
+    public static final int STYLE_PULSE = 2;
+
     private static final long DURATION_MS = 500L;
+    private static final long BURN_DURATION_MS = 650L;
+    private static final long PULSE_DURATION_MS = 520L;
     private static final long START_TIMEOUT_MS = 300L;
     private static final long SLEEP_TIMEOUT_MS = 1800L;
     private static final long RESTORE_DURATION_MS = 240L;
@@ -97,6 +103,141 @@ public final class ScreenOffSuctionAnimator {
     private static final int LAYER_GRAIN = 2;
 
     private static final Interpolator COLLAPSE = new PathInterpolator(0.35f, 0.05f, 0.3f, 1f);
+    private static final Interpolator PULSE_CURVE =
+            new PathInterpolator(0.45f, 0.05f, 0.55f, 0.95f);
+
+    private static final float BURN_FRONT_START = 1.28f;
+    private static final float BURN_FRONT_END = -0.52f;
+    private static final float PULSE_WIDTH_START = 0.02f;
+    private static final float PULSE_WIDTH_GROWTH = 0.03f;
+    private static final float PULSE_BEND = 0.06f;
+    private static final float PULSE_CHROMA = 0.012f;
+    private static final int DEFAULT_ACCENT = 0xFFFF6E40;
+
+    private static final String NOISE = ""
+            + "float hash(float2 q) {\n"
+            + "    float3 p3 = fract(float3(q.xyx) * 0.1031);\n"
+            + "    p3 += dot(p3, p3.yzx + 33.33);\n"
+            + "    return fract((p3.x + p3.y) * p3.z);\n"
+            + "}\n"
+            + "float vnoise(float2 q) {\n"
+            + "    float2 i = floor(q);\n"
+            + "    float2 f = fract(q);\n"
+            + "    float2 u = f * f * (3.0 - 2.0 * f);\n"
+            + "    float a = hash(i);\n"
+            + "    float b = hash(i + float2(1.0, 0.0));\n"
+            + "    float c = hash(i + float2(0.0, 1.0));\n"
+            + "    float d = hash(i + float2(1.0, 1.0));\n"
+            + "    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);\n"
+            + "}\n"
+            + "float fbm(float2 q) {\n"
+            + "    float v = 0.0;\n"
+            + "    float a = 0.5;\n"
+            + "    for (int i = 0; i < 4; i++) {\n"
+            + "        v += a * vnoise(q);\n"
+            + "        q = q * 2.03 + float2(17.1, 9.7);\n"
+            + "        a *= 0.5;\n"
+            + "    }\n"
+            + "    return v / 0.9375;\n"
+            + "}\n";
+
+    private static final String BURN_SHADER = ""
+            + "uniform shader uContent;\n"
+            + "uniform float2 uSize;\n"
+            + "uniform float2 uCenter;\n"
+            + "uniform float uMinDim;\n"
+            + "uniform float uFront;\n"
+            + "uniform float uTime;\n"
+            + "layout(color) uniform half4 uAccent;\n"
+            + NOISE
+            + "half4 main(float2 p) {\n"
+            + "    float dt = length(p - uCenter);\n"
+            + "    float de = max(min(min(p.x, uSize.x - p.x), min(p.y, uSize.y - p.y)), 0.0);\n"
+            + "    float base = dt / max(dt + de, 0.0001);\n"
+            + "    base *= base;\n"
+            + "    if (base - uFront > 0.5) {\n"
+            + "        return half4(0.0, 0.0, 0.0, 1.0);\n"
+            + "    }\n"
+            + "    if (base - uFront < -0.27) {\n"
+            + "        return half4(uContent.eval(p).rgb, 1.0);\n"
+            + "    }\n"
+            + "    float3 accent = float3(uAccent.rgb);\n"
+            + "    float2 np = p / uMinDim;\n"
+            + "    float s = base + (fbm(np * 4.0) - 0.5) * 0.24\n"
+            + "            + (vnoise(np * 26.0) - 0.5) * 0.05;\n"
+            + "    float e = s - uFront;\n"
+            + "    float3 c;\n"
+            + "    if (e < 0.0) {\n"
+            + "        float heat = smoothstep(-0.12, 0.0, e);\n"
+            + "        float2 src = p;\n"
+            + "        if (heat > 0.0) {\n"
+            + "            float2 warp = float2(vnoise(np * 18.0 + float2(0.0, uTime * 3.0)),\n"
+            + "                    vnoise(np * 18.0 + float2(7.3, -uTime * 3.0))) - 0.5;\n"
+            + "            src = clamp(p + warp * (0.006 * heat * uMinDim), float2(0.0), uSize);\n"
+            + "        }\n"
+            + "        c = float3(uContent.eval(src).rgb);\n"
+            + "        c = mix(c, c * 0.55 + accent * 0.12, heat * 0.7);\n"
+            + "        c *= 1.0 - 0.85 * smoothstep(-0.035, -0.004, e);\n"
+            + "        c += accent * (exp(e / 0.006) * 0.9);\n"
+            + "    } else {\n"
+            + "        float rim = exp(-e / 0.010);\n"
+            + "        float glow = exp(-e / 0.045) * 0.55;\n"
+            + "        float flick = 0.65 + 0.7 * vnoise(np * 30.0 + float2(0.0, uTime * 8.0));\n"
+            + "        c = accent * ((rim * 1.3 + glow) * flick);\n"
+            + "        c = mix(c, float3(1.0, 0.96, 0.88),\n"
+            + "                clamp(rim * flick - 0.6, 0.0, 1.0) * 0.8);\n"
+            + "        float2 cg = np * 60.0;\n"
+            + "        float2 cell = floor(cg);\n"
+            + "        float h = hash(cell);\n"
+            + "        if (h > 0.965) {\n"
+            + "            float spark = smoothstep(0.38, 0.08, length(fract(cg) - 0.5));\n"
+            + "            float life = 1.0 - smoothstep(0.0, 0.12 + 0.2 * hash(cell + 3.1), e);\n"
+            + "            float tw = 0.6 + 0.4 * sin(uTime * 40.0 + h * 90.0);\n"
+            + "            c += accent * (spark * life * tw * 1.6);\n"
+            + "        }\n"
+            + "    }\n"
+            + "    return half4(half3(clamp(c, 0.0, 1.0)), 1.0);\n"
+            + "}\n";
+
+    private static final String PULSE_SHADER = ""
+            + "uniform shader uContent;\n"
+            + "uniform float2 uSize;\n"
+            + "uniform float2 uCenter;\n"
+            + "uniform float uRadius;\n"
+            + "uniform float uWidth;\n"
+            + "uniform float uBend;\n"
+            + "uniform float uChroma;\n"
+            + "uniform float uGlow;\n"
+            + "layout(color) uniform half4 uAccent;\n"
+            + "half4 main(float2 p) {\n"
+            + "    float2 d = p - uCenter;\n"
+            + "    float r = length(d);\n"
+            + "    float x = (r - uRadius) / uWidth;\n"
+            + "    if (x > 8.0) {\n"
+            + "        return half4(uContent.eval(p).rgb, 1.0);\n"
+            + "    }\n"
+            + "    float3 accent = float3(uAccent.rgb);\n"
+            + "    float tail = exp(x * 0.6) * 0.35;\n"
+            + "    if (x < -8.0) {\n"
+            + "        return half4(half3(clamp(accent * (tail * uGlow), 0.0, 1.0)), 1.0);\n"
+            + "    }\n"
+            + "    float3 c = float3(0.0);\n"
+            + "    if (x > -0.3) {\n"
+            + "        float2 dir = r > 0.0001 ? d / r : float2(0.0);\n"
+            + "        float wave = x * exp(-x * x * 0.5);\n"
+            + "        float2 src = p - dir * (uBend * wave);\n"
+            + "        float2 ca = dir * (uChroma * exp(-x * x * 0.25));\n"
+            + "        c.r = float(uContent.eval(clamp(src + ca, float2(0.0), uSize)).r);\n"
+            + "        c.g = float(uContent.eval(clamp(src, float2(0.0), uSize)).g);\n"
+            + "        c.b = float(uContent.eval(clamp(src - ca, float2(0.0), uSize)).b);\n"
+            + "        c *= smoothstep(-0.3, 0.6, x);\n"
+            + "    }\n"
+            + "    float core = exp(-x * x * 2.0);\n"
+            + "    float halo = x < 0.0 ? tail : exp(-x * 1.6) * 0.35;\n"
+            + "    c += accent * ((core * 1.4 + halo) * uGlow);\n"
+            + "    c = mix(c, float3(1.0), core * core * core * 0.5 * uGlow);\n"
+            + "    return half4(half3(clamp(c, 0.0, 1.0)), 1.0);\n"
+            + "}\n";
 
     private static final String SHADER = ""
             + "uniform shader uContent;\n"
@@ -210,6 +351,7 @@ public final class ScreenOffSuctionAnimator {
     private float mNavAlpha = 1f;
     private boolean mNavHidden;
     private Runnable mSleepAction;
+    private int mStyle = STYLE_SUCTION;
     private boolean mActive;
     private boolean mListening;
     private int mDisplayId = Display.INVALID_DISPLAY;
@@ -254,7 +396,17 @@ public final class ScreenOffSuctionAnimator {
         return mActive;
     }
 
-    public boolean start(float rawX, float rawY, @Nullable View navRoot,
+    public static int styleFromPref(@Nullable String value) {
+        if ("burn".equals(value)) {
+            return STYLE_BURN;
+        }
+        if ("pulse".equals(value)) {
+            return STYLE_PULSE;
+        }
+        return STYLE_SUCTION;
+    }
+
+    public boolean start(float rawX, float rawY, @Nullable View navRoot, int style,
             @NonNull Runnable sleepAction) {
         if (mActive || !ValueAnimator.areAnimatorsEnabled()) {
             return false;
@@ -264,6 +416,7 @@ public final class ScreenOffSuctionAnimator {
             return false;
         }
         mActive = true;
+        mStyle = style;
         mDisplayId = display.getDisplayId();
         mSleepAction = sleepAction;
         mNavRoot = navRoot;
@@ -342,7 +495,7 @@ public final class ScreenOffSuctionAnimator {
         if (colorSpace != null && colorSpace.isWideGamut()) {
             lp.setColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT);
         }
-        mView = new OverlayRoot(mWindowContext, generation, bitmap, rawX, rawY);
+        mView = new OverlayRoot(mWindowContext, generation, bitmap, rawX, rawY, mStyle);
         mWindowManager.addView(mView, lp);
         mViewAdded = true;
         mHandler.postDelayed(mStartTimeout, START_TIMEOUT_MS);
@@ -359,7 +512,7 @@ public final class ScreenOffSuctionAnimator {
             mNavHidden = true;
         }
         mAnimator = ValueAnimator.ofFloat(0f, 1f);
-        mAnimator.setDuration(DURATION_MS);
+        mAnimator.setDuration(durationFor(mStyle));
         mAnimator.setInterpolator(new LinearInterpolator());
         mAnimator.addUpdateListener(a -> {
             if (mView != null) {
@@ -503,6 +656,25 @@ public final class ScreenOffSuctionAnimator {
                 || state == Display.STATE_DOZE_SUSPEND;
     }
 
+    private static long durationFor(int style) {
+        switch (style) {
+            case STYLE_BURN:
+                return BURN_DURATION_MS;
+            case STYLE_PULSE:
+                return PULSE_DURATION_MS;
+            default:
+                return DURATION_MS;
+        }
+    }
+
+    private int resolveAccent() {
+        try {
+            return mContext.getColor(android.R.color.system_accent1_500) | 0xFF000000;
+        } catch (RuntimeException e) {
+            return DEFAULT_ACCENT;
+        }
+    }
+
     private static float velocity(float t) {
         final float h = 0.01f;
         final float a = Math.max(t - h, 0f);
@@ -518,15 +690,26 @@ public final class ScreenOffSuctionAnimator {
     private final class OverlayRoot extends FrameLayout {
 
         private final int mToken;
-        private final SuctionView mHalo;
-        private final SuctionView mCore;
-        private final SuctionView mGrain;
+        @Nullable private final SuctionView mHalo;
+        @Nullable private final SuctionView mCore;
+        @Nullable private final SuctionView mGrain;
+        @Nullable private final EffectView mEffect;
 
-        OverlayRoot(Context context, int token, Bitmap content, float rawX, float rawY) {
+        OverlayRoot(Context context, int token, Bitmap content, float rawX, float rawY,
+                int style) {
             super(context);
             mToken = token;
             setBackgroundColor(Color.BLACK);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            if (style == STYLE_BURN || style == STYLE_PULSE) {
+                mHalo = null;
+                mCore = null;
+                mGrain = null;
+                mEffect = new EffectView(context, content, rawX, rawY, style, resolveAccent());
+                addView(mEffect, new LayoutParams(MATCH_PARENT, MATCH_PARENT));
+                return;
+            }
+            mEffect = null;
             mHalo = new SuctionView(context, content, rawX, rawY, LAYER_HALO);
             mCore = new SuctionView(context, content, rawX, rawY, LAYER_CORE);
             mGrain = new SuctionView(context, content, rawX, rawY, LAYER_GRAIN);
@@ -536,6 +719,10 @@ public final class ScreenOffSuctionAnimator {
         }
 
         void setProgress(float progress) {
+            if (mEffect != null) {
+                mEffect.setProgress(progress);
+                return;
+            }
             mHalo.setProgress(progress);
             mCore.setProgress(progress);
             mGrain.setProgress(progress);
@@ -667,6 +854,86 @@ public final class ScreenOffSuctionAnimator {
             mShader.setFloatUniform("uGrainDensity", GRAIN_DENSITY);
             mShader.setFloatUniform("uTime", t * DURATION_MS / 1000f);
             mShader.setFloatUniform("uDrift", GRAIN_DRIFT * minDim * collapse);
+            canvas.drawPaint(mPaint);
+        }
+    }
+
+    private final class EffectView extends View {
+
+        private final Bitmap mContent;
+        private final float mRawX;
+        private final float mRawY;
+        private final int mStyle;
+        private final RuntimeShader mShader;
+        private final BitmapShader mBitmapShader;
+        private final Paint mPaint = new Paint();
+        private final Matrix mMatrix = new Matrix();
+        private final int[] mLocation = new int[2];
+
+        private float mProgress;
+
+        EffectView(Context context, Bitmap content, float rawX, float rawY, int style,
+                int accent) {
+            super(context);
+            mContent = content;
+            mRawX = rawX;
+            mRawY = rawY;
+            mStyle = style;
+            mShader = new RuntimeShader(style == STYLE_BURN ? BURN_SHADER : PULSE_SHADER);
+            mShader.setColorUniform("uAccent", accent);
+            mBitmapShader = new BitmapShader(content, Shader.TileMode.CLAMP,
+                    Shader.TileMode.CLAMP);
+            mBitmapShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+            mPaint.setShader(mShader);
+        }
+
+        void setProgress(float progress) {
+            mProgress = progress;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(@NonNull Canvas canvas) {
+            final int w = getWidth();
+            final int h = getHeight();
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            mMatrix.setScale((float) w / mContent.getWidth(), (float) h / mContent.getHeight());
+            mBitmapShader.setLocalMatrix(mMatrix);
+            mShader.setInputShader("uContent", mBitmapShader);
+
+            getLocationOnScreen(mLocation);
+            final float cx = Math.max(0f, Math.min(w, mRawX - mLocation[0]));
+            final float cy = Math.max(0f, Math.min(h, mRawY - mLocation[1]));
+            final float minDim = Math.min(w, h);
+            final float t = mProgress;
+
+            mShader.setFloatUniform("uSize", w, h);
+            mShader.setFloatUniform("uCenter", cx, cy);
+            if (mStyle == STYLE_BURN) {
+                mShader.setFloatUniform("uMinDim", minDim);
+                mShader.setFloatUniform("uFront",
+                        BURN_FRONT_START + (BURN_FRONT_END - BURN_FRONT_START) * t);
+                mShader.setFloatUniform("uTime", t * BURN_DURATION_MS / 1000f);
+            } else {
+                final float reach = Math.max(1f, Math.max(
+                        Math.max((float) Math.hypot(cx, cy), (float) Math.hypot(w - cx, cy)),
+                        Math.max((float) Math.hypot(cx, h - cy),
+                                (float) Math.hypot(w - cx, h - cy))));
+                final float width = Math.max(1f,
+                        (PULSE_WIDTH_START + PULSE_WIDTH_GROWTH * t) * minDim);
+                final float radius = -2f * width
+                        + (reach + 10f * width) * PULSE_CURVE.getInterpolation(t);
+                mShader.setFloatUniform("uRadius", radius);
+                mShader.setFloatUniform("uWidth", width);
+                mShader.setFloatUniform("uBend", PULSE_BEND * minDim * (1f - 0.5f * t)
+                        * smootherstep(0f, 0.08f, t));
+                mShader.setFloatUniform("uChroma", PULSE_CHROMA * minDim
+                        * smootherstep(0f, 0.08f, t));
+                mShader.setFloatUniform("uGlow",
+                        smootherstep(0f, 0.08f, t) * (1f - smootherstep(0.8f, 1f, t)));
+            }
             canvas.drawPaint(mPaint);
         }
     }
