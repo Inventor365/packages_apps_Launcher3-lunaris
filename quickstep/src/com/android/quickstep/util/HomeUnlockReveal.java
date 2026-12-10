@@ -43,6 +43,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 
 public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListener {
+    private static final float LANDING_TOLERANCE = 0.02f;
+    private static final double CLOCK_LAG = 0.04;
+    private static final double CLOCK_LANDING_FRACTION = 0.772;
     private final Launcher mLauncher;
     private final ArrayMap<View, ViewState> mViews = new ArrayMap<>();
     private final ArrayMap<ViewGroup, ClippingState> mClipping = new ArrayMap<>();
@@ -253,6 +256,18 @@ public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListene
         return Math.round(mDuration * 1000);
     }
 
+    public long getClockDuration() {
+        double landing = 0;
+        for (int i = 0; i < mItemSprings.size(); i++) {
+            landing = Math.max(landing, mItemSprings.valueAt(i).landingTime(LANDING_TOLERANCE));
+        }
+        if (mItemSprings.isEmpty() && mDockTranslation != null) {
+            landing = mDockDelay + mDockTranslation.landingTime(LANDING_TOLERANCE);
+        }
+        double clock = (landing + CLOCK_LAG) / CLOCK_LANDING_FRACTION;
+        return Math.round(Math.min(mDuration, clock) * 1000);
+    }
+
     public boolean isPrepared() {
         return mObserver != null;
     }
@@ -357,6 +372,10 @@ public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListene
 
         double maxDuration() {
             return mSpring.maxDuration(mMinimumVisibleChange);
+        }
+
+        double landingTime(float tolerance) {
+            return mSpring.landingTime(tolerance);
         }
     }
 

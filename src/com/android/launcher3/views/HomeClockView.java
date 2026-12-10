@@ -87,6 +87,7 @@ public final class HomeClockView extends SurfaceView
     private final ContentObserver mSettingsObserver = new ContentObserver(mHandler) {
         @Override
         public void onChange(boolean selfChange) {
+            mSettingsDirty = true;
             mRetryCount = 0;
             update();
         }
@@ -94,8 +95,11 @@ public final class HomeClockView extends SurfaceView
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+            String action = intent.getAction();
+            if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                 mUnlockDuration = 0;
+            } else if (!Intent.ACTION_SCREEN_ON.equals(action)) {
+                mSettingsDirty = true;
             }
             mRetryCount = 0;
             update();
@@ -108,6 +112,7 @@ public final class HomeClockView extends SurfaceView
     private int mHostToken;
     private boolean mEnabled;
     private boolean mMainPageOnly;
+    private boolean mSettingsDirty = true;
     private boolean mRequested;
     private int mGeneration;
     private int mRequestWidth;
@@ -160,6 +165,7 @@ public final class HomeClockView extends SurfaceView
         mObservedTree = getViewTreeObserver();
         mObservedTree.addOnPreDrawListener(mPreDraw);
         mRenderedConfig.setTo(getResources().getConfiguration());
+        mSettingsDirty = true;
         update();
     }
 
@@ -258,6 +264,16 @@ public final class HomeClockView extends SurfaceView
 
     private void update() {
         if (!mAttached) return;
+        if (mSettingsDirty) refreshSettings();
+        if (!mEnabled) {
+            mUnlockDuration = 0;
+            resetPageTransform();
+        }
+        updateVisibility(mLauncher.getStateManager().getState());
+    }
+
+    private void refreshSettings() {
+        mSettingsDirty = false;
         ResolveInfo home = getContext().getPackageManager().resolveActivity(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
                 PackageManager.MATCH_DEFAULT_ONLY);
@@ -268,11 +284,6 @@ public final class HomeClockView extends SurfaceView
                         || Settings.Secure.getInt(getContext().getContentResolver(), DYNAMIC_SETTING, 0) != 0);
         mMainPageOnly = Settings.Secure.getInt(
                 getContext().getContentResolver(), MAIN_PAGE_ONLY_SETTING, 0) != 0;
-        if (!mEnabled) {
-            mUnlockDuration = 0;
-            resetPageTransform();
-        }
-        updateVisibility(mLauncher.getStateManager().getState());
     }
 
     public void onUnlockAnimation(boolean unlocked, long duration, long startDelay) {

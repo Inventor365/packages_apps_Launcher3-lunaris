@@ -93,6 +93,16 @@ public final class CosUnlockAnimationSpec {
                     && Math.abs(velocity) < threshold * 62.5;
         }
 
+        double landingTime(float tolerance) {
+            double end = maxDuration(MIN_VISIBLE_CHANGE);
+            for (double seconds = end; seconds > 0; seconds -= 0.004) {
+                if (Math.abs(1f - value(seconds)) >= tolerance) {
+                    return Math.min(seconds + 0.004, end);
+                }
+            }
+            return 0;
+        }
+
         double maxDuration(float minimumVisibleChange) {
             double threshold = minimumVisibleChange * 0.75f;
             double seconds = 0;

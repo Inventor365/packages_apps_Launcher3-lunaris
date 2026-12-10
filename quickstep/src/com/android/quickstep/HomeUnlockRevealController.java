@@ -153,7 +153,10 @@ public final class HomeUnlockRevealController
             animator.setStartDelay(unlocked ? revealStartDelay / 2 : revealStartDelay);
             HomeClockView clock = mLauncher.findViewById(R.id.home_clock);
             if (clock != null) {
-                clock.onUnlockAnimation(unlocked, animator.getDuration(), animator.getStartDelay());
+                long clockDuration = unlocked ? Math.round(
+                        mWorkspaceAnimation.getClockDuration() * Math.abs(to - from))
+                        : animator.getDuration();
+                clock.onUnlockAnimation(unlocked, clockDuration, animator.getStartDelay());
             }
             animator.setInterpolator(LINEAR);
             animator.addUpdateListener(value -> {
