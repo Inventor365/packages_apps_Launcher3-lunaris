@@ -589,6 +589,121 @@ internal fun LayoutPreview(kind: String, variant: Int, modifier: Modifier = Modi
                         drawCircle(ink.copy(alpha = .3f), radius, tap, style = Stroke(6.dp.toPx()))
                         drawCircle(ink, radius, tap, style = Stroke(2.dp.toPx()))
                     }
+                    3 -> {
+                        val spokes = 9
+                        val rim = Array(spokes) { i ->
+                            val a = (i + .35f * sin(i * 2.3f)) / spokes * 2f * PI.toFloat()
+                            Offset(tap.x + cos(a) * w * .2f, tap.y + sin(a) * w * .2f)
+                        }
+                        repeat(spokes) { i ->
+                            if (i % 3 == 0) {
+                                val shard = Path()
+                                shard.moveTo(tap.x, tap.y)
+                                shard.lineTo(rim[i].x, rim[i].y)
+                                shard.lineTo(rim[(i + 1) % spokes].x, rim[(i + 1) % spokes].y)
+                                shard.close()
+                                drawPath(shard, Color.Black)
+                            }
+                            val a = (i + .35f * sin(i * 2.3f)) / spokes * 2f * PI.toFloat()
+                            drawLine(
+                                ink,
+                                tap,
+                                Offset(tap.x + cos(a) * w * .4f, tap.y + sin(a) * w * .4f),
+                                1.dp.toPx(),
+                            )
+                            drawLine(ink, rim[i], rim[(i + 1) % spokes], 1.dp.toPx())
+                        }
+                    }
+                    4 -> {
+                        drawRoundRect(Color.Black, cornerRadius = corner)
+                        val pillSize = Size(w * .4f, h * .04f)
+                        val pillCorner = CornerRadius(h * .02f)
+                        listOf(3.dp.toPx() to .3f, 1.5.dp.toPx() to 1f).forEach { (width, alpha) ->
+                            drawRoundRect(
+                                ink.copy(alpha = alpha),
+                                Offset(margin, h * .1f),
+                                pillSize,
+                                pillCorner,
+                                style = Stroke(width),
+                            )
+                            repeat(3) { row ->
+                                repeat(3) { col ->
+                                    drawCircle(
+                                        ink.copy(alpha = alpha),
+                                        w * .055f,
+                                        Offset(w * (.26f + col * .24f), h * (.3f + row * .17f)),
+                                        style = Stroke(width),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    5 -> {
+                        drawRoundRect(Color.Black, cornerRadius = corner)
+                        val step = w * .09f
+                        val reach = w * .62f
+                        var row = 0
+                        var y = step * .5f
+                        while (y < h - step * .5f) {
+                            var x = if (row % 2 == 0) step * .5f else step
+                            while (x < w - step * .5f) {
+                                val fade = 1f - (Offset(x, y) - tap).getDistance() / reach
+                                if (fade > 0f) {
+                                    drawCircle(ink, step * .45f * fade, Offset(x, y))
+                                }
+                                x += step
+                            }
+                            y += step * .87f
+                            row++
+                        }
+                    }
+                    6 -> {
+                        drawRoundRect(ink.copy(alpha = .45f), cornerRadius = corner)
+                        repeat(5) { ring ->
+                            drawCircle(Color.White.copy(alpha = .3f), w * (.4f - ring * .07f), tap)
+                        }
+                    }
+                    7 -> {
+                        drawRoundRect(Color(0xFF3A0B52), cornerRadius = corner)
+                        pill(margin, h * .1f, w * .4f, h * .04f, Color(0xFFE0263F))
+                        repeat(3) { row ->
+                            repeat(3) { col ->
+                                val center = Offset(w * (.26f + col * .24f), h * (.3f + row * .17f))
+                                drawCircle(Color(0xFFFF8A00), w * .055f, center)
+                                drawCircle(Color(0xFFFFEB4D), w * .025f, center)
+                            }
+                        }
+                    }
+                    8 -> {
+                        val foldX = w * .66f
+                        val foldY = h * .58f
+                        val peeled = Path()
+                        peeled.moveTo(0f, 0f)
+                        peeled.lineTo(foldX, 0f)
+                        peeled.lineTo(0f, foldY)
+                        peeled.close()
+                        clipPath(peeled) { drawRoundRect(Color.Black, cornerRadius = corner) }
+                        val k = 2f * foldX * foldY / (foldX * foldX + foldY * foldY)
+                        val flap = Path()
+                        flap.moveTo(foldX, 0f)
+                        flap.lineTo(0f, foldY)
+                        flap.lineTo(k * foldY, k * foldX)
+                        flap.close()
+                        drawPath(flap, Color.Black.copy(alpha = .25f), style = Stroke(4.dp.toPx()))
+                        drawPath(flap, accent)
+                        drawPath(flap, ink, style = Stroke(1.dp.toPx()))
+                    }
+                    9 -> {
+                        repeat(4) { ring ->
+                            drawCircle(
+                                ink.copy(alpha = .55f - ring * .12f),
+                                w * (.15f + ring * .08f),
+                                tap,
+                                style = Stroke(1.5.dp.toPx()),
+                            )
+                        }
+                        drawCircle(Color.Black, w * .13f, tap)
+                    }
                     else -> {
                         drawRoundRect(Color.Black, cornerRadius = corner)
                         repeat(3) { ring ->

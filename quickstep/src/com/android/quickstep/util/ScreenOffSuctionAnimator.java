@@ -75,10 +75,20 @@ public final class ScreenOffSuctionAnimator {
     public static final int STYLE_SUCTION = 0;
     public static final int STYLE_BURN = 1;
     public static final int STYLE_PULSE = 2;
+    public static final int STYLE_SHATTER = 3;
+    public static final int STYLE_NEON = 4;
+    public static final int STYLE_HALFTONE = 5;
+    public static final int STYLE_FLASH = 6;
+    public static final int STYLE_THERMAL = 7;
+    public static final int STYLE_PEEL = 8;
+    public static final int STYLE_RIPPLE = 9;
 
     private static final long DURATION_MS = 500L;
     private static final long BURN_DURATION_MS = 650L;
     private static final long PULSE_DURATION_MS = 520L;
+    private static final long SHATTER_DURATION_MS = 700L;
+    private static final long FLASH_DURATION_MS = 450L;
+    private static final long FX_DURATION_MS = 600L;
     private static final long START_TIMEOUT_MS = 300L;
     private static final long SLEEP_TIMEOUT_MS = 1800L;
     private static final long RESTORE_DURATION_MS = 240L;
@@ -112,6 +122,7 @@ public final class ScreenOffSuctionAnimator {
     private static final float PULSE_WIDTH_GROWTH = 0.03f;
     private static final float PULSE_BEND = 0.06f;
     private static final float PULSE_CHROMA = 0.012f;
+    private static final float PEEL_RADIUS = 0.08f;
     private static final int DEFAULT_ACCENT = 0xFFFF6E40;
 
     private static final String NOISE = ""
@@ -237,6 +248,252 @@ public final class ScreenOffSuctionAnimator {
             + "    c += accent * ((core * 1.4 + halo) * uGlow);\n"
             + "    c = mix(c, float3(1.0), core * core * core * 0.5 * uGlow);\n"
             + "    return half4(half3(clamp(c, 0.0, 1.0)), 1.0);\n"
+            + "}\n";
+
+    private static final String FX_HEADER = ""
+            + "uniform shader uContent;\n"
+            + "uniform float2 uSize;\n"
+            + "uniform float2 uCenter;\n"
+            + "uniform float uMinDim;\n"
+            + "uniform float uReach;\n"
+            + "uniform float uT;\n"
+            + "uniform float2 uCorner;\n"
+            + "uniform float2 uDir;\n"
+            + "uniform float uFront;\n"
+            + "uniform float uRadius;\n"
+            + "layout(color) uniform half4 uAccent;\n"
+            + NOISE
+            + "float3 tex(float2 q) {\n"
+            + "    return float3(uContent.eval(clamp(q, float2(0.0), uSize)).rgb);\n"
+            + "}\n"
+            + "float luma(float3 c) {\n"
+            + "    return dot(c, float3(0.2126, 0.7152, 0.0722));\n"
+            + "}\n"
+            + "float outward(float2 q) {\n"
+            + "    return clamp(length(q - uCenter) / uReach, 0.0, 1.0);\n"
+            + "}\n";
+
+    private static final String NEON_SHADER = FX_HEADER
+            + "half4 main(float2 p) {\n"
+            + "    float3 c = tex(p);\n"
+            + "    float lt = clamp((uT - (1.0 - outward(p)) * 0.35) / 0.65, 0.0, 1.0);\n"
+            + "    if (lt <= 0.0) {\n"
+            + "        return half4(half3(c), 1.0);\n"
+            + "    }\n"
+            + "    if (lt >= 1.0) {\n"
+            + "        return half4(0.0, 0.0, 0.0, 1.0);\n"
+            + "    }\n"
+            + "    float3 accent = float3(uAccent.rgb);\n"
+            + "    float k = max(1.5, uMinDim / 540.0);\n"
+            + "    float s00 = luma(tex(p + float2(-k, -k)));\n"
+            + "    float s10 = luma(tex(p + float2(0.0, -k)));\n"
+            + "    float s20 = luma(tex(p + float2(k, -k)));\n"
+            + "    float s01 = luma(tex(p + float2(-k, 0.0)));\n"
+            + "    float s21 = luma(tex(p + float2(k, 0.0)));\n"
+            + "    float s02 = luma(tex(p + float2(-k, k)));\n"
+            + "    float s12 = luma(tex(p + float2(0.0, k)));\n"
+            + "    float s22 = luma(tex(p + float2(k, k)));\n"
+            + "    float gx = (s20 + 2.0 * s21 + s22) - (s00 + 2.0 * s01 + s02);\n"
+            + "    float gy = (s02 + 2.0 * s12 + s22) - (s00 + 2.0 * s10 + s20);\n"
+            + "    float edge = clamp(length(float2(gx, gy)) * 1.6, 0.0, 1.0);\n"
+            + "    float fill = 1.0 - smoothstep(0.0, 0.4, lt);\n"
+            + "    float glow = smoothstep(0.0, 0.25, lt) * (1.0 - smoothstep(0.55, 1.0, lt));\n"
+            + "    float flick = 0.85 + 0.15 * sin(uT * 60.0 + p.y * 0.05);\n"
+            + "    float3 col = c * fill + accent * (edge * glow * 1.6 * flick)\n"
+            + "            + float3(edge * edge * edge * glow * 0.6);\n"
+            + "    return half4(half3(min(col, float3(1.0))), 1.0);\n"
+            + "}\n";
+
+    private static final String HALFTONE_SHADER = FX_HEADER
+            + "half4 main(float2 p) {\n"
+            + "    float3 c = tex(p);\n"
+            + "    if (uT <= 0.0) {\n"
+            + "        return half4(half3(c), 1.0);\n"
+            + "    }\n"
+            + "    float g = max(6.0, uMinDim / 46.0);\n"
+            + "    float2 q = float2(0.8660254 * p.x + 0.5 * p.y,\n"
+            + "            -0.5 * p.x + 0.8660254 * p.y) / g;\n"
+            + "    float2 cell = floor(q) + 0.5;\n"
+            + "    float2 center = float2(0.8660254 * cell.x - 0.5 * cell.y,\n"
+            + "            0.5 * cell.x + 0.8660254 * cell.y) * g;\n"
+            + "    float lt = clamp((uT - (1.0 - outward(center)) * 0.4) / 0.6, 0.0, 1.0);\n"
+            + "    if (lt <= 0.0) {\n"
+            + "        return half4(half3(c), 1.0);\n"
+            + "    }\n"
+            + "    if (lt >= 1.0) {\n"
+            + "        return half4(0.0, 0.0, 0.0, 1.0);\n"
+            + "    }\n"
+            + "    float3 cc = tex(center);\n"
+            + "    float l = luma(cc);\n"
+            + "    float radius = (0.15 + 0.85 * sqrt(l)) * 0.62\n"
+            + "            * (1.0 - smoothstep(0.35, 1.0, lt));\n"
+            + "    float aa = 1.2 / g;\n"
+            + "    float dist = length(fract(q) - 0.5);\n"
+            + "    float mask = 1.0 - smoothstep(radius - aa, radius + aa, dist);\n"
+            + "    float3 ink = mix(cc, float3(uAccent.rgb) * (0.35 + 0.9 * l), 0.55)\n"
+            + "            * (mask * (1.0 - smoothstep(0.85, 1.0, lt)));\n"
+            + "    float3 col = mix(c, min(ink, float3(1.0)), smoothstep(0.0, 0.3, lt));\n"
+            + "    return half4(half3(col), 1.0);\n"
+            + "}\n";
+
+    private static final String FLASH_SHADER = FX_HEADER
+            + "half4 main(float2 p) {\n"
+            + "    float3 c = tex(p);\n"
+            + "    if (uT <= 0.0) {\n"
+            + "        return half4(half3(c), 1.0);\n"
+            + "    }\n"
+            + "    float3 accent = float3(uAccent.rgb);\n"
+            + "    float lt = clamp((uT - outward(p) * 0.3) / 0.7, 0.0, 1.0);\n"
+            + "    float expo = smoothstep(0.0, 0.4, lt);\n"
+            + "    float3 col = 1.0 - pow(max(1.0 - c, float3(0.0)), float3(1.0 + 7.0 * expo));\n"
+            + "    col = mix(col, float3(1.0), expo * expo);\n"
+            + "    col = mix(col, accent, smoothstep(0.4, 0.7, lt));\n"
+            + "    float r = length(p - uCenter) / uMinDim;\n"
+            + "    float pop = sin(clamp(uT / 0.6, 0.0, 1.0) * 3.14159265);\n"
+            + "    col += accent * (exp(-r * 3.0) * pop * 0.5);\n"
+            + "    col *= 1.0 - smoothstep(0.55, 1.0, lt);\n"
+            + "    return half4(half3(min(col, float3(1.0))), 1.0);\n"
+            + "}\n";
+
+    private static final String THERMAL_SHADER = FX_HEADER
+            + "float3 thermal(float h) {\n"
+            + "    float3 a = mix(float3(0.0), float3(0.32, 0.0, 0.45), smoothstep(0.0, 0.2, h));\n"
+            + "    a = mix(a, float3(0.85, 0.05, 0.25), smoothstep(0.2, 0.45, h));\n"
+            + "    a = mix(a, float3(1.0, 0.5, 0.0), smoothstep(0.45, 0.7, h));\n"
+            + "    a = mix(a, float3(1.0, 0.92, 0.3), smoothstep(0.7, 0.88, h));\n"
+            + "    return mix(a, float3(1.0), smoothstep(0.88, 1.0, h));\n"
+            + "}\n"
+            + "half4 main(float2 p) {\n"
+            + "    float3 c = tex(p);\n"
+            + "    float lt = clamp((uT - (1.0 - outward(p)) * 0.3) / 0.7, 0.0, 1.0);\n"
+            + "    if (lt <= 0.0) {\n"
+            + "        return half4(half3(c), 1.0);\n"
+            + "    }\n"
+            + "    if (lt >= 1.0) {\n"
+            + "        return half4(0.0, 0.0, 0.0, 1.0);\n"
+            + "    }\n"
+            + "    float cool = smoothstep(0.25, 1.0, lt);\n"
+            + "    float2 np = p / (uMinDim * 0.02) + float2(0.0, uT * 4.0);\n"
+            + "    float shimmer = (vnoise(np) - 0.5) * 0.06;\n"
+            + "    float heat = max((luma(c) * 0.85 + 0.15 + shimmer) * (1.0 - cool), 0.0);\n"
+            + "    return half4(half3(mix(c, thermal(heat), smoothstep(0.0, 0.3, lt))), 1.0);\n"
+            + "}\n";
+
+    private static final String PEEL_SHADER = FX_HEADER
+            + "half4 main(float2 p) {\n"
+            + "    float s = dot(p - uCorner, uDir);\n"
+            + "    float x = s - uFront;\n"
+            + "    float r = uRadius;\n"
+            + "    if (x >= r) {\n"
+            + "        float shadow = 1.0 - 0.45 * (1.0 - smoothstep(0.0, r * 1.5, x - r));\n"
+            + "        return half4(half3(tex(p) * shadow), 1.0);\n"
+            + "    }\n"
+            + "    if (x <= -r) {\n"
+            + "        return half4(0.0, 0.0, 0.0, 1.0);\n"
+            + "    }\n"
+            + "    float phi = 3.14159265 - asin(clamp(x / r, -1.0, 1.0));\n"
+            + "    float u = uFront - r * phi;\n"
+            + "    if (u < 0.0) {\n"
+            + "        return half4(half3(x > 0.0 ? tex(p) * 0.55 : float3(0.0)), 1.0);\n"
+            + "    }\n"
+            + "    float3 c = tex(p + (u - s) * uDir);\n"
+            + "    float shade = 0.35 + 0.65 * (-cos(phi));\n"
+            + "    c = c * shade * 0.9 + float3(uAccent.rgb) * (0.1 * shade);\n"
+            + "    return half4(half3(min(c, float3(1.0))), 1.0);\n"
+            + "}\n";
+
+    private static final String RIPPLE_SHADER = FX_HEADER
+            + "half4 main(float2 p) {\n"
+            + "    float2 dv = p - uCenter;\n"
+            + "    float r = length(dv);\n"
+            + "    float rn = r / uReach;\n"
+            + "    float front = uT * 1.6;\n"
+            + "    if (rn >= front) {\n"
+            + "        return half4(half3(tex(p)), 1.0);\n"
+            + "    }\n"
+            + "    float k = front - rn;\n"
+            + "    float sink = 1.0 - smoothstep(0.0, 0.5, k);\n"
+            + "    if (sink <= 0.0) {\n"
+            + "        return half4(0.0, 0.0, 0.0, 1.0);\n"
+            + "    }\n"
+            + "    float2 dir = r > 0.0001 ? dv / r : float2(0.0);\n"
+            + "    float amp = uMinDim * 0.018 * exp(-k * 2.5) * smoothstep(0.0, 0.04, k);\n"
+            + "    float ph = rn * 46.0 - uT * 30.0;\n"
+            + "    float3 c = tex(p + dir * (sin(ph) * amp));\n"
+            + "    float spec = pow(max(cos(ph), 0.0), 6.0) * exp(-k * 3.0) * 0.35\n"
+            + "            * smoothstep(0.0, 0.04, k);\n"
+            + "    c = (c + mix(float3(1.0), float3(uAccent.rgb), 0.5) * spec) * sink;\n"
+            + "    return half4(half3(min(c, float3(1.0))), 1.0);\n"
+            + "}\n";
+
+    private static final String SHATTER_SHADER = FX_HEADER
+            + "float2 vert(float2 v, float g) {\n"
+            + "    return (v + (float2(hash(v), hash(v + 41.7)) - 0.5) * 0.6) * g;\n"
+            + "}\n"
+            + "half4 main(float2 p) {\n"
+            + "    float g = uMinDim / 6.0;\n"
+            + "    float2 home = floor(p / g);\n"
+            + "    float3 accent = float3(uAccent.rgb);\n"
+            + "    for (int j = 0; j < 3; j++) {\n"
+            + "        for (int i = 0; i < 3; i++) {\n"
+            + "            float2 cell = home + float2(i == 0 ? 0.0 : (i == 1 ? -1.0 : 1.0),\n"
+            + "                    j == 0 ? 0.0 : (j == 1 ? -1.0 : 1.0));\n"
+            + "            float2 v00 = vert(cell, g);\n"
+            + "            float2 v10 = vert(cell + float2(1.0, 0.0), g);\n"
+            + "            float2 v11 = vert(cell + float2(1.0, 1.0), g);\n"
+            + "            float2 v01 = vert(cell + float2(0.0, 1.0), g);\n"
+            + "            bool flip = hash(cell + 7.3) < 0.5;\n"
+            + "            for (int k = 0; k < 2; k++) {\n"
+            + "                float2 a = k == 0 ? v00 : (flip ? v00 : v10);\n"
+            + "                float2 b = k == 0 ? v10 : v11;\n"
+            + "                float2 c = k == 0 ? (flip ? v11 : v01) : v01;\n"
+            + "                float2 m = (a + b + c) / 3.0;\n"
+            + "                float r0 = hash(cell * 1.37 + float(k) * 3.1);\n"
+            + "                float r1 = hash(cell * 2.11 + float(k) * 5.7);\n"
+            + "                float d = outward(m);\n"
+            + "                float lp = (uT - (0.12 + d * 0.38 + r0 * 0.1)) / 0.4;\n"
+            + "                lp = clamp(lp, 0.0, 1.0);\n"
+            + "                float2 src = p;\n"
+            + "                if (lp > 0.0) {\n"
+            + "                    float ang = (r1 - 0.5) * 3.0 * lp * lp;\n"
+            + "                    float scale = 1.0 - 0.55 * lp;\n"
+            + "                    float2 away = m - uCenter;\n"
+            + "                    float al = length(away);\n"
+            + "                    float2 push = al > 0.001 ? away / al : float2(0.0);\n"
+            + "                    float2 off = push * (g * (0.15 + 0.35 * r1) * lp);\n"
+            + "                    float2 q = (p - m - off) / scale;\n"
+            + "                    float ca = cos(ang);\n"
+            + "                    float sa = sin(ang);\n"
+            + "                    src = m + float2(q.x * ca + q.y * sa, -q.x * sa + q.y * ca);\n"
+            + "                }\n"
+            + "                float2 e0 = b - a;\n"
+            + "                float2 e1 = c - a;\n"
+            + "                float2 e2 = src - a;\n"
+            + "                float den = e0.x * e1.y - e1.x * e0.y;\n"
+            + "                float wb = (e2.x * e1.y - e1.x * e2.y) / den;\n"
+            + "                float wc = (e0.x * e2.y - e2.x * e0.y) / den;\n"
+            + "                float wa = 1.0 - wb - wc;\n"
+            + "                if (min(wa, min(wb, wc)) >= -0.0001) {\n"
+            + "                    float3 col = tex(src) * ((1.0 - lp) * (1.0 - 0.25 * lp));\n"
+            + "                    float crack = smoothstep(d * 0.35, d * 0.35 + 0.1, uT)\n"
+            + "                            * (1.0 - lp);\n"
+            + "                    if (crack > 0.0) {\n"
+            + "                        float area = abs(den);\n"
+            + "                        float ea = wa * area / max(length(c - b), 0.001);\n"
+            + "                        float eb = wb * area / max(length(a - c), 0.001);\n"
+            + "                        float ec = wc * area / max(length(b - a), 0.001);\n"
+            + "                        float ed = min(ea, min(eb, ec));\n"
+            + "                        float line = (1.0 - smoothstep(0.6, 1.8, ed)) * crack;\n"
+            + "                        float glint = (1.0 - smoothstep(1.8, 6.0, ed))\n"
+            + "                                * crack * 0.25;\n"
+            + "                        col += float3(line * 0.85) + accent * glint;\n"
+            + "                    }\n"
+            + "                    return half4(half3(min(col, float3(1.0))), 1.0);\n"
+            + "                }\n"
+            + "            }\n"
+            + "        }\n"
+            + "    }\n"
+            + "    return half4(0.0, 0.0, 0.0, 1.0);\n"
             + "}\n";
 
     private static final String SHADER = ""
@@ -397,13 +654,31 @@ public final class ScreenOffSuctionAnimator {
     }
 
     public static int styleFromPref(@Nullable String value) {
-        if ("burn".equals(value)) {
-            return STYLE_BURN;
+        if (value == null) {
+            return STYLE_SUCTION;
         }
-        if ("pulse".equals(value)) {
-            return STYLE_PULSE;
+        switch (value) {
+            case "burn":
+                return STYLE_BURN;
+            case "pulse":
+                return STYLE_PULSE;
+            case "shatter":
+                return STYLE_SHATTER;
+            case "neon":
+                return STYLE_NEON;
+            case "halftone":
+                return STYLE_HALFTONE;
+            case "flash":
+                return STYLE_FLASH;
+            case "thermal":
+                return STYLE_THERMAL;
+            case "peel":
+                return STYLE_PEEL;
+            case "ripple":
+                return STYLE_RIPPLE;
+            default:
+                return STYLE_SUCTION;
         }
-        return STYLE_SUCTION;
     }
 
     public boolean start(float rawX, float rawY, @Nullable View navRoot, int style,
@@ -662,8 +937,41 @@ public final class ScreenOffSuctionAnimator {
                 return BURN_DURATION_MS;
             case STYLE_PULSE:
                 return PULSE_DURATION_MS;
+            case STYLE_SHATTER:
+                return SHATTER_DURATION_MS;
+            case STYLE_FLASH:
+                return FLASH_DURATION_MS;
+            case STYLE_NEON:
+            case STYLE_HALFTONE:
+            case STYLE_THERMAL:
+            case STYLE_PEEL:
+            case STYLE_RIPPLE:
+                return FX_DURATION_MS;
             default:
                 return DURATION_MS;
+        }
+    }
+
+    private static String shaderFor(int style) {
+        switch (style) {
+            case STYLE_BURN:
+                return BURN_SHADER;
+            case STYLE_PULSE:
+                return PULSE_SHADER;
+            case STYLE_SHATTER:
+                return SHATTER_SHADER;
+            case STYLE_NEON:
+                return NEON_SHADER;
+            case STYLE_HALFTONE:
+                return HALFTONE_SHADER;
+            case STYLE_FLASH:
+                return FLASH_SHADER;
+            case STYLE_THERMAL:
+                return THERMAL_SHADER;
+            case STYLE_PEEL:
+                return PEEL_SHADER;
+            default:
+                return RIPPLE_SHADER;
         }
     }
 
@@ -680,6 +988,11 @@ public final class ScreenOffSuctionAnimator {
         final float a = Math.max(t - h, 0f);
         final float b = Math.min(t + h, 1f);
         return (COLLAPSE.getInterpolation(b) - COLLAPSE.getInterpolation(a)) / (b - a);
+    }
+
+    private static float farthest(float x, float y, float w, float h) {
+        return Math.max(Math.max((float) Math.hypot(x, y), (float) Math.hypot(w - x, y)),
+                Math.max((float) Math.hypot(x, h - y), (float) Math.hypot(w - x, h - y)));
     }
 
     private static float smootherstep(float edge0, float edge1, float x) {
@@ -701,7 +1014,7 @@ public final class ScreenOffSuctionAnimator {
             mToken = token;
             setBackgroundColor(Color.BLACK);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            if (style == STYLE_BURN || style == STYLE_PULSE) {
+            if (style != STYLE_SUCTION) {
                 mHalo = null;
                 mCore = null;
                 mGrain = null;
@@ -879,7 +1192,7 @@ public final class ScreenOffSuctionAnimator {
             mRawX = rawX;
             mRawY = rawY;
             mStyle = style;
-            mShader = new RuntimeShader(style == STYLE_BURN ? BURN_SHADER : PULSE_SHADER);
+            mShader = new RuntimeShader(shaderFor(style));
             mShader.setColorUniform("uAccent", accent);
             mBitmapShader = new BitmapShader(content, Shader.TileMode.CLAMP,
                     Shader.TileMode.CLAMP);
@@ -916,11 +1229,26 @@ public final class ScreenOffSuctionAnimator {
                 mShader.setFloatUniform("uFront",
                         BURN_FRONT_START + (BURN_FRONT_END - BURN_FRONT_START) * t);
                 mShader.setFloatUniform("uTime", t * BURN_DURATION_MS / 1000f);
+            } else if (mStyle != STYLE_PULSE) {
+                final float reach = Math.max(1f, farthest(cx, cy, w, h));
+                mShader.setFloatUniform("uMinDim", minDim);
+                mShader.setFloatUniform("uReach", reach);
+                mShader.setFloatUniform("uT", t);
+                if (mStyle == STYLE_PEEL) {
+                    final float cornerX = cx < w * 0.5f ? w : 0f;
+                    final float cornerY = cy < h * 0.5f ? h : 0f;
+                    final float dx = w - 2f * cornerX;
+                    final float dy = h - 2f * cornerY;
+                    final float span = Math.max(1f, (float) Math.hypot(dx, dy));
+                    final float radius = Math.max(2f, PEEL_RADIUS * minDim);
+                    final float start = -2.5f * radius - 1f;
+                    mShader.setFloatUniform("uCorner", cornerX, cornerY);
+                    mShader.setFloatUniform("uDir", dx / span, dy / span);
+                    mShader.setFloatUniform("uRadius", radius);
+                    mShader.setFloatUniform("uFront", start + (span + radius + 1f - start) * t);
+                }
             } else {
-                final float reach = Math.max(1f, Math.max(
-                        Math.max((float) Math.hypot(cx, cy), (float) Math.hypot(w - cx, cy)),
-                        Math.max((float) Math.hypot(cx, h - cy),
-                                (float) Math.hypot(w - cx, h - cy))));
+                final float reach = Math.max(1f, farthest(cx, cy, w, h));
                 final float width = Math.max(1f,
                         (PULSE_WIDTH_START + PULSE_WIDTH_GROWTH * t) * minDim);
                 final float radius = -2f * width

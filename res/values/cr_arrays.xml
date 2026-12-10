@@ -133,12 +133,26 @@
         <item>@string/sleep_gesture_animation_style_suction</item>
         <item>@string/sleep_gesture_animation_style_burn</item>
         <item>@string/sleep_gesture_animation_style_pulse</item>
+        <item>@string/sleep_gesture_animation_style_shatter</item>
+        <item>@string/sleep_gesture_animation_style_neon</item>
+        <item>@string/sleep_gesture_animation_style_halftone</item>
+        <item>@string/sleep_gesture_animation_style_flash</item>
+        <item>@string/sleep_gesture_animation_style_thermal</item>
+        <item>@string/sleep_gesture_animation_style_peel</item>
+        <item>@string/sleep_gesture_animation_style_ripple</item>
     </string-array>
 
     <string-array name="sleep_gesture_animation_style_values" translatable="false">
         <item>suction</item>
         <item>burn</item>
         <item>pulse</item>
+        <item>shatter</item>
+        <item>neon</item>
+        <item>halftone</item>
+        <item>flash</item>
+        <item>thermal</item>
+        <item>peel</item>
+        <item>ripple</item>
     </string-array>
 
     <string-array name="recents_styles_entries">
