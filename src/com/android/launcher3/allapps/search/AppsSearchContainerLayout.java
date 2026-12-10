@@ -85,6 +85,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     private static final int ACTION_GOOGLE = 2;
     private static final int ACTION_VOICE = 3;
     private static final int ACTION_LENS = 4;
+    private static final float IDLE_PILL_BACKGROUND_ALPHA = 0.45f;
 
     private final ActivityContext mLauncher;
     private final AllAppsSearchBarController mSearchBarController;
@@ -337,8 +338,10 @@ public class AppsSearchContainerLayout extends ExtendedEditText
                 ? Themes.getAttrColor(getContext(), R.attr.qsbFillColorThemed)
                 : Themes.getAttrColor(getContext(), R.attr.qsbFillColor);
 
-        // Keep the idle pill opaque so blur cannot appear partway through opening the drawer.
-        int fillColor = Color.rgb(
+        // Keep the idle pill translucent without blur so blur cannot appear partway through
+        // opening the drawer.
+        int fillColor = Color.argb(
+                Math.round(255f * IDLE_PILL_BACKGROUND_ALPHA),
                 Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
         int strokeWidth = 0;
         int strokeColor = Color.TRANSPARENT;
