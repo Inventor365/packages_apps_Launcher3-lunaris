@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folder_cover_emoji">Эмодзи</string>
+    <string name="folder_cover_symbols">Точечные символы</string>
+    <string name="folder_cover_custom_emoji">Введите эмодзи</string>
+    <string name="folder_cover_single_emoji">Введите один эмодзи</string>
+    <string name="folder_cover_choose_photo">Выбрать фото</string>
+    <string name="folder_cover_preview">Предпросмотр обложки</string>
+    <string name="folder_cover_use_folder_background">Использовать фон папки</string>
+    <string name="folder_cover_save_failed">Не удалось сохранить обложку папки</string>
+    <string name="folder_cover_music">Музыка</string>
+    <string name="folder_cover_art">Искусство</string>
+    <string name="folder_cover_favorites">Избранное</string>
+    <string name="folder_cover_travel">Путешествия</string>
+    <string name="folder_cover_camera">Камера</string>
+    <string name="folder_cover_work">Работа</string>
+    <string name="folder_cover_chat">Чаты</string>
+    <string name="folder_cover_mail">Почта</string>
+    <string name="folder_cover_calendar">Календарь</string>
+    <string name="folder_cover_files">Файлы</string>
+    <string name="folder_cover_clock">Часы</string>
+</resources>

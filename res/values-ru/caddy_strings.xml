@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="caddy_shopping">Покупки</string>
+    <string name="caddy_health">Здоровье и фитнес</string>
+    <string name="caddy_education">Образование</string>
+    <string name="caddy_business">Бизнес</string>
+    <string name="caddy_utilities">Инструменты</string>
+    <string name="caddy_games">Игры</string>
+    <string name="caddy_lifestyle">Стиль жизни</string>
+    <string name="caddy_finance">Финансы</string>
+    <string name="caddy_entertainment">Развлечения</string>
+    <string name="caddy_multimedia">Мультимедиа</string>
+    <string name="caddy_travel">Путешествия</string>
+    <string name="caddy_favorites">Избранные приложения</string>
+    <string name="caddy_edit_favorites">Изменить избранные приложения</string>
+    <string name="caddy_hold_to_edit">Нажмите и удерживайте, чтобы изменить избранные приложения</string>
+    <string name="caddy_choose_favorites">Выберите до четырёх приложений. В пустых ячейках будут предлагаться приложения на основе недавнего использования.</string>
+    <string name="caddy_favorites_count">Выбрано: %1$d из 4</string>
+    <string name="caddy_favorites_limit">Можно выбрать не более четырёх приложений</string>
+    <string name="caddy_use_suggestions">Использовать рекомендуемые приложения</string>
+    <string name="caddy_search_apps">Поиск приложений</string>
+    <string name="caddy_no_apps">Подходящие приложения не найдены</string>
+    <string name="caddy_close">Закрыть</string>
+    <string name="caddy_save">Сохранить</string>
+    <string name="caddy_open_category">Открыть раздел «%1$s», приложений: %2$d</string>
+    <plurals name="caddy_app_count">
+        <item quantity="one">%1$d приложение</item>
+        <item quantity="few">%1$d приложения</item>
+        <item quantity="many">%1$d приложений</item>
+        <item quantity="other">%1$d приложения</item>
+    </plurals>
+</resources>

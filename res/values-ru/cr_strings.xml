@@ -1,0 +1,815 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2016-2025 crDroid Android Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- Application name -->
+    <string name="crdroid_app_name" translatable="false">Lunaris Launcher</string>
+
+    <!-- Folder titles -->
+    <string name="google_folder_title" translatable="false">Google</string>
+
+    <!-- General -->
+    <string name="settings_title">Настройки рабочего стола</string>
+
+    <!-- Categories -->
+    <string name="home_category_title">Главный экран</string>
+    <string name="home_category_summary">Настройка ленты Google и другое</string>
+    <string name="icons_category_title">Значки</string>
+    <string name="icons_category_summary">Настройка размера значков и другое</string>
+    <string name="app_drawer_category_title">Меню приложений</string>
+    <string name="app_drawer_category_summary">Настройка меню приложений</string>
+    <string name="recents_category_title">Недавние</string>
+    <string name="recents_category_summary">Изменение экрана недавних приложений</string>
+    <string name="misc_category_title">Разное</string>
+    <string name="misc_category_summary">Прочие параметры</string>
+    <string name="general_category_title">Общие</string>
+    <string name="interface_category_title">Интерфейс</string>
+    <string name="quickspace_category_title">Быстрый взгляд</string>
+    <string name="search_bar_category_title">Строка поиска</string>
+    <string name="actions_category_title">Быстрые действия</string>
+
+    <!-- Developer options -->
+    <string name="dev_options_title">Для разработчиков</string>
+    <string name="dev_options_summary">Включение скрытых функций на свой страх и риск</string>
+
+    <!-- Edit workspace -->
+    <string name="settings_lock_layout_title">Заблокировать расположение</string>
+    <string name="settings_lock_layout_summary_on">Значки и виджеты нельзя добавлять, удалять и перемещать на главном экране</string>
+    <string name="settings_lock_layout_summary_off">Значки и виджеты можно добавлять, удалять и перемещать на главном экране</string>
+    <string name="settings_edit_widgets_error">Невозможно добавить виджеты на главный экран</string>
+
+    <!-- Hide labels -->
+    <string name="desktop_show_labels">Подписи значков на рабочем столе</string>
+    <string name="drawer_show_labels">Подписи значков в меню приложений</string>
+
+    <!-- Settings title to show Google Now at -1 screen on launcher. [CHAR LIMIT=50] -->
+    <string name="title_show_google_app">Свайп для перехода в Google</string>
+    <string name="pref_show_google_now_summary" translatable="false">@string/msg_minus_one_on_left</string>
+    <!-- Settings message explaining when the -1 screen is available on an LTR device. [CHAR LIMIT=100] -->
+    <string name="msg_minus_one_on_left">При свайпе вправо с главного экрана</string>
+    <!-- Settings message explaining when the -1 screen is available on an RTL device. [CHAR LIMIT=100] -->
+    <string name="msg_minus_one_on_right">При свайпе влево с главного экрана</string>
+
+    <!-- All apps icon customizations -->
+    <string name="pref_icon_customization_title">Использовать настройки значков в меню</string>
+    <string name="pref_icon_customization_summary">Применять настройки значков с главного экрана</string>
+
+    <!-- Pause apps shortcut -->
+    <string name="pause">Приостановить</string>
+    <string name="pause_apps_dialog_title">Приостановить %1$s?</string>
+    <string name="pause_apps_dialog_message">Уведомления для %1$s будут приостановлены</string>
+    <string name="paused_apps_dialog_title">Приложение приостановлено</string>
+    <string name="paused_apps_dialog_message">%1$s приостановлено напрямую из лаунчера</string>
+    <string name="paused_apps_drop_target_label">Приостановить приложение</string>
+    <string name="work_apps_paused_title_custom">Рабочие приложения отключены</string>
+    <string name="work_apps_pause_btn_text_custom">Отключить рабочие приложения</string>
+    <string name="work_apps_enable_btn_text_custom">Включить рабочие приложения</string>
+    <string name="work_apps_paused_info_body_custom">Рабочие приложения не могут отправлять уведомления, расходовать заряд батареи и получать доступ к вашему местоположению</string>
+    <string name="work_apps_paused_telephony_unavailable_body_custom">Рабочие приложения не могут принимать звонки и текстовые сообщения, отправлять уведомления, расходовать заряд батареи и получать доступ к вашему местоположению</string>
+
+    <!-- Suggestions -->
+    <string name="suggestion_pref_screen_title">Рекомендации</string>
+    <string name="suggestion_pref_screen_desc">Рекомендации в меню всех приложений и на главном экране</string>
+
+    <!-- Restart launcher -->
+    <string name="pref_restart_title">Перезапустить</string>
+    <string name="pref_restart_summary">Перезапустить лаунчер вручную для применения изменений</string>
+    <string name="restarting_launcher">Перезапуск лаунчера...</string>
+    <string name="restarting_launcher_changes">Перезапуск лаунчера для применения изменений...</string>
+    <string name="updating_launcher_components">Перезапуск лаунчера для обновления компонентов...</string>
+
+    <!-- DT2S -->
+    <string name="pref_sleep_gesture_title">Двойное касание для сна</string>
+    <string name="pref_sleep_gesture_summary">Дважды коснитесь пустого места на главном экране, чтобы выключить экран</string>
+    <string name="pref_sleep_gesture_haptic_title">Вибрация при двойном касании для сна</string>
+    <string name="pref_sleep_gesture_haptic_summary">Тактильный отклик при жесте двойного касания для сна</string>
+    <string name="pref_sleep_gesture_animation_title">Анимация выключения экрана</string>
+    <string name="pref_sleep_gesture_animation_summary">Сворачивать рабочий экран в точку касания перед выключением экрана. Переопределяет системную анимацию выключения экрана для этого жеста</string>
+
+    <!-- Open keyboard -->
+    <string name="drawer_open_keyboard_title">Свайп для начала поиска</string>
+    <string name="drawer_open_keyboard_summary">Открывать клавиатуру при открытии меню приложений</string>
+
+    <!-- Icon size -->
+    <string name="icon_size_title">Размер значков</string>
+
+    <!-- Font size -->
+    <string name="font_size_title">Размер шрифта</string>
+
+    <!-- Notification badges -->
+    <string name="notification_badge_count_title">Счётчик уведомлений</string>
+    <string name="notification_badge_count_desc">Показывать число непрочитанных уведомлений на индикаторах</string>
+
+    <!-- App label -->
+    <string name="icon_two_lines_title">Подпись приложения в две строки</string>
+
+    <!-- Row Height -->
+    <string name="row_height_title">Высота строки</string>
+
+    <!-- Hotseat Background -->
+    <string name="hotseat_bg_title">Фон дока</string>
+    <string name="hotseat_bg_summary">Добавить полупрозрачный фон для панели приложений внизу</string>
+    <string name="hotseat_blur_title">Размытие дока</string>
+    <string name="hotseat_blur_summary">Применить эффект размытия к фону дока</string>
+    <string name="folder_preview_blur_title">Размытие превью папок</string>
+    <string name="folder_preview_blur_summary">Размывать фон в предпросмотре папок</string>
+    <string name="hotseat_shape_title">Форма фона дока</string>
+    <string name="hotseat_shape_capsule">Капсула</string>
+    <string name="hotseat_shape_rounded_square">Скруглённый квадрат</string>
+
+    <!-- Background opacity -->
+    <string name="background_opacity_title">Непрозрачность фона</string>
+
+    <!-- Stroke -->
+    <string name="stroke_width_title">Обводка</string>
+
+    <!-- Kill App recents action shortcut -->
+    <string name="recent_task_option_kill_app">Завершить</string>
+    <string name="recents_app_killed">Приложение завершено</string>
+
+    <!-- Hotseat searchbar -->
+    <string name="label_search">Поиск</string>
+    <string name="label_lens">Google Объектив</string>
+    <string name="label_voice_search">Голосовой поиск</string>
+    <string name="label_ai_mode">Режим ИИ</string>
+    <string name="ai_mode_not_available">Функции ИИ недоступны</string>
+    <string name="label_gemini_search">Режим ИИ</string>
+    <string name="dock_music_search_title">Поиск музыки</string>
+    <string name="dock_music_search_summary">Запускать поиск музыки при нажатии на значок микрофона</string>
+    <string name="dock_search_title">Строка поиска Google</string>
+    <string name="dock_search_summary">Строка поиска в нижнем доке</string>
+    <string name="dock_search_widget_default">Стандартная строка поиска Google</string>
+    <string name="dock_search_widget_picker_title">Выберите виджет поиска в доке</string>
+    <string name="dock_search_widget_title">Виджет поиска в доке</string>
+    <string name="dock_search_widget_summary">Заменить строку поиска в доке на совместимый виджет поиска</string>
+    <string name="compact_search_bar_title">Компактная строка поиска</string>
+    <string name="compact_search_bar_summary">Показывать компактную панель поиска над доком приложений</string>
+    <string name="compact_search_bar_blur_title">Размытие компактной строки поиска</string>
+    <string name="compact_search_bar_blur_summary">Применить эффект размытия к компактной строке поиска</string>
+    <string name="compact_search_bar_action_title">Действие компактного поиска</string>
+    <string name="compact_search_bar_action_google">Поиск Google</string>
+    <string name="compact_search_bar_action_lens">Google Объектив</string>
+    <string name="compact_search_bar_action_mic">Голосовой поиск</string>
+    <string name="compact_search_bar_action_gemini">Gemini</string>
+    <string name="dock_universal_search_title">Заменить поиск ИИ</string>
+    <string name="dock_universal_search_summary">Открывать универсальный поиск по кнопке ИИ в стандартном стиле и стиле строки поиска Google</string>
+    <string name="dock_theme_title">Тематические значки</string>
+    <string name="dock_theme_summary">Использовать тематические значки для строки поиска</string>
+    <string name="search_radius_title">Радиус скругления углов</string>
+
+    <!-- App drawer searchbar -->
+    <string name="drawer_search_title">Расположение строки поиска приложений</string>
+    <string name="drawer_pill_search_bar_title">Размытая строка поиска</string>
+    <string name="drawer_pill_search_bar_summary">Использовать размытую панель со значком поиска и кнопкой очистки</string>
+    <string name="drawer_search_location_hidden">Скрыта</string>
+    <string name="drawer_search_location_top">Сверху</string>
+    <string name="drawer_search_location_bottom">Снизу</string>
+
+    <!-- Pinned Apps -->
+    <string name="pref_pinned_apps_enabled_title">Включить закреплённые приложения</string>
+    <string name="pref_pinned_apps_enabled_summary">Показывать ряд закреплённых приложений под строкой поиска</string>
+    <string name="pref_pinned_apps_list_title">Список закреплённых приложений</string>
+    <string name="pref_pinned_apps_list_summary">Выберите приложения для закрепления</string>
+
+    <!-- Wallpaper scrolling -->
+    <string name="allow_wallpaper_scrolling">Прокрутка обоев</string>
+    <string name="allow_wallpaper_scrolling_summary">Эффект прокрутки обоев между экранами</string>
+
+    <!-- Wallpaper zooming -->
+    <string name="allow_wallpaper_zooming">Масштабирование обоев</string>
+    <string name="allow_wallpaper_zooming_summary">Приближать или отдалять обои при открытии меню приложений или недавних</string>
+    <string name="alternative_wallpaper_zooming">Альтернативное масштабирование обоев</string>
+    <string name="alternative_wallpaper_zooming_summary">Изменить направление масштабирования обоев при открытии и закрытии приложений</string>
+
+    <!-- Homescreen Statusbar -->
+    <string name="show_statusbar_title">Строка состояния</string>
+
+    <!-- Top shadow -->
+    <string name="show_top_shadow">Верхняя тень</string>
+
+    <!-- Memory info -->
+    <string name="meminfo_text">Доступно %1$s | %2$s</string>
+    <string name="recents_meminfo_title">Информация о памяти</string>
+    <string name="recents_meminfo_zram_title">Информация о ZRAM</string>
+
+    <!-- Recents icons -->
+    <string name="recents_screenshot_title">Снимок экрана</string>
+    <string name="recents_clear_all_title">Очистить всё</string>
+    <string name="recents_lens_title">Поделиться</string>
+    <string name="recents_task_corner_radius_title">Радиус скругления карточек</string>
+    <string name="recents_task_corner_radius_default">По умолчанию</string>
+
+    <!-- Overview gesture -->
+    <string name="overview_gesture_title">Действие свайпа в недавних</string>
+    <string name="overview_gesture_summary">Свайп вверх по приложению в недавних запускает выбранное действие</string>
+    <string name="overview_gesture_action_title">Действие при свайпе вверх</string>
+    <string name="overview_gesture_action_freeform">Открыть в плавающем окне</string>
+    <string name="overview_gesture_action_split_screen">Запустить разделение экрана</string>
+    <string name="overview_gesture_threshold_title">Дистанция свайпа</string>
+    <string name="overview_gesture_threshold_summary">Меньшие значения срабатывают быстрее, большие требуют более длинного свайпа</string>
+    <string name="freeform_gesture_threshold_reached">Отпустите для запуска плавающего окна</string>
+
+    <!-- Parallax -->
+    <string name="short_parallax_title">Разрешить короткий параллакс</string>
+    <string name="short_parallax_summary">Включить полный эффект прокрутки обоев при малом числе страниц вместо обрезки обоев</string>
+    <string name="single_page_center_title">Центрировать при одной странице</string>
+    <string name="single_page_center_summary">Центрировать обои, если используется только один экран</string>
+
+    <!-- App drawer scrollbar -->
+    <string name="drawer_scrollbar_title">Полоса прокрутки</string>
+    <string name="drawer_scrollbar_summary">Полоса прокрутки сбоку в меню приложений</string>
+
+    <!-- Dark Status Bar -->
+    <string name="perf_dark_status_bar_title">Тёмная строка состояния</string>
+    <string name="perf_dark_status_bar_summary">Всегда использовать тёмную строку состояния на главном экране</string>
+
+    <!-- QuickSpace -->
+    <string name="show_quickspace_title">Быстрый взгляд</string>
+    <string name="show_quickspace_summary">Показывать в верхней части главного экрана</string>
+    <string name="quickspace_date_format" translatable="false">EEE, MMM d</string>
+    <string name="quickspace_date_format_minimalistic" translatable="false">EEEE, MMMM d</string>
+
+    <!-- QuickSpace: QuickEvent: Greetings -->
+    <string name="quickspace_grt_morning">Доброе утро.</string>
+    <string name="quickspace_grt_evening">Добрый вечер.</string>
+    <string name="quickspace_grt_afternoon">Добрый день.</string>
+    <string name="quickspace_grt_night">Доброй ночи.</string>
+    <string name="quickspace_grt_general">Здравствуйте.</string>
+    <string name="quickspace_ext_one">Сегодня</string>
+    <string name="quickspace_ext_two">Сейчас</string>
+
+    <!-- QuickSpace: QuickEvent: Ambient Play -->
+    <string name="qe_now_playing_unknown_artist">Неизвестный исполнитель</string>
+    <string name="qe_now_playing_ext_one">Сейчас играет</string>
+    <string name="qe_now_playing_by">Исполнитель:</string>
+
+    <!-- Quickspace Now Playing -->
+    <string name="quickspace_now_playing_title">Сейчас играет</string>
+    <string name="quickspace_now_playing_summary">Показывать воспроизводимый трек</string>
+
+    <!-- Quickspace alternative view -->
+    <string name="quickspace_alternate_style_title">Расширенный стиль</string>
+    <string name="quickspace_alternate_style_summary">Переключиться на расширенный стиль</string>
+
+    <!-- Quickspace new style -->
+    <string name="quickspace_style_title">Стиль виджета «Быстрый взгляд»</string>
+    <string-array name="quickspace_style_entries">
+        <item>По умолчанию</item>
+        <item>Расширенный</item>
+        <item>Часы OOS</item>
+    </string-array>
+    <string-array name="quickspace_style_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string name="quickspace_clock_system_font_title">Использовать системный шрифт</string>
+    <string name="quickspace_clock_system_font_summary">Использовать системный шрифт для часов OOS и сопутствующего текста</string>
+
+    <!-- Quickspace OOS clock color -->
+    <string name="quickspace_clock_custom_color_title">Свой цвет часов</string>
+    <string name="quickspace_clock_custom_color_summary">Использовать свой цвет для цифр часов</string>
+    <string name="quickspace_clock_color_title">Цвет часов</string>
+
+    <!-- Quickspace PSA - Custom messages for the glance -->
+    <string name="quickspace_psa_title">Случайные сообщения</string>
+    <string name="quickspace_psa_summary">Сделать помощника живее с помощью случайных сообщений</string>
+
+     <string-array name="quickspace_psa_morning">
+        <item>Доброе утро!</item>
+        <item>Доброе утро, пусть день пройдёт продуктивно.</item>
+        <item>Мы вернулись. Доброе утро, бро.</item>
+        <item>Новый день, свежий образ, бодрый настрой.</item>
+        <item>Желаю лёгкого и успешного дня.</item>
+        <item>Вообще, 5 минут вздремнуть сейчас не помешало бы.</item>
+        <item>Время сделать дело.</item>
+        <item>Утро — чистый лист, используй его с умом.</item>
+        <item>Загрузился новый день, честно говоря, рад этому.</item>
+        <item>Ранний свет — большой потенциал.</item>
+        <item>Твой день стартовал. Проведём его как надо.</item>
+        <item>Новый рассвет — новые возможности.</item>
+        <item>Просыпайся и включайся в работу.</item>
+        <item>Мир уже проснулся, и твой потенциал тоже.</item>
+        <item>Первый день твоей следующей победы начинается прямо сейчас.</item>
+        <item>Пусть утренняя рутина задаст нужный темп.</item>
+        <item>Солнце взошло, импульс набран.</item>
+        <item>Прямо вайб нового начала — мне нравится.</item>
+        <item>Алгоритм жизни только что выдал тебе новый день.</item>
+        <item>Весь день сейчас в твоём распоряжении.</item>
+        <item>Подъём, сияй и держи марку.</item>
+        <item>Лучшее время начать — прямо сейчас.</item>
+    </string-array>
+    <string-array name="quickspace_psa_noon">
+        <item>Держи темп, а не напряжение.</item>
+        <item>В каждой минуте есть потенциал.</item>
+        <item>Всё ещё пашу в полдень. База.</item>
+        <item>Труд непобедим. И ты тоже непобедим.</item>
+        <item>Проверка полуденного вайба: всё ещё тащим.</item>
+        <item>Твой прогресс меня реально радует.</item>
+        <item>Поворот сюжета: ты побеждаешь, и это заметно.</item>
+        <item>Ты буквально главный герой прямо сейчас.</item>
+        <item>Преврати «а что, если» в «сделано».</item>
+        <item>Если честно, ты сейчас на высоте.</item>
+        <item>Держи фокус на своём деле.</item>
+        <item>С утра подкрепился — не дай дню сбавить обороты.</item>
+        <item>Твой потенциал прямо сейчас? Просто огонь.</item>
+        <item>Построй день, который тебе действительно нравится.</item>
+        <item>Мечтай по-крупному, действуй с умом, повторяй.</item>
+        <item>Ты сильнее послеобеденной сонливости.</item>
+        <item>Неудачи — это просто подготовка к успеху.</item>
+        <item>Будь в процессе, а не только ради результата.</item>
+        <item>Гонись за целью, а не за шумом.</item>
+        <item>Твой потенциал всё ещё на связи.</item>
+    </string-array>
+    <string-array name="quickspace_psa_early_evening">
+        <item>Будь здесь и сейчас, сюжет ещё развивается.</item>
+        <item>В каждых сумерках есть новый рассвет возможностей.</item>
+        <item>Наслаждайся путём, а не только итогом.</item>
+        <item>Твой настрой задаёт весь стиль.</item>
+        <item>История продолжается и после заката.</item>
+        <item>Сохраняй любопытство, базу и благодарность.</item>
+        <item>Время осмыслить, перезагрузиться и продолжить.</item>
+        <item>Выбирай спокойствие, даже когда вокруг шумно.</item>
+        <item>Вечером прогресс тоже идёт в зачёт.</item>
+        <item>Будь тем, благодаря кому атмосфера остаётся классной.</item>
+        <item>Твой потенциал не уходит в офлайн.</item>
+        <item>Даже небольшие моменты могут быть волшебными.</item>
+        <item>Жизнь такая, какой ты её делаешь — сделай её особенной.</item>
+        <item>Будь любознательным, благодарным и собранным.</item>
+        <item>Стань переменами, которые хочешь видеть в мире.</item>
+        <item>Ты способнее, чем думаешь.</item>
+        <item>Единственное настоящее ограничение — то, с которым ты соглашаешься.</item>
+        <item>Прогресс после рабочих часов тоже засчитывается.</item>
+    </string-array>
+    <string-array name="quickspace_psa_evening">
+        <item>Лови ночь — у неё свои тайны.</item>
+        <item>В тишине этого вечера найди умиротворение.</item>
+        <item>Звёзды сегодня просто топ, если честно.</item>
+        <item>Твой путь продолжается и после захода солнца.</item>
+        <item>Пусть ночь станет твоим холстом — нарисуй на нём мечты.</item>
+        <item>В тишине приходит ясность.</item>
+        <item>Даже темноте не приглушить твою харизму.</item>
+        <item>Мечтай по-крупному даже в поздний час.</item>
+        <item>Твоя жизнь — история, которую ещё предстоит написать.</item>
+        <item>Время поразмышлять, перезагрузиться и восстановить силы.</item>
+        <item>Поздние размышления могут привести к утренним озарениям.</item>
+        <item>Найди радость в спокойствии этого вечера.</item>
+        <item>Ночное небо — бескрайний холст для мечты.</item>
+        <item>Твоему потенциалу не нужен отбой — иди за тем, что любишь.</item>
+        <item>Сохраняй надежду даже в самые тёмные часы.</item>
+        <item>Посреди хаоса найди внутренний покой.</item>
+        <item>Сохраняй позитив, будь собран и добейся своего.</item>
+    </string-array>
+    <string-array name="quickspace_psa_midnight">
+        <item>Ночь — это тихий шёпот возможностей.</item>
+        <item>В ночной тишине найди свою внутреннюю силу.</item>
+        <item>Прими темноту — в ней ключи к твоим мечтам.</item>
+        <item>Мир спит, а твой потенциал бодрствует.</item>
+        <item>Ночь может быть поздней, но твои амбиции вне времени.</item>
+        <item>Не теряй любопытства, не спи и позволь ночи вести тебя.</item>
+        <item>Найди смелость идти за своей мечтой.</item>
+        <item>Ничего великого не рождается в зоне комфорта.</item>
+        <item>У тебя есть сила создать собственную судьбу.</item>
+        <item>Счастье — это выбор; выбирай его каждый день.</item>
+        <item>Жизнь такая, какой ты её делаешь — сделай её значимой.</item>
+        <item>Будь сфокусирован, устойчив и неудержим.</item>
+        <item>Ты — автор собственной истории.</item>
+        <item>Прогресс важнее совершенства, всегда.</item>
+        <item>Каждый день — новое начало; сделай его отличным.</item>
+        <item>Вдохновляй других, оставаясь собой.</item>
+        <item>Твой настрой определяет твоё направление.</item>
+    </string-array>
+    <string-array name="quickspace_psa_random">
+        <item>Меньше знаешь — крепче спишь</item>
+        <item>Безмятежно ни о чём не парится.</item>
+        <item>Уже прошиваешь очередное обновление? Уважение.</item>
+        <item>Держи всё просто и практично.</item>
+        <item>О, привет, как дела?</item>
+        <item>Добро пожаловать в настоящую Матрицу!</item>
+        <item>Количество твоих скриншотов меня поражает.</item>
+        <item>Открытый код и добро вместе с Lunaris</item>
+        <item>Распространяй любовь, а не хаос</item>
+        <item>Не мы этот пожар начали!</item>
+        <item>Время для хорошей музыки</item>
+        <item>\u003C\u003C\u003C\u003C\u003C\u003C\u003C HEAD</item>
+        <item>Чтобы увидеть это, нужен Lunaris Premium</item>
+        <item>Помни о наследии Единорога</item>
+        <item>Наслаждайся увеличенным временем работы от батареи</item>
+        <item>Начинаем с нуля</item>
+        <item>Любим тебя 3000</item>
+        <item>Вкусно даже без суши</item>
+        <item>Сделай сегодня что-нибудь доброе</item>
+        <item>Это ведь лучший Pixel Experience, правда?</item>
+        <item>Никаких иллюзий, добро пожаловать в реальность!</item>
+        <item>Спасибо за вашу поддержку</item>
+        <item>Никаких багов и ляпов — только идеал!</item>
+        <item>Прошивка до паники ядра</item>
+        <item>Один из лучших выборов сборочного сервера</item>
+        <item>Здравый смысл для твоей паранойи</item>
+        <item>Пробуждение в покое</item>
+        <item>Какой приятный опыт, не правда ли?</item>
+        <item>Эволюция — это, похоже, миф.</item>
+        <item>Ты то, что прошиваешь — не будь картошкой</item>
+        <item>О чём думаешь?</item>
+        <item>Экспекто Патронум</item>
+        <item>Вубба Лабба Даб Даб (вполне валидная реакция на бытие)</item>
+        <item>Победитель, победитель...?</item>
+        <item>rm -rf \/</item>
+        <item>Pringles на самом деле не картофельные чипсы..</item>
+        <item>Не забудь проверить уровень заряда батареи устройства!</item>
+        <item>Проверь почту или сообщения.</item>
+        <item>Проверь список задач, если он у тебя есть.</item>
+        <item>«Быстрый взгляд» можно отключить, но зачем?</item>
+        <item>Нравится наша работа? Пришли нам пива</item>
+        <item>Лучшая прошивка всех времён.</item>
+        <item>Передай нам привет в Telegram</item>
+        <item>Любим тебя 3000</item>
+        <item>Сборочный сервер сегодня разошёлся не на шутку</item>
+    </string-array>
+    <string name="intent_no_app_clock_found">Не удалось найти календарь или часы</string>
+
+    <!-- QuickSpace: QuickEvent: Weather -->
+    <string name="quickspace_weather_provider_title">Источник погоды</string>
+    <string name="quickspace_weather_provider_entry_auto">Авто</string>
+    <string name="quickspace_weather_provider_entry_seraphix">Google Smartspace</string>
+    <string name="quickspace_weather_provider_entry_omnijaws">OmniJaws</string>
+    <string name="quick_event_ambient_weather_title">Сводка погоды</string>
+    <string name="quick_event_ambient_weather_summary">Показывать текущую погоду</string>
+    <string name="quick_event_ambient_weather_enabled_info">Требуется включённая служба погоды</string>
+    <string name="quick_event_weather_clouds">Облачно</string>
+    <string name="quick_event_weather_rain">Дождливо</string>
+    <string name="quick_event_weather_clear">Ясно</string>
+    <string name="quick_event_weather_storm">Гроза</string>
+    <string name="quick_event_weather_snow">Снег</string>
+    <string name="quick_event_weather_wind">Ветрено</string>
+    <string name="quick_event_weather_mist">Туманно</string>
+    <string name="quick_event_weather_city_title">Текущее местоположение</string>
+    <string name="quick_event_weather_city_summary">Показывать текущее местоположение для погоды</string>
+    <string name="quick_event_weather_text_title">Текущие условия</string>
+    <string name="quick_event_weather_text_summary">Показывать краткое описание текущей погоды</string>
+
+    <!-- Auto-hide page indicator dots -->
+    <string name="auto_hide_dots">Автоскрытие индикатора страниц</string>
+    <string name="auto_hide_dots_summary">Автоматически скрывать точки индикатора страниц</string>
+
+    <!-- Background blur -->
+    <string name="background_blur_title">Глубина размытия фона</string>
+    <string name="background_blur_summary">Уровень глубины размытия для недавних приложений и меню приложений</string>
+    
+    <!-- Custom seekbar -->
+    <string name="custom_seekbar_value">Значение: <xliff:g id="v">%s</xliff:g></string>
+    <string name="custom_seekbar_default_value">по умолчанию</string>
+    <string name="custom_seekbar_default_value_to_set">Значение по умолчанию: <xliff:g id="v">%s</xliff:g>\nНажмите и удерживайте, чтобы задать</string>
+    <string name="custom_seekbar_default_value_is_set">Задано значение по умолчанию</string>
+
+    <!-- AppInfo -->
+    <string name="app_info_title">О приложении</string>
+    <string name="app_info_version_value" translatable="false">%1$s (%2$d)</string>
+    <string name="app_info_source">Источник</string>
+    <string name="app_info_source_system">Система</string>
+    <string name="app_info_last_update">Последнее обновление</string>
+    <string name="app_info_version">Версия</string>
+    <string name="app_info_more">Ещё</string>
+
+    <!-- Icon pack -->
+    <string name="icon_pack_title">Набор значков</string>
+    <string name="icon_pack_default_label">По умолчанию</string>
+    <string name="app_info_icon_style_title">Стиль значка</string>
+    <string name="app_info_icon_style_global">Использовать настройку лаунчера</string>
+    <string name="app_info_icon_style_themed">Тематический</string>
+    <string name="icon_pack_add">Установить ещё</string>
+    <string name="icon_pack_no_market">Нет доступного магазина приложений</string>
+
+    <!-- App drawer categories -->
+    <string name="others_category_label">Другое</string>
+    <string name="system_apps_category_label">Системные</string>
+    <string name="google_apps_category_label">Google</string>
+    <string name="productivity_category_label">Работа</string>
+    <string name="news_category_label">Новости</string>
+    <string name="social_category_label">Общение</string>
+    <string name="audio_category_label">Аудио</string>
+    <string name="video_category_label">Видео</string>
+    <string name="image_category_label">Изображения</string>
+
+    <!-- Drawer list preference -->
+    <string name="drawer_list_title">Макет</string>
+    <string name="drawer_list_summary">Выберите обычный список приложений или библиотеку с папками категорий и избранным</string>
+    <string name="feed_default">По умолчанию</string>
+    <string name="caddy_beta">Библиотека приложений</string>
+
+    <!-- Wallpaper carousel -->
+    <string name="wallpaper_carousel_title">Карусель обоев</string>
+    <string name="wallpaper_carousel_summary">Быстро переключайте обои из меню долгого нажатия</string>
+    <string name="wallpaper_carousel_lockscreen_title">Применить к экрану блокировки</string>
+    <string name="wallpaper_carousel_lockscreen_summary">Установить те же обои на экран блокировки</string>
+
+    <!-- Lock -->
+    <string name="action_lock">Закрепить приложение в недавних</string>
+    <string name="action_unlock">Открепить приложение в недавних</string>
+    <string name="unlock_app">Приложение откреплено в недавних</string>
+    <string name="lock_app">Приложение закреплено в недавних</string>
+    <string name="lock_app_prompt">Свайпните вниз для закрепления</string>
+    <string name="unlock_app_prompt">Свайпните вниз для открепления</string>
+    <string name="lock_app_release_to_confirm">Отпустите для закрепления</string>
+    <string name="unlock_app_release_to_confirm">Отпустите для открепления</string>
+    <string name="lock_task_in_recents">Закрепить</string>
+    <string name="unlock_task_from_recents">Открепить</string>
+    
+    <!-- Additional shape options in customization picker -->
+    <string name="pebble_shape_title">Галька</string>
+    <string name="vessel_shape_title">Сосуд</string>
+    <string name="pure_square_shape_title">Строгий квадрат</string>
+    <string name="squircle_shape_title">Сквиркл</string>
+    <string name="tapered_rect_shape_title">Сужающийся прямоугольник</string>
+    <string name="teardrop_shape_title">Капля</string>
+    <string name="rounded_rect_shape_title">Скруглённый прямоугольник</string>
+    <string name="cloudy_shape_title">Облако</string>
+    <string name="cylindrical_shape_title">Цилиндр</string>
+    <string name="flower_shape_title">Цветок</string>
+    <string name="heart_shape_title">Сердце</string>
+    <string name="hexagon_shape_title">Шестиугольник</string>
+    <string name="rounded_hexagon_shape_title">Скруглённый шестиугольник</string>
+    <string name="ios_style_shape_title">В стиле iOS</string>
+    <string name="leaf_shape_title">Лист</string>
+    <string name="meow_shape_title">Мяу</string>
+    <string name="samsung_style_shape_title">В стиле Samsung</string>
+    <string name="stretched_shape_title">Вытянутый</string>
+
+    <string name="recents_overview_style_title">Новый стиль недавних</string>
+    <string name="recents_overview_style_summary">Использовать обновлённые кнопки действий в недавних приложениях</string>
+
+    <string name="hotseat_qsb_height_title">Высота строки поиска</string>
+    <string name="hotseat_qsb_height_summary">Использовать полную высоту строки поиска вместо высоты значка</string>
+    
+    <!-- clear home screen -->
+    <string name="home_screen_actions">Действия главного экрана</string>
+    <string name="remove_all_views_from_home_screen">Очистить главный экран</string>
+    <string name="remove_all_views_from_home_screen_desc">Главный экран будет очищен. Продолжить?</string>
+
+    <!-- Message shown when all home screen views are removed -->
+    <string name="home_screen_all_views_removed_msg">Главный экран очищен</string>
+
+    <!-- QSB style -->
+    <string name="qsb_style_google_title">Строка поиска в стиле Google</string>
+    <string name="qsb_style_google_summary">Использовать дизайн строки поиска с кнопками ИИ и Объектива</string>
+    <string name="search_bar_blur_title">Размытие строки поиска</string>
+    <string name="search_bar_blur_summary">Применить эффект размытия к фону строки поиска</string>
+    
+    <!-- Dark app drawer text -->
+    <string name="all_apps_dark_text_title">Тёмные подписи приложений</string>
+    <string name="all_apps_dark_text_summary">Всегда использовать тёмный текст для подписей в меню приложений</string>
+
+    <!-- App drawer styles -->
+    <string name="drawer_style_title">Стиль меню приложений</string>
+    <string name="drawer_style_normal">Обычный (выдвижная панель)</string>
+    <string name="drawer_style_legacy">Классический полноэкранный</string>
+    <string name="drawer_style_list">Список</string>
+    <string name="drawer_style_oneui">В стиле OneUI (постраничный)</string>
+    <string name="drawer_style_ios">В стиле iOS (только главный экран)</string>
+    <string name="auto_add_shortcuts_forced_ios_summary">Включается автоматически при активном стиле iOS</string>
+
+    <!-- App drawer sorting -->
+    <string name="app_drawer_sort_mode_title">Сортировка меню приложений</string>
+    <string name="app_drawer_sort_alphabetical">По алфавиту</string>
+    <string name="app_drawer_sort_install_date">По дате установки</string>
+    <string name="app_drawer_sort_usage">По частоте использования</string>
+
+    <!-- App drawer color -->
+    <string name="pref_app_drawer_custom_color_title">Свой цвет фона</string>
+    <string name="pref_app_drawer_custom_color_summary">Использовать свой цвет фона для меню приложений</string>
+    <string name="pref_app_drawer_custom_color_light_title">Цвет для светлой темы</string>
+    <string name="pref_app_drawer_custom_color_dark_title">Цвет для тёмной темы</string>
+
+    <!-- Color Picker -->
+    <string name="color_picker_hsb">HSB</string>
+    <string name="color_picker_rgb">RGB</string>
+    <string name="color_picker_hue">Тон</string>
+    <string name="color_picker_saturation">Насыщенность</string>
+    <string name="color_picker_brightness">Яркость</string>
+    <string name="color_picker_red">Красный</string>
+    <string name="color_picker_green">Зелёный</string>
+    <string name="color_picker_blue">Синий</string>
+    <string name="color_picker_hex">HEX</string>
+
+    <!-- Trust apps -->
+    <string name="trust_apps_manager_name">Скрытые и защищённые приложения</string>
+    <string name="trust_apps_auth_manager">Пройдите проверку, чтобы управлять скрытыми и защищёнными приложениями</string>
+    <string name="trust_apps_auth_open_app">Подтвердите личность для открытия %1$s</string>
+    <string name="trust_apps_loading">Загрузка\u2026</string>
+    <string name="trust_apps_no_lock_error">Настройте защищённый экран блокировки, чтобы ограничить доступ к приложениям</string>
+    <string name="trust_apps_help">Справка</string>
+    <string name="trust_apps_info_hidden">Скрытые приложения и их виджеты не отображаются в меню приложений</string>
+    <string name="trust_apps_info_protected">Для запуска защищённых приложений из лаунчера требуется проверка подлинности</string>
+
+    <!-- Recents style -->
+    <string name="recents_style_title">Стиль экрана недавних</string>
+    <string name="recents_style_default">По умолчанию</string>
+    <string name="recents_style_stock">Эффект масштабирования</string>
+    <string name="recents_style_staple">Стиль Kami</string>
+    <string name="recents_style_ios">В стиле iOS</string>
+    <string name="recents_style_oxygen">В стиле OxygenOS</string>
+
+    <!-- Recents style -->
+    <string name="recents_scroll_vibrate_title">Вибрация при прокрутке</string>
+
+    <!-- Navbar -->
+    <string name="navbar_burn_in_protection_title">Защита панели навигации от выгорания</string>
+    <string name="navbar_burn_in_protection_summary">Периодически сдвигать индикатор навигации для предотвращения выгорания экрана</string>
+    <string name="navbar_burn_in_interval_title">Интервал сдвига</string>
+
+    <!-- Swipe down to lock -->
+    <string name="swipe_down_to_lock_title">Свайп вниз по задаче для закрепления</string>
+    <string name="swipe_down_to_lock_summary">Свайпните вниз по карточке недавнего приложения, чтобы закрепить её от очистки или открепить</string>
+
+    <string name="workspace_unlock_animation_title">Анимация появления при разблокировке</string>
+    <string name="workspace_unlock_animation_summary">Плавное появление, масштабирование и сдвиг элементов главного экрана при разблокировке</string>
+
+    <string name="workspace_page_transition_title">Переход между страницами</string>
+    <string name="workspace_page_transition_card">Карточка</string>
+    <string name="workspace_page_transition_roll">Свиток</string>
+    <string name="workspace_page_transition_slide">Классический свайп</string>
+    <string name="workspace_page_transition_cube">Куб</string>
+    <string name="workspace_page_transition_flip">Переворот</string>
+    <string name="workspace_page_transition_tilt">Наклон</string>
+
+    <string name="app_animation_speed_title">Скорость анимации приложений</string>
+    <string name="app_animation_speed_fast">Быстрая</string>
+    <string name="app_animation_speed_medium">Средняя</string>
+    <string name="app_animation_speed_normal">Обычная</string>
+
+    <!-- App launch blur -->
+    <string name="pref_app_launch_blur_title">Размытие при запуске и закрытии</string>
+    <string name="pref_app_launch_blur_summary">Показывать эффект размытия при открытии или закрытии приложений</string>
+
+    <!-- Rename app shortcut -->
+    <string name="rename_app_label">Переименовать</string>
+    <string name="folder_thumbnail_set">Миниатюра папки</string>
+    <string name="folder_thumbnail_reset">Сбросить миниатюру</string>
+    <string name="folder_thumbnail_failed">Не удалось использовать это изображение</string>
+    <string name="rename_app_title">Введите название приложения</string>
+    <string name="rename_app_hide_name">Скрыть название приложения</string>
+    <string name="rename_app_updated">Название приложения обновлено</string>
+    <string name="app_renamed_successfully">Приложение переименовано</string>
+    <string name="rename_app_empty_error">Название приложения не может быть пустым</string>
+    <string name="rename_app_length_error">Название должно содержать не более %1$d символов</string>
+    <string name="rename_app_reset">Сбросить</string>
+    <string name="rename_app_reset_message">Восстановлено исходное название</string>
+
+    <string name="hotseat_bottom_space_default_title">Стандартный отступ дока снизу</string>
+    <string name="hotseat_bottom_space_default_summary">Использовать стандартный нижний отступ для дока. Отключите для уменьшенного отступа.</string>
+    <string name="dock_custom_icon_count_title">Своё число иконок в доке</string>
+    <string name="dock_custom_icon_count_summary_on">Число иконок в доке задаётся отдельно</string>
+    <string name="dock_custom_icon_count_summary_off">Док следует сетке приложений</string>
+    <string name="dock_icon_count_title">Иконки в доке</string>
+
+    <!-- Custom icon -->
+    <string name="app_info_custom_icon_title">Свой значок</string>
+    <string name="app_info_custom_icon_summary">Выбрать любой значок из любого набора значков</string>
+    <string name="icon_picker_search_hint">Поиск значков</string>
+    <string name="themed_icons_category_title">Стиль тематических значков</string>
+    <string name="themed_icons_title">Включить настройку тематических значков</string>
+    <string name="themed_icons_summary">Разрешить настройку тематических значков</string>
+    <string name="themed_icon_scale_title">Масштаб значка</string>
+    <string name="themed_icon_color_preset_title">Цветовая схема</string>
+    <string name="themed_icon_color_preset_axicons">Классическая</string>
+    <string name="themed_icon_color_preset_aosp">AOSP</string>
+    <string name="themed_icon_color_preset_custom">Своя</string>
+    <string name="themed_icon_background_color_title">Цвет фона значка</string>
+    <string name="themed_icon_foreground_color_title">Цвет переднего плана значка</string>
+
+    <!-- Atmosphere Effects -->
+    <string name="atmosphere_effects_title">Атмосферные эффекты</string>
+
+    <!-- Overscroll settings -->
+    <string name="overscroll_settings_title">Физика растяжения при прокрутке</string>
+    <string name="overscroll_settings_summary">Настройка упругости в меню приложений, виджетах, окнах выбора и настройках</string>
+    <string name="overscroll_stiffness_title">Жёсткость</string>
+    <string name="overscroll_stiffness_summary">Большие значения ускоряют возврат пружины при растяжении</string>
+    <string name="overscroll_damping_title">Затухание</string>
+    <string name="overscroll_damping_summary">Большие значения уменьшают колебания при возврате списка</string>
+    <string name="overscroll_max_stretch_title">Максимальное растяжение</string>
+    <string name="overscroll_max_stretch_summary">Насколько далеко список можно вытянуть за край (в процентах от его размера)</string>
+    <string name="overscroll_velocity_scale_title">Масштаб скорости броска</string>
+    <string name="overscroll_velocity_scale_summary">Насколько сильно быстрый свайп у края передаёт импульс пружине растяжения</string>
+    <!-- Icon shape -->
+    <string name="icon_shape_title">Форма значков</string>
+    <string name="icon_shape_default_label">Системная по умолчанию</string>
+
+    <string name="diamond_shape_title">Ромб</string>
+    <string name="egg_shape_title">Яйцо</string>
+    <string name="very_sunny_shape_title">Солнце с лучами</string>
+    <string name="complex_clover_shape_title">Сложный клевер</string>
+
+    <string name="icon_shape_custom">Своя</string>
+    <string name="icon_shape_presets">Готовые формы</string>
+    <string name="icon_shape_custom_create">Создать свою форму</string>
+    <string name="icon_shape_custom_edit">Изменить свою форму</string>
+    <string name="icon_shape_custom_title">Своя форма</string>
+    <string name="icon_shape_corner_top_left">Верхний левый</string>
+    <string name="icon_shape_corner_top_right">Верхний правый</string>
+    <string name="icon_shape_corner_bottom_left">Нижний левый</string>
+    <string name="icon_shape_corner_bottom_right">Нижний правый</string>
+    <string name="icon_shape_corner_round">Скруглённый</string>
+    <string name="icon_shape_corner_smooth">Плавный</string>
+    <string name="icon_shape_corner_cut">Скошенный</string>
+    <string name="icon_shape_apply">Применить</string>
+    <string name="icon_shape_reshape_pack_title">Подгонять значки из наборов под форму</string>
+    <string name="icon_shape_reshape_pack_summary">Помещать значки из наборов на подходящий фон выбранной формы</string>
+    <string name="icon_shape_unavailable_pack_summary">Включите «Подгонять значки из наборов под форму» в разделе «Набор значков», чтобы использовать с этим набором</string>
+    <string name="folder_shape_title">Форма папок</string>
+    <string name="folder_shape_match_icon">Как у значков</string>
+    <string name="folder_shape_custom_title">Своя форма папки</string>
+    <string name="folder_shape_custom_create">Создать свою форму папки</string>
+    <string name="folder_shape_custom_edit">Изменить свою форму папки</string>
+    <string name="folder_shape_normal_only">Формы ниже применяются к папкам размером 1×1.</string>
+    <string name="folder_shape_circular_expanded_title">Круглые раскрытые папки</string>
+    <string name="folder_shape_circular_expanded_summary">Использовать круглый фон для больших папок. Горизонтальные и вертикальные папки сохраняют форму капсулы.</string>
+
+    <!-- Widgets -->
+    <string name="widget_battery_title">Виджет батареи</string>
+    <string name="widget_photo_title">Виджет фото</string>
+    <string name="widget_wifi_title">Виджет Wi-Fi</string>
+    <string name="widget_data_title">Виджет мобильных данных</string>
+    <string name="widget_bt_title">Виджет Bluetooth</string>
+    <string name="photo_widget_onboarding">Нажмите, чтобы добавить новое фото</string>
+    <string name="photo_widget_selected">Фото выбрано для виджета</string>
+    <string name="photo_widget_save_failed">Не удалось сохранить фото</string>
+    <string name="widget_tile_shape_summary">Выберите, как плитка отображается на рабочем столе</string>
+    <string name="widget_tile_shape_title">Форма виджета</string>
+    <string name="widget_tile_shape_rounded">Скруглённая</string>
+    <string name="widget_tile_shape_squircle">Сквиркл</string>
+    <string name="widget_tile_shape_circle">Круглая</string>
+    <string name="widget_tile_shape_square">Квадратная</string>
+    <string name="widget_tile_shape_heart">Сердце</string>
+    <string name="widget_tile_shape_apply">Применить</string>
+    <string name="widget_tile_shape_cancel">Отмена</string>
+
+    <!-- Quick Alarm / Reminder widget -->
+    <string name="reminder_widget_label">Быстрый будильник</string>
+    <string name="reminder_widget_description">Быстро ставьте таймеры и будильники естественным языком прямо с рабочего стола</string>
+    <string name="reminder_input_hint">напр., 11:45 обед, через 10м чай, 5с…</string>
+    <string name="reminder_add">Добавить</string>
+    <string name="reminder_empty_title">Нет запланированных будильников</string>
+    <string name="reminder_empty_formats">Форматы: 11:45, 14:30 встреча, через 10м чай, 30с</string>
+    <string name="reminder_preset_5m">+5м</string>
+    <string name="reminder_preset_10m">+10м</string>
+    <string name="reminder_preset_15m">+15м</string>
+    <string name="reminder_preset_25m">+25м (Помодоро)</string>
+    <string name="reminder_preset_25m_short">+25м</string>
+    <string name="reminder_preset_1h">+1ч</string>
+    <string name="reminder_presets_title">Быстрые пресеты</string>
+    <string name="reminder_presets_edit">Изменить</string>
+    <string name="reminder_presets_done">Готово</string>
+    <string name="reminder_presets_reset">Сбросить</string>
+    <string name="reminder_presets_empty">Нет пресетов. Нажмите «Изменить», чтобы добавить.</string>
+    <string name="reminder_preset_input_hint">напр., 3м, 45м Учёба, 2ч</string>
+    <string name="reminder_preset_add">+ Добавить</string>
+    <string name="reminder_preset_invalid">Введите длительность, например 3м, 45м Учёба или 2ч</string>
+    <string name="reminder_preset_max_reached">Достигнут максимум пресетов: %1$d</string>
+    <string name="reminder_preset_duplicate">Такой пресет уже существует</string>
+    <string name="reminder_preset_remove_cd">Удалить пресет %1$s</string>
+    <string name="reminder_snooze_5m">Отложить на 5м</string>
+    <string name="reminder_dismiss">Отключить</string>
+    <string name="reminder_cancel">Отменить будильник</string>
+    <string name="reminder_channel_name">Быстрые будильники</string>
+    <string name="reminder_default_label">Быстрый будильник</string>
+    <string name="reminder_invalid_format">Попробуйте: 11:45 обед, через 10м чай или 30с</string>
+    <string name="reminder_more_count">Ещё +%1$d</string>
+    <string name="reminder_preview_format">%1$s (%2$s) · %3$s</string>
+    <string name="reminder_time_tomorrow">Завтра в %1$s</string>
+    <string name="reminder_ringing_text">Будильник на %1$s</string>
+    <string name="reminder_timer_label">Таймер %1$s</string>
+    <string name="reminder_pomodoro_label">Помодоро</string>
+    <string name="reminder_countdown_in">через %1$s</string>
+    <string name="reminder_countdown_now">сейчас</string>
+    <string name="reminder_notifications_disabled">Уведомления для лаунчера отключены, поэтому быстрые будильники не сработают</string>
+
+    <!-- Widget stack One UI sheet -->
+    <string name="edit_widget_stack">Изменить стопку</string>
+    <string name="widget_stack_count">%1$d / %2$d виджетов</string>
+    <string name="widget_stack_active">Активен</string>
+    <string name="widget_stack_add">+ Добавить</string>
+    <string name="widget_stack_move_up">Переместить выше</string>
+    <string name="widget_stack_move_down">Переместить ниже</string>
+    <string name="widget_stack_remove_item">Удалить из стопки</string>
+    <string name="widget_stack_default_item_label">Виджет</string>
+    <string name="widget_stack_swipe_direction">Направление свайпа</string>
+    <string name="widget_stack_swipe_horizontal">Влево / Вправо</string>
+    <string name="widget_stack_swipe_vertical">Вверх / Вниз</string>
+
+</resources>
