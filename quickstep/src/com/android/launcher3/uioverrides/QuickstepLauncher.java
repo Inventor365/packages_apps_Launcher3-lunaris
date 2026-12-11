@@ -1494,9 +1494,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         final float x = ev.getRawX();
         final float y = ev.getRawY();
         final long downTime = ev.getDownTime();
-        final Runnable sleep = () -> {
+        final ScreenOffSuctionAnimator.SleepAction sleepAction = animationCompleted -> {
             final MotionEvent event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(),
-                    MotionEvent.ACTION_DOWN, x, y, 0);
+                    animationCompleted ? MotionEvent.ACTION_UP : MotionEvent.ACTION_DOWN, x, y, 0);
             SystemUiProxy.INSTANCE.get(this).onSleepEvent(event);
             event.recycle();
         };
@@ -1506,11 +1506,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             }
             final int style = ScreenOffSuctionAnimator.styleFromPref(
                     LauncherPrefs.SLEEP_GESTURE_ANIMATION_STYLE.get(this));
-            if (mScreenOffAnimator.start(x, y, getTaskbarRootView(), style, sleep)) {
+            if (mScreenOffAnimator.start(x, y, getTaskbarRootView(), style, sleepAction)) {
                 return;
             }
         }
-        sleep.run();
+        sleepAction.sleep(false);
     }
 
     @Nullable

@@ -70,6 +70,11 @@ import com.android.systemui.shared.system.QuickStepContract;
 
 public final class ScreenOffSuctionAnimator {
 
+    @FunctionalInterface
+    public interface SleepAction {
+        void sleep(boolean animationCompleted);
+    }
+
     private static final String TAG = "ScreenOffSuction";
 
     public static final int STYLE_SUCTION = 0;
@@ -607,7 +612,7 @@ public final class ScreenOffSuctionAnimator {
     private View mNavRoot;
     private float mNavAlpha = 1f;
     private boolean mNavHidden;
-    private Runnable mSleepAction;
+    private SleepAction mSleepAction;
     private int mStyle = STYLE_SUCTION;
     private boolean mActive;
     private boolean mListening;
@@ -682,7 +687,7 @@ public final class ScreenOffSuctionAnimator {
     }
 
     public boolean start(float rawX, float rawY, @Nullable View navRoot, int style,
-            @NonNull Runnable sleepAction) {
+            @NonNull SleepAction sleepAction) {
         if (mActive || !ValueAnimator.areAnimatorsEnabled()) {
             return false;
         }
@@ -814,22 +819,22 @@ public final class ScreenOffSuctionAnimator {
 
     private void requestSleep() {
         mAnimator = null;
-        final Runnable action = mSleepAction;
+        final SleepAction action = mSleepAction;
         mSleepAction = null;
         if (action == null) {
             return;
         }
         mHandler.removeCallbacks(mSleepTimeout);
         mHandler.postDelayed(mSleepTimeout, SLEEP_TIMEOUT_MS);
-        action.run();
+        action.sleep(true);
     }
 
     private void sleepNow() {
-        final Runnable action = mSleepAction;
+        final SleepAction action = mSleepAction;
         mSleepAction = null;
         teardown();
         if (action != null) {
-            action.run();
+            action.sleep(false);
         }
     }
 
