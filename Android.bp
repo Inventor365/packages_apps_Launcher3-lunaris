@@ -500,6 +500,7 @@ android_app {
 
     static_libs: [
         "ax_blur",
+        "ax_platform_hooks",
         "Launcher3ResLib",
         "androidx.room_room-runtime",
         "androidx.room_room-ktx",
@@ -605,6 +606,7 @@ android_library {
     // dependency. See b/205278434 for how this can go wrong.
     static_libs: [
         "ax_blur",
+        "ax_platform_hooks",
         "QuickstepResLib",
         "androidx.room_room-runtime",
         "androidx.room_room-ktx",
@@ -650,6 +652,7 @@ android_library {
     static_libs: [
         "SystemUI-statsd",
         "ax_blur",
+        "ax_platform_hooks",
         "QuickstepResLib",
         "androidx.room_room-runtime",
         "androidx.room_room-ktx",

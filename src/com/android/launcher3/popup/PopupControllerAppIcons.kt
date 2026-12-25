@@ -63,7 +63,12 @@ class PopupControllerForAppIcon<T> : PopupController<T> where T : Context, T : A
 
         // Keep Lunaris' pixel-size handle for ordinary icons, but provide an entry into
         // cell-span resizing as well. Otherwise a new 1x1 icon could never become a Super Icon.
-        if (item is WorkspaceItemInfo && item.container == CONTAINER_DESKTOP && !icon.isMultiSpan) {
+        if (
+            item is WorkspaceItemInfo &&
+                item.container == CONTAINER_DESKTOP &&
+                !icon.isMultiSpan &&
+                launcher.workspace.getParentCellLayoutForView(icon)?.isFreeformEnabled != true
+        ) {
             systemShortcuts.add(object : SystemShortcut<Launcher>(
                 R.drawable.ic_folder_style_featured, R.string.super_icon_resize,
                 launcher, item, icon, false,

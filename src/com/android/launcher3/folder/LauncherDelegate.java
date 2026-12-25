@@ -66,6 +66,14 @@ public class LauncherDelegate {
         return mLauncher;
     }
 
+    void setFolderBackdropVisible(boolean visible, boolean animate) {
+        mLauncher.setFolderBackdropVisible(visible, animate);
+    }
+
+    void setFolderScaleSuspended(boolean suspended) {
+        mLauncher.setFolderScaleSuspended(suspended);
+    }
+
     boolean replaceFolderWithFinalItem(Folder folder) {
         // Add the last remaining child to the workspace in place of the folder
         Runnable onCompleteRunnable = new Runnable() {
@@ -83,6 +91,7 @@ public class LauncherDelegate {
                         CellLayout cellLayout = mLauncher.getCellLayout(info.container,
                                 mLauncher.getCellPosMapper().mapModelToPresenter(info).screenId);
                         finalItem =  info.getContents().remove(0);
+                        finalItem.freeform = info.freeform;
                         newIcon = mLauncher.getItemInflater().inflateItem(finalItem, cellLayout);
                         mLauncher.getModelWriter().addOrMoveItemInDatabase(finalItem,
                                 info.container, info.screenId, info.cellX, info.cellY);
@@ -164,6 +173,12 @@ public class LauncherDelegate {
         Launcher getLauncher() {
             return null;
         }
+
+        @Override
+        void setFolderBackdropVisible(boolean visible, boolean animate) { }
+
+        @Override
+        void setFolderScaleSuspended(boolean suspended) { }
 
         @Override
         boolean replaceFolderWithFinalItem(Folder folder) {

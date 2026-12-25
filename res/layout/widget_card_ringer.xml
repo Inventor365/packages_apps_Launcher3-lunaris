@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_gravity="center"
+        android:background="@drawable/card_ringer_track"
+        android:baselineAligned="false"
+        android:clipChildren="false"
+        android:clipToOutline="true"
+        android:orientation="horizontal"
+        android:padding="6dp">
+
+        <FrameLayout
+            android:id="@+id/ringer_normal"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:contentDescription="@string/card_ringer_normal">
+
+            <ImageView
+                android:id="@+id/ringer_normal_thumb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/card_ringer_thumb"
+                android:scaleType="fitXY"
+                android:visibility="visible" />
+
+            <ImageView
+                android:id="@+id/ringer_normal_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_card_ringer_normal"
+                android:tint="@color/battery_device_secondary_color"
+                android:tintMode="src_in" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/ringer_vibrate"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:contentDescription="@string/card_ringer_vibrate">
+
+            <ImageView
+                android:id="@+id/ringer_vibrate_thumb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/card_ringer_thumb"
+                android:scaleType="fitXY"
+                android:visibility="invisible" />
+
+            <ImageView
+                android:id="@+id/ringer_vibrate_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_card_ringer_vibrate"
+                android:tint="@color/battery_device_primary_color"
+                android:tintMode="src_in" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/ringer_silent"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:contentDescription="@string/card_ringer_silent">
+
+            <ImageView
+                android:id="@+id/ringer_silent_thumb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/card_ringer_thumb"
+                android:scaleType="fitXY"
+                android:visibility="invisible" />
+
+            <ImageView
+                android:id="@+id/ringer_silent_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_card_ringer_silent"
+                android:tint="@color/battery_device_primary_color"
+                android:tintMode="src_in" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

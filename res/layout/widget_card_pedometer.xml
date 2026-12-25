@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/card_widget_bg"
+    android:clipToOutline="true"
+    android:padding="12dp">
+
+    <ImageView
+        android:id="@+id/pedometer_ring"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/card_pedometer_preview"
+        android:tint="@color/battery_device_primary_color" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/pedometer_figure"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:tint="@color/battery_device_primary_color" />
+
+        <TextView
+            android:id="@+id/pedometer_steps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:fontFamily="nothingdot57"
+            android:includeFontPadding="false"
+            android:text="4,321"
+            android:textColor="@color/battery_device_primary_color"
+            android:textSize="26sp" />
+
+        <TextView
+            android:id="@+id/pedometer_goal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:alpha="0.6"
+            android:gravity="center"
+            android:maxLines="2"
+            android:fontFamily="nothingdot57"
+            android:includeFontPadding="false"
+            android:text="@string/card_pedometer_label"
+            android:textColor="@color/battery_device_primary_color"
+            android:textSize="11sp" />
+    </LinearLayout>
+</FrameLayout>

@@ -43,7 +43,7 @@ data class OverviewProfile(
                     res.getDimensionPixelSize(R.dimen.task_thumbnail_icon_menu_drawable_touch_size)
                 else res.getDimensionPixelSize(R.dimen.task_thumbnail_icon_size)
             val taskMarginPx = res.getDimensionPixelSize(R.dimen.overview_task_margin)
-            val mIsNewStyle = LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(context)
+            val mIsNewStyle = LauncherPrefs.RECENTS_OVERVIEW_STYLE.get(context) == "new"
             return OverviewProfile(
                 taskMarginPx = taskMarginPx,
                 taskIconSizePx = taskIconSizePx,

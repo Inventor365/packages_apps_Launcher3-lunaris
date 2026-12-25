@@ -70,7 +70,12 @@ final class UniversalSearchLauncher {
     }
 
     private static void showSearch(Launcher launcher, boolean spotlight) {
-        AbstractFloatingView.closeAllOpenViews(launcher, !spotlight);
+        if (spotlight) {
+            AbstractFloatingView.closeAllOpenViewsExcept(launcher, false,
+                    AbstractFloatingView.TYPE_SPOTLIGHT);
+        } else {
+            AbstractFloatingView.closeAllOpenViews(launcher, true);
+        }
         launcher.getOverlayManager().hideOverlay(true);
         if (spotlight) {
             launcher.getStateManager().goToState(NORMAL, false);

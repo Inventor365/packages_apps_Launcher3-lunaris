@@ -300,8 +300,10 @@ public class QsbLayout extends FrameLayout
     }
 
     private boolean isBlurAvailable() {
-        return mBlurEnabled && mCrossWindowBlurEnabled && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                || mBackdropBlur.isTintOverrideEnabled())
+        return mBlurEnabled && mCrossWindowBlurEnabled
+                && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
+                        || mBackdropBlur.isTintOverrideEnabled()
+                        || mBackdropBlur.isLiquidGlassActive())
                 && isHardwareAccelerated();
     }
 

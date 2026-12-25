@@ -69,6 +69,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.anim.AnimatedPropertySetter;
 import com.android.launcher3.anim.PropertySetter;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.icons.BitmapInfo;
 import com.android.launcher3.icons.LauncherIcons;
 import com.android.launcher3.logging.StatsLogManager;
@@ -221,7 +222,7 @@ public class PrivateProfileManager extends UserProfileManager {
         Context context = mAllApps.getContext();
         Intent.ShortcutIconResource shortcut = Intent.ShortcutIconResource.fromContext(
                 context, com.android.launcher3.R.drawable.private_space_install_app_icon);
-        return LauncherIcons.obtain(context).createIconBitmap(shortcut);
+        return LauncherIcons.obtain(context, IconSurface.DRAWER).createIconBitmap(shortcut);
     }
 
     /**

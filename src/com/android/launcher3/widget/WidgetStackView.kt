@@ -41,8 +41,11 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.Reorderable
+import com.android.launcher3.ShortcutAndWidgetContainer
 import com.android.launcher3.dragndrop.DraggableView
+import com.android.launcher3.folder.FolderJellyAnimator
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.model.data.WidgetStackInfo
@@ -107,6 +110,7 @@ class WidgetStackView @JvmOverloads constructor(
     private val translateDelegate = MultiTranslateDelegate(this)
     private var scaleToFit = 1f
     private var reorderBounceScale = 1f
+    private var jellyAnimator: FolderJellyAnimator? = null
 
     // Paints for page indicator dots
     private val dotsBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -196,6 +200,7 @@ class WidgetStackView @JvmOverloads constructor(
         child.translationY = 0f
         child.scaleX = 1f
         child.scaleY = 1f
+        child.rotation = 0f
         child.setOnLongClickListener {
             // Forward long clicks to the stack view so Launcher popup menu triggers
             performLongClick()
@@ -233,6 +238,7 @@ class WidgetStackView @JvmOverloads constructor(
         prepareChildView(view)
         if (view is LauncherAppWidgetHostView) {
             view.updateSizeRanges(info.spanX, info.spanY)
+            invalidateReportedSize()
         }
         visibility = VISIBLE
         snapToPage(if (replacing) currentPage else index, !replacing)
@@ -260,6 +266,18 @@ class WidgetStackView @JvmOverloads constructor(
         val currentX = max(1, stack.spanX)
         val currentY = max(1, stack.spanY)
         val idp = Launcher.getLauncher(context).deviceProfile.inv
+        if (LauncherPrefs.FREE_WIDGET_RESIZE.get(context)) {
+            val maxX = max(currentX, idp.numColumns)
+            val maxY = max(currentY, idp.numRows)
+            return StackResizeBounds(
+                minSpanX = 1,
+                maxSpanX = maxX,
+                minSpanY = 1,
+                maxSpanY = maxY,
+                canResizeHorizontal = maxX > 1,
+                canResizeVertical = maxY > 1,
+            )
+        }
         var minX = 1
         var maxX = max(currentX, idp.numColumns)
         var minY = 1
@@ -495,7 +513,12 @@ class WidgetStackView @JvmOverloads constructor(
         stackInfo?.addListener(this)
     }
 
+    private fun invalidateReportedSize() {
+        (parent as? ShortcutAndWidgetContainer)?.invalidateReportedWidgetSize(this)
+    }
+
     fun updateWidgetSizes() {
+        invalidateReportedSize()
         childViews.forEach { child ->
             val info = child.tag as? LauncherAppWidgetInfo ?: return@forEach
             if (child is LauncherAppWidgetHostView) {
@@ -544,6 +567,7 @@ class WidgetStackView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        cancelClickJelly()
         snapAnimator?.cancel()
         removeCallbacks(dimPageIndicator)
         pageIndicatorFadeAnimator?.cancel()
@@ -993,11 +1017,40 @@ class WidgetStackView @JvmOverloads constructor(
     fun getScaleToFit(): Float = scaleToFit
 
     fun setScaleToFit(scale: Float) {
+        if (scale == scaleToFit && jellyAnimator?.isRunning == true) return
         scaleToFit = scale
         updateScale()
     }
 
+    fun playClickJelly() {
+        getOrCreateJellyAnimator().playOpenJelly(0f, 0f, scaleToFit * reorderBounceScale)
+    }
+
+    fun playCloseJelly(travelDx: Float, travelDy: Float, pivotX: Float, pivotY: Float) {
+        getOrCreateJellyAnimator().playCloseJelly(
+            travelDx,
+            travelDy,
+            pivotX,
+            pivotY,
+            scaleToFit * reorderBounceScale,
+            FolderJellyAnimator.MULTI_SPAN_CLOSE_AMPLITUDE,
+        )
+    }
+
+    fun continueCloseJelly(state: FolderJellyAnimator.HandoffState, pivotX: Float, pivotY: Float) {
+        getOrCreateJellyAnimator()
+            .continueCloseJelly(state, pivotX, pivotY, scaleToFit * reorderBounceScale)
+    }
+
+    private fun getOrCreateJellyAnimator(): FolderJellyAnimator =
+        jellyAnimator ?: FolderJellyAnimator(this).also { jellyAnimator = it }
+
+    fun cancelClickJelly() {
+        jellyAnimator?.takeIf { it.isRunning }?.reset(scaleToFit * reorderBounceScale)
+    }
+
     private fun updateScale() {
+        jellyAnimator?.reset()
         scaleX = scaleToFit * reorderBounceScale
         scaleY = scaleToFit * reorderBounceScale
     }

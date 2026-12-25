@@ -16,6 +16,8 @@
 
 package com.android.launcher3.icons;
 
+import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP;
+import static com.android.launcher3.LauncherSettings.Favorites.DESKTOP_ICON_FLAG;
 import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION;
 import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT;
 import static com.android.launcher3.icons.cache.CacheLookupFlag.DEFAULT_LOOKUP_FLAG;
@@ -25,10 +27,12 @@ import static com.android.launcher3.util.LooperExecutor.CALLER_ICON_CACHE;
 import static com.android.launcher3.widget.WidgetSections.NO_CATEGORY;
 
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.partitioningBy;
 
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
@@ -36,6 +40,7 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.ShortcutInfo;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteException;
+import android.graphics.drawable.Drawable;
 import android.os.Looper;
 import android.os.Trace;
 import android.os.UserHandle;
@@ -51,8 +56,10 @@ import androidx.core.util.Pair;
 
 import com.android.launcher3.Flags;
 import com.android.launcher3.InvariantDeviceProfile;
+import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.icons.cache.BaseIconCache;
@@ -114,6 +121,16 @@ public class IconCache extends BaseIconCache {
     private final InstantAppResolver mInstantAppResolver;
     private final CancellableTask mCancelledTask;
     private final LauncherIcons.IconPool mIconPool;
+    private final InvariantDeviceProfile mIdp;
+    private final ThirdPartyIconProvider mThirdPartyIconProvider;
+    private final IconSurface mSurface;
+    @Nullable
+    private final String mDbFileName;
+
+    private final Object mDrawerCacheLock = new Object();
+    @Nullable
+    private IconCache mDrawerCache;
+    private String mIconSource;
 
     private final SparseArray<BitmapInfo> mWidgetCategoryBitmapInfos;
 
@@ -130,6 +147,21 @@ public class IconCache extends BaseIconCache {
             LauncherIcons.IconPool iconPool,
             InstantAppResolver instantAppResolver,
             DaggerSingletonTracker lifecycle) {
+        this(context, idp, dbFileName, userCache, iconProvider, installSessionHelper, iconPool,
+                instantAppResolver, IconSurface.HOME);
+        lifecycle.addCloseable(this::close);
+    }
+
+    private IconCache(
+            Context context,
+            InvariantDeviceProfile idp,
+            @Nullable String dbFileName,
+            UserCache userCache,
+            ThirdPartyIconProvider iconProvider,
+            InstallSessionHelper installSessionHelper,
+            LauncherIcons.IconPool iconPool,
+            InstantAppResolver instantAppResolver,
+            IconSurface surface) {
         super(context, dbFileName, MODEL_EXECUTOR.getLooper(),
                 idp.fillResIconDpi, idp.iconBitmapSize, true /* inMemoryCache */, iconProvider);
         mContext = context;
@@ -137,14 +169,114 @@ public class IconCache extends BaseIconCache {
         mUserManager = userCache;
         mInstallSessionHelper = installSessionHelper;
         mIconPool = iconPool;
+        mIdp = idp;
+        mThirdPartyIconProvider = iconProvider;
+        mSurface = surface;
+        mDbFileName = dbFileName;
 
         mInstantAppResolver = instantAppResolver;
         mWidgetCategoryBitmapInfos = new SparseArray<>();
 
         mCancelledTask = new CancellableTask(() -> null, MAIN_EXECUTOR, c -> { });
         mCancelledTask.cancel();
+        mIconSource = getIconSource();
+    }
 
-        lifecycle.addCloseable(this::close);
+    private String getIconSource() {
+        return mIdp.fillResIconDpi + "," + mIdp.iconBitmapSize
+                + "," + mThirdPartyIconProvider.getIconSource();
+    }
+
+    private boolean updateIconSource() {
+        String oldSource = mIconSource;
+        mIconSource = getIconSource();
+        return !mIconSource.equals(oldSource);
+    }
+
+    @Nullable
+    public IconCache getDrawerCache() {
+        if (mSurface == IconSurface.DRAWER) {
+            return null;
+        }
+        if (IconDatabase.isDrawerPackSeparate(mContext)) {
+            return getOrCreateDrawerCache();
+        }
+        synchronized (mDrawerCacheLock) {
+            return mDrawerCache;
+        }
+    }
+
+    @NonNull
+    public IconCache getOrCreateDrawerCache() {
+        synchronized (mDrawerCacheLock) {
+            if (mDrawerCache == null) {
+                mDrawerCache = new IconCache(mContext, mIdp,
+                        mDbFileName == null ? null : LauncherFiles.APP_ICONS_DRAWER_DB,
+                        mUserManager, new DrawerIconProvider(mContext, mThirdPartyIconProvider),
+                        mInstallSessionHelper, mIconPool, mInstantAppResolver,
+                        IconSurface.DRAWER);
+            }
+            return mDrawerCache;
+        }
+    }
+
+    public boolean isDrawerIconSeparate(@NonNull LauncherActivityInfo info) {
+        return IconDatabase.isDrawerIconSeparate(
+                mContext, info.getComponentName(), info.getUser());
+    }
+
+    @Nullable
+    private IconCache getDrawerCacheFor(ItemInfoWithIcon info) {
+        return mSurface == IconSurface.HOME
+                && IconSurface.forItem(info) == IconSurface.DRAWER
+                && IconDatabase.isDrawerIconSeparate(
+                        mContext, info.getTargetComponent(), info.user)
+                ? getOrCreateDrawerCache() : null;
+    }
+
+    public void refreshIcons(boolean themeChanged) {
+        IconCache oldDrawerCache;
+        synchronized (mDrawerCacheLock) {
+            oldDrawerCache = mDrawerCache;
+        }
+        IconCache drawerCache = getDrawerCache();
+        boolean homeChanged = updateIconSource();
+        boolean drawerChanged = drawerCache != oldDrawerCache
+                || (drawerCache != null && drawerCache.updateIconSource());
+        boolean refreshAll = themeChanged || homeChanged == drawerChanged;
+        if (refreshAll || homeChanged) {
+            updateIconParams(mIdp.fillResIconDpi, mIdp.iconBitmapSize);
+        }
+        if (drawerCache != null && (refreshAll || drawerChanged
+                || !IconDatabase.isDrawerPackSeparate(mContext))) {
+            drawerCache.updateIconParams(mIdp.fillResIconDpi, mIdp.iconBitmapSize);
+        }
+    }
+
+    public boolean isDefaultIcon(@NonNull ItemInfoWithIcon info) {
+        IconCache drawerCache = info.iconSurface == IconSurface.DRAWER ? getDrawerCache() : null;
+        return (drawerCache != null ? drawerCache : this).isDefaultIcon(info.bitmap, info.user);
+    }
+
+    @Nullable
+    public Drawable getFullResIcon(@NonNull ActivityInfo info, @NonNull IconSurface surface) {
+        IconCache drawerCache = surface == IconSurface.DRAWER ? getDrawerCache() : null;
+        return (drawerCache != null ? drawerCache : this).getFullResIcon(info);
+    }
+
+    public void ensureSurfaceIcon(
+            @NonNull ItemInfoWithIcon info, @NonNull CacheLookupFlag lookupFlag) {
+        if (!IconSurface.forItem(info).isIconLoadedFor(mContext, info)) {
+            getTitleAndIcon(info, lookupFlag);
+        }
+    }
+
+    @NonNull
+    public BitmapInfo getHomeIcon(@NonNull WorkspaceItemInfo info) {
+        WorkspaceItemInfo homeInfo = new WorkspaceItemInfo(info);
+        homeInfo.container = CONTAINER_DESKTOP;
+        getTitleAndIcon(homeInfo, DESKTOP_ICON_FLAG);
+        return homeInfo.bitmap;
     }
 
     @Override
@@ -160,14 +292,14 @@ public class IconCache extends BaseIconCache {
     @NonNull
     @Override
     public BaseIconFactory getIconFactory() {
-        return mIconPool.obtain();
+        return mIconPool.obtain(mSurface);
     }
 
     private CacheLookupFlag getLookupFlagForIconStyle(
             ItemInfoWithIcon info, CacheLookupFlag lookupFlag) {
         if (info.itemType == ITEM_TYPE_APPLICATION && info.getTargetComponent() != null
                 && IconDatabase.shouldUseThemedIcon(mContext,
-                        new ComponentKey(info.getTargetComponent(), info.user), false)) {
+                        new ComponentKey(info.getTargetComponent(), info.user), mSurface, false)) {
             return lookupFlag.withThemeIcon();
         }
         return lookupFlag;
@@ -179,6 +311,12 @@ public class IconCache extends BaseIconCache {
     public synchronized void updateIconsForPkg(@NonNull final String packageName,
             @NonNull final UserHandle user) {
         List<LauncherActivityInfo> apps = mLauncherApps.getActivityList(packageName, user);
+        IconCache drawerCache = mSurface == IconSurface.HOME
+                && apps.stream().anyMatch(this::isDrawerIconSeparate)
+                ? getOrCreateDrawerCache() : getDrawerCache();
+        if (drawerCache != null) {
+            drawerCache.updateIconsForPkg(packageName, user);
+        }
         if (Flags.restoreArchivedAppIconsFromDb()
                 && apps.stream().anyMatch(app -> app.getApplicationInfo().isArchived)) {
             // When archiving app icon, don't delete old icon so it can be re-used.
@@ -195,6 +333,12 @@ public class IconCache extends BaseIconCache {
      * Closes the cache DB. This will clear any in-memory cache.
      */
     public void close() {
+        synchronized (mDrawerCacheLock) {
+            if (mDrawerCache != null) {
+                mDrawerCache.close();
+                mDrawerCache = null;
+            }
+        }
         // Close the actual DB on the same thread where the cache is used.
         MODEL_EXECUTOR.execute(() -> {
             // This will clear all pending updates
@@ -257,6 +401,11 @@ public class IconCache extends BaseIconCache {
      * Updates {@param application} only if a valid entry is found.
      */
     public synchronized void updateTitleAndIcon(AppInfo application) {
+        IconCache drawerCache = getDrawerCacheFor(application);
+        if (drawerCache != null) {
+            drawerCache.updateTitleAndIcon(application);
+            return;
+        }
         CacheEntry entry = cacheLocked(application.componentName,
                 application.user, () -> null, LauncherActivityCachingLogic.INSTANCE,
                 getLookupFlagForIconStyle(application, application.getMatchingLookupFlag()));
@@ -310,6 +459,12 @@ public class IconCache extends BaseIconCache {
      */
     public <T extends ItemInfoWithIcon> void getShortcutIcon(
             T info, CacheableShortcutInfo si, CacheLookupFlag lookupFlags) {
+        IconCache drawerCache = getDrawerCacheFor(info);
+        if (drawerCache != null) {
+            drawerCache.getShortcutIcon(info, si, lookupFlags);
+            return;
+        }
+        info.iconSurface = mSurface;
         UserHandle user = CacheableShortcutCachingLogic.INSTANCE.getUser(si);
         BitmapInfo bitmapInfo = cacheLocked(
                 CacheableShortcutCachingLogic.INSTANCE.getComponent(si),
@@ -351,7 +506,9 @@ public class IconCache extends BaseIconCache {
                 appInfo.intent = new Intent(Intent.ACTION_MAIN)
                         .addCategory(Intent.CATEGORY_LAUNCHER)
                         .setComponent(cn);
-                getTitleAndIcon(appInfo, DEFAULT_LOOKUP_FLAG);
+                loadTitleAndIcon(appInfo,
+                        () -> mLauncherApps.resolveActivity(appInfo.intent, appInfo.user),
+                        DEFAULT_LOOKUP_FLAG.withUsePackageIcon());
                 return appInfo;
             }
         }
@@ -371,6 +528,7 @@ public class IconCache extends BaseIconCache {
             ShortcutKey sk = ShortcutKey.fromItemInfo(info);
             List<ShortcutInfo> sis = sk.buildRequest(context).query(ShortcutRequest.ALL);
             if (sis.isEmpty()) {
+                info.iconSurface = getDrawerCacheFor(info) != null ? IconSurface.DRAWER : mSurface;
                 return;
             }
             ShortcutInfo si = sis.getFirst();
@@ -404,6 +562,18 @@ public class IconCache extends BaseIconCache {
      * Fill in {@param mWorkspaceItemInfo} with the icon and label for {@param info}
      */
     public synchronized void getTitleAndIcon(
+            @NonNull ItemInfoWithIcon infoInOut,
+            @NonNull Supplier<LauncherActivityInfo> activityInfoProvider,
+            @NonNull CacheLookupFlag lookupFlag) {
+        IconCache drawerCache = getDrawerCacheFor(infoInOut);
+        if (drawerCache != null) {
+            drawerCache.getTitleAndIcon(infoInOut, activityInfoProvider, lookupFlag);
+        } else {
+            loadTitleAndIcon(infoInOut, activityInfoProvider, lookupFlag);
+        }
+    }
+
+    private synchronized void loadTitleAndIcon(
             @NonNull ItemInfoWithIcon infoInOut,
             @NonNull Supplier<LauncherActivityInfo> activityInfoProvider,
             @NonNull CacheLookupFlag lookupFlag) {
@@ -445,6 +615,17 @@ public class IconCache extends BaseIconCache {
      * Load and fill icons requested in iconRequestInfos using a single bulk sql query.
      */
     public synchronized <T extends ItemInfoWithIcon> void getTitlesAndIconsInBulk(
+            List<IconRequestInfo<T>> iconRequestInfos) {
+        Map<Boolean, List<IconRequestInfo<T>>> requestsByDrawer = iconRequestInfos.stream()
+                .collect(partitioningBy(
+                        iconRequest -> getDrawerCacheFor(iconRequest.itemInfo) != null));
+        if (!requestsByDrawer.get(true).isEmpty()) {
+            getOrCreateDrawerCache().getTitlesAndIconsInBulk(requestsByDrawer.get(true));
+        }
+        loadTitlesAndIconsInBulk(requestsByDrawer.get(false));
+    }
+
+    private synchronized <T extends ItemInfoWithIcon> void loadTitlesAndIconsInBulk(
             List<IconRequestInfo<T>> iconRequestInfos) {
         Map<Pair<UserHandle, CacheLookupFlag>, List<IconRequestInfo<T>>> iconLoadSubsectionsMap =
                 iconRequestInfos.stream()
@@ -611,7 +792,7 @@ public class IconCache extends BaseIconCache {
             return;
         }
 
-        try (LauncherIcons li = mIconPool.obtain()) {
+        try (LauncherIcons li = mIconPool.obtain(mSurface)) {
             final BitmapInfo tempBitmap = li.createBadgedIconBitmap(
                     context.getDrawable(widgetSection.mSectionDrawable),
                     new BaseIconFactory.IconOptions());
@@ -646,6 +827,7 @@ public class IconCache extends BaseIconCache {
         }
         info.contentDescription = entry.contentDescription;
         info.bitmap = entry.bitmap;
+        info.iconSurface = mSurface;
         // Clear any previously set appTitle, if the packageOverride is no longer valid
         info.appTitle = null;
         if (entry.bitmap == null) {
@@ -677,11 +859,19 @@ public class IconCache extends BaseIconCache {
     }
 
     public synchronized void clearDb() {
+        IconCache drawerCache = getDrawerCache();
+        if (drawerCache != null) {
+            drawerCache.clearDb();
+        }
         clearMemoryCache();
         iconDb.clear();
     }
 
     public void updateSessionCache(PackageUserKey key, PackageInstaller.SessionInfo info) {
+        IconCache drawerCache = getDrawerCache();
+        if (drawerCache != null) {
+            drawerCache.updateSessionCache(key, info);
+        }
         cachePackageInstallInfo(key.mPackageName, key.mUser, info.getAppIcon(),
                 info.getAppLabel());
     }

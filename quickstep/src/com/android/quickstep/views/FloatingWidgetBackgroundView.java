@@ -17,12 +17,16 @@ package com.android.quickstep.views;
 
 import android.annotation.TargetApi;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Outline;
+import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.AttributeSet;
+import android.view.CrossWindowBlurListeners;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.widget.RemoteViews.RemoteViewOutlineProvider;
@@ -30,6 +34,7 @@ import android.widget.RemoteViews.RemoteViewOutlineProvider;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.android.axion.blur.ui.view.AxViewBackdropBlur;
 import com.android.launcher3.R;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 
@@ -44,6 +49,8 @@ final class FloatingWidgetBackgroundView extends View {
     private final ColorDrawable mFallbackDrawable = new ColorDrawable();
     private final DrawableProperties mForegroundProperties = new DrawableProperties();
     private final DrawableProperties mBackgroundProperties = new DrawableProperties();
+    private final AxViewBackdropBlur mBackdropBlur = new AxViewBackdropBlur(this, false);
+    private final Paint mFallbackGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     @Nullable
     private Drawable mOriginalForeground;
@@ -52,7 +59,14 @@ final class FloatingWidgetBackgroundView extends View {
     private float mFinalRadius;
     private float mInitialOutlineRadius;
     private float mOutlineRadius;
+    private float mInitialGlassRadius;
+    private float mGlassRadius;
     private boolean mIsUsingFallback;
+    private boolean mWidgetGlassEnabled;
+    private int mWidgetBlurDepth;
+    private int mWidgetGlassTintColor;
+    @Nullable
+    private LauncherAppWidgetHostView mHostView;
     private View mSourceView;
 
     FloatingWidgetBackgroundView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
@@ -72,6 +86,19 @@ final class FloatingWidgetBackgroundView extends View {
         mSourceView = backgroundView;
         mInitialOutlineRadius = getOutlineRadius(hostView, backgroundView);
         mIsUsingFallback = false;
+        mHostView = hostView;
+        mWidgetGlassEnabled = hostView.hasActiveWidgetGlass();
+        boolean clearBackground = hostView.shouldClearWidgetBackgrounds();
+        mWidgetBlurDepth = hostView.getWidgetBlurDepth();
+        mWidgetGlassTintColor = hostView.getWidgetBlurTintColor();
+        mFallbackGlassPaint.setColor(mWidgetGlassTintColor);
+        if (mWidgetGlassEnabled) {
+            hostView.setSuppressWidgetGlass(true);
+            mBackdropBlur.setBlurRadiusPx(mWidgetBlurDepth);
+            mBackdropBlur.setOverlayColor(mWidgetGlassTintColor);
+        } else {
+            mBackdropBlur.setEnabled(false);
+        }
         if (isSupportedDrawable(backgroundView.getForeground())) {
             if (backgroundView.getTag(R.id.saved_floating_widget_foreground) == null) {
                 mOriginalForeground = backgroundView.getForeground();
@@ -104,9 +131,16 @@ final class FloatingWidgetBackgroundView extends View {
             clipPlaceholder.setAlpha(0);
             mSourceView.setBackground(clipPlaceholder);
         } else if (mOriginalForeground == null) {
-            mFallbackDrawable.setColor(fallbackBackgroundColor);
+            mFallbackDrawable.setColor(clearBackground
+                    ? Color.TRANSPARENT : fallbackBackgroundColor);
             setBackground(mFallbackDrawable);
             mIsUsingFallback = true;
+        }
+        if (mWidgetGlassEnabled) {
+            float maxRadius = getMaximumRadius();
+            mInitialGlassRadius = maxRadius > 0f
+                    ? maxRadius : hostView.getWidgetGlassCornerRadius();
+            mGlassRadius = mInitialGlassRadius;
         }
     }
 
@@ -115,19 +149,94 @@ final class FloatingWidgetBackgroundView extends View {
         if (isUninitialized()) return;
         mOutlineRadius = mInitialOutlineRadius + (mFinalRadius - mInitialOutlineRadius)
                 * cornerRadiusProgress;
+        mGlassRadius = mInitialGlassRadius + (mFinalRadius - mInitialGlassRadius)
+                * cornerRadiusProgress;
         mForegroundProperties.updateDrawable(mFinalRadius, cornerRadiusProgress);
         mBackgroundProperties.updateDrawable(mFinalRadius, cornerRadiusProgress);
         setAlpha(mIsUsingFallback ? fallbackAlpha : 1f);
+        if (mWidgetGlassEnabled) {
+            invalidate();
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mBackdropBlur.onAttachedToWindow();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        mBackdropBlur.setEnabled(false);
+        mBackdropBlur.onDetachedFromWindow();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        mBackdropBlur.onVisibilityAggregated(isVisible);
+    }
+
+    @Override
+    protected boolean verifyDrawable(@NonNull Drawable who) {
+        return super.verifyDrawable(who)
+                || (mBackdropBlur != null && mBackdropBlur.verifyDrawable(who));
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (mWidgetGlassEnabled && getWidth() > 0 && getHeight() > 0) {
+            float radius = Math.min(mGlassRadius, Math.min(getWidth(), getHeight()) / 2f);
+            boolean drewBlur = false;
+            if (canvas.isHardwareAccelerated() && canDrawGlassBlur()) {
+                mBackdropBlur.setEnabled(true);
+                drewBlur = mBackdropBlur.draw(canvas, 0, 0, getWidth(), getHeight(), radius);
+            } else if (canvas.isHardwareAccelerated() && mBackdropBlur.isEnabled()) {
+                mBackdropBlur.setEnabled(false);
+            }
+            if (!drewBlur && Color.alpha(mWidgetGlassTintColor) > 0) {
+                canvas.drawRoundRect(0, 0, getWidth(), getHeight(), radius, radius,
+                        mFallbackGlassPaint);
+            }
+        } else if (canvas.isHardwareAccelerated() && mBackdropBlur.isEnabled()) {
+            mBackdropBlur.setEnabled(false);
+        }
+        super.onDraw(canvas);
+    }
+
+    private boolean canDrawGlassBlur() {
+        return mWidgetGlassEnabled
+                && CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled()
+                && (mBackdropBlur.resolveBlurRadiusPx(mWidgetBlurDepth) > 0f
+                        || mBackdropBlur.isTintOverrideEnabled()
+                        || mBackdropBlur.isLiquidGlassActive())
+                && isAttachedToWindow() && isHardwareAccelerated()
+                && getWidth() > 0 && getHeight() > 0;
     }
 
     /** Restores the drawables to the source view. */
     void finish() {
+        mBackdropBlur.setEnabled(false);
+        mWidgetGlassEnabled = false;
+        if (mHostView != null) {
+            mHostView.setSuppressWidgetGlass(false);
+            mHostView = null;
+        }
         if (isUninitialized()) return;
         if (mOriginalForeground != null) mSourceView.setForeground(mOriginalForeground);
         if (mOriginalBackground != null) mSourceView.setBackground(mOriginalBackground);
     }
 
     void recycle() {
+        mBackdropBlur.setEnabled(false);
+        mWidgetGlassEnabled = false;
+        if (mHostView != null) {
+            mHostView.setSuppressWidgetGlass(false);
+            mHostView = null;
+        }
+        mInitialGlassRadius = 0;
+        mGlassRadius = 0;
         if (mSourceView != null) {
             mSourceView.setTag(R.id.saved_floating_widget_foreground, null);
             mSourceView.setTag(R.id.saved_floating_widget_background, null);

@@ -23,6 +23,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import com.android.launcher3.AbstractFloatingView
+import com.android.launcher3.BubbleTextView
 import com.android.launcher3.DragSource
 import com.android.launcher3.DropTarget.DragObject
 import com.android.launcher3.R
@@ -31,6 +32,10 @@ import com.android.launcher3.dragndrop.DragOptions
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.util.ShortcutUtil
 import com.android.launcher3.views.ActivityContext
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Base popup container for shortcuts associated with the item {@code originalView}
@@ -75,6 +80,20 @@ open class PopupContainer<T>(context: Context?, val originalView: View, val item
         outPos.left += originalView.paddingLeft
         outPos.right -= originalView.paddingRight
         outPos.bottom = outPos.top + originalView.height
+        if (originalView !is BubbleTextView) expandForRotation(outPos)
+    }
+
+    protected fun expandForRotation(bounds: Rect) {
+        if (originalView.rotation == 0f) return
+        val radians = Math.toRadians(originalView.rotation.toDouble())
+        val cosine = abs(cos(radians))
+        val sine = abs(sin(radians))
+        val width = bounds.width() * cosine + bounds.height() * sine
+        val height = bounds.width() * sine + bounds.height() * cosine
+        bounds.inset(
+            ((bounds.width() - width) / 2).roundToInt(),
+            ((bounds.height() - height) / 2).roundToInt(),
+        )
     }
 
     override fun isOfType(type: Int): Boolean {

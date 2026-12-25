@@ -99,6 +99,16 @@
         <item>usage</item>
     </string-array>
 
+    <string-array name="workspace_unlock_animation_style_entries">
+        <item>@string/workspace_unlock_animation_style_coloros</item>
+        <item>@string/workspace_unlock_animation_style_ios</item>
+    </string-array>
+
+    <string-array name="workspace_unlock_animation_style_values" translatable="false">
+        <item>coloros</item>
+        <item>ios</item>
+    </string-array>
+
     <string-array name="workspace_page_transition_entries">
         <item>@string/workspace_page_transition_card</item>
         <item>@string/workspace_page_transition_roll</item>
@@ -155,6 +165,22 @@
         <item>ripple</item>
     </string-array>
 
+    <string-array name="recents_overview_style_entries">
+        <item>@string/recents_overview_style_new</item>
+        <item>@string/recents_overview_style_legacy</item>
+        <item>@string/recents_overview_style_centered</item>
+        <item>@string/recents_overview_style_icons_pill</item>
+        <item>@string/recents_overview_style_icons_round</item>
+    </string-array>
+
+    <string-array name="recents_overview_style_values" translatable="false">
+        <item>new</item>
+        <item>legacy</item>
+        <item>centered</item>
+        <item>icons_pill</item>
+        <item>icons_round</item>
+    </string-array>
+
     <string-array name="recents_styles_entries">
         <item>@string/recents_style_default</item>
         <item>@string/recents_style_stock</item>
@@ -178,6 +204,18 @@
     <string-array name="overview_gesture_action_values" translatable="false">
         <item>freeform</item>
         <item>split_screen</item>
+    </string-array>
+
+    <string-array name="drawer_themed_icons_entries">
+        <item>@string/icon_surface_same_as_home</item>
+        <item>@string/icon_surface_themed_on</item>
+        <item>@string/icon_surface_themed_off</item>
+    </string-array>
+
+    <string-array name="drawer_themed_icons_values" translatable="false">
+        <item>same</item>
+        <item>on</item>
+        <item>off</item>
     </string-array>
 
     <string-array name="themed_icon_color_preset_entries">

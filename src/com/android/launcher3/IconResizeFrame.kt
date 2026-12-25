@@ -285,7 +285,8 @@ class IconResizeFrame private constructor(private val icon: BubbleTextView) :
             val item = icon.tag as? WorkspaceItemInfo ?: return
             if (item.container != CONTAINER_DESKTOP || !icon.isAttachedToWindow) return
             val launcher = Launcher.getLauncher(icon.context)
-            if (launcher.workspace.getParentCellLayoutForView(icon) == null) return
+            val cellLayout = launcher.workspace.getParentCellLayoutForView(icon) ?: return
+            if (FreeformResizeFrame.show(icon, cellLayout)) return
             closeAllOpenViewsExcept(launcher, TYPE_ACTION_POPUP)
             val frame = IconResizeFrame(icon)
             frame.layoutParams = BaseDragLayer.LayoutParams(1, 1).apply { customPosition = true }

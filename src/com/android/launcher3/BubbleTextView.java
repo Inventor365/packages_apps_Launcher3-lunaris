@@ -24,7 +24,6 @@ import static com.android.launcher3.BubbleTextView.RunningAppState.MINIMIZED;
 import static com.android.launcher3.BubbleTextView.RunningAppState.RUNNING;
 import static com.android.launcher3.Flags.enableContrastTiles;
 import static com.android.launcher3.Flags.enableScalabilityForDesktopExperience;
-import static com.android.launcher3.LauncherPrefs.ALLAPPS_ICON_CUSTOMIZATION;
 import static com.android.launcher3.LauncherPrefs.SHOW_DESKTOP_LABELS;
 import static com.android.launcher3.LauncherPrefs.SHOW_DRAWER_LABELS;
 import static com.android.launcher3.graphics.PreloadIconDelegate.extractPreloadDelegate;
@@ -48,6 +47,7 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.view.animation.Interpolator;
+import android.view.animation.OvershootInterpolator;
 import android.view.animation.PathInterpolator;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
@@ -95,8 +95,11 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.android.launcher3.accessibility.BaseAccessibilityDelegate;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.dot.DotInfo;
 import com.android.launcher3.dot.NotificationBadgeCounter;
+import com.android.launcher3.dot.NotificationDotAvatarCache;
+import com.android.launcher3.dot.NotificationDotAvatarRenderer;
 import com.android.launcher3.dragndrop.DragOptions.PreDragCondition;
 import com.android.launcher3.dragndrop.DraggableView;
 import com.android.launcher3.folder.FolderIcon;
@@ -241,6 +244,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
     @ViewDebug.ExportedProperty(category = "launcher")
     private DotInfo mDotInfo;
+    private NotificationDotAvatarCache.Avatar mDotAvatar;
+    private int mLastDotCount;
+    private boolean mShowBadgeCount;
     private final DotRenderer mDotRenderer;
     private final NotificationBadgeCounter mNotificationBadgeCounter;
     private final int mDotColor;
@@ -289,7 +295,6 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
     private boolean mShouldShowLabel;
     private boolean mIsAppNameHidden;
-    private boolean mThemeAllAppsIcons;
 
     private CancellableTask mIconLoadRequest;
 
@@ -320,6 +325,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     }
 
     public BubbleTextView(Context context, AttributeSet attrs, int defStyle) {
+        this(context, attrs, defStyle, DISPLAY_WORKSPACE);
+    }
+
+    public BubbleTextView(Context context, AttributeSet attrs, int defStyle, int defaultDisplay) {
         super(context, attrs, defStyle);
         mActivity = ActivityContext.lookupContext(context);
         mMinimizedStateDescription = getContext().getString(
@@ -334,7 +343,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         mDeviceProfile = mActivity.getDeviceProfile();
         mCenterVertically = a.getBoolean(R.styleable.BubbleTextView_centerVertically, false);
 
-        mDisplay = a.getInteger(R.styleable.BubbleTextView_iconDisplay, DISPLAY_WORKSPACE);
+        mDisplay = a.getInteger(R.styleable.BubbleTextView_iconDisplay, defaultDisplay);
         final int defaultIconSize;
         if (mDisplay == DISPLAY_WORKSPACE) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
@@ -351,7 +360,6 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                     mDeviceProfile.getAllAppsProfile().getIconDrawablePaddingPx());
             defaultIconSize = mDeviceProfile.getAllAppsProfile().getIconSizePx();
             mShouldShowLabel = SHOW_DRAWER_LABELS.get(context);
-            mThemeAllAppsIcons = ALLAPPS_ICON_CUSTOMIZATION.get(context);
         } else if (mDisplay == DISPLAY_FOLDER) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
                     mDeviceProfile.getFolderProfile().getChildTextSizePx());
@@ -437,7 +445,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
      * Resets the view so it can be recycled.
      */
     public void reset() {
+        resetIconScale();
         mDotInfo = null;
+        mDotAvatar = null;
+        mLastDotCount = 0;
         cancelDotScaleAnim();
         mDotParams.scale = 0f;
         mForceHideDot = false;
@@ -484,6 +495,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             @Override
             public void onAnimationEnd(Animator animation) {
                 mDotScaleAnim = null;
+                if (mDotInfo == null && mDotParams.scale == 0f) {
+                    mDotAvatar = null;
+                    mLastDotCount = 0;
+                }
             }
         });
         mDotScaleAnim.start();
@@ -505,6 +520,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     public void applyFromWorkspaceItem(WorkspaceItemInfo info) {
         setItemInfo(info);
         applyIconAndLabel(info);
+        if (!hasSurfaceIcon(info)) {
+            verifyHighRes();
+        }
 
         applyDotState(info, false /* animate */);
         setDownloadStateContentDescription(info, info.getProgressLevel());
@@ -771,9 +789,15 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     }
 
     protected boolean shouldUseTheme() {
-        return mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
-                || mDisplay == DISPLAY_TASKBAR
-                || (mThemeAllAppsIcons && displayIsAppDrawer());
+        return (mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
+                || mDisplay == DISPLAY_TASKBAR || displayIsAppDrawer())
+                && getIconSurface().isThemed(getContext());
+    }
+
+    @NonNull
+    public IconSurface getIconSurface() {
+        return displayIsAppDrawer() || isDisplaySearchResult()
+                ? IconSurface.DRAWER : IconSurface.HOME;
     }
 
     /**
@@ -887,6 +911,42 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         if (!mIgnorePressedStateChange) {
             super.refreshDrawableState();
         }
+    }
+
+    public boolean supportsLandingImpact() {
+        return getParent() instanceof ShortcutAndWidgetContainer container && !isMultiSpan()
+                && container.supportsLandingImpact();
+    }
+
+    public void playLandingImpact(float dx, float dy, float speedPxPerMs, float durationScale) {
+        if (getParent() instanceof ShortcutAndWidgetContainer container && mIsIconVisible
+                && isShown() && !isPressed() && !isMultiSpan()) {
+            container.playLandingImpact(this, dx, dy, speedPxPerMs, durationScale);
+        }
+    }
+
+    private static final Interpolator ICON_RELEASE = new OvershootInterpolator(2.5f);
+
+    @Override
+    protected void drawableStateChanged() {
+        boolean wasPressed = mIcon != null && mIcon.isPressed;
+        super.drawableStateChanged();
+        if (mIcon == null || mIcon.isPressed == wasPressed || !mIcon.isVisible()
+                || !mIcon.isAnimationEnabled() || !ValueAnimator.areAnimatorsEnabled()
+                || !(getTag() instanceof ItemInfoWithIcon) || isMultiSpan()
+                || !(mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
+                        || displayIsAppDrawer())) {
+            return;
+        }
+
+        ObjectAnimator scale = mIcon.scaleAnimation;
+        if (scale == null || mIcon.isHovered) return;
+        float current = mIcon.getAnimatedScale();
+        scale.cancel();
+        scale.setFloatValues(current, mIcon.isPressed ? 0.87f : 1f);
+        scale.setDuration(mIcon.isPressed ? 75 : 320);
+        scale.setInterpolator(mIcon.isPressed ? OOS_PRESS_INTERPOLATOR : ICON_RELEASE);
+        scale.start();
     }
 
     @Override
@@ -1064,6 +1124,15 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         if (mDisplay == DISPLAY_TASKBAR) {
             // Allow touching within padding on taskbar, given icon sizes are smaller.
             return false;
+        }
+        if (getLayoutParams() instanceof CellLayoutLayoutParams lp && lp.isFreeform) {
+            Rect touchBounds = new Rect();
+            getIconBounds(touchBounds);
+            float density = getResources().getDisplayMetrics().density;
+            int slop = Math.round(Math.max(8 * density, (48 * density - mIconSize) / 2f));
+            touchBounds.inset(-slop, -slop);
+            touchBounds.bottom = Math.max(touchBounds.bottom, getHeight() - getPaddingBottom());
+            return !touchBounds.contains((int) x, (int) y);
         }
         return y < getPaddingTop()
                 || x < getPaddingLeft()
@@ -1305,7 +1374,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             return (info.resolveIconCreationFlags(getContext(),
                     getIconCreationFlagsForInfo(info)) & FLAG_THEMED) != 0;
         }
-        return shouldUseTheme() && ThemeManager.INSTANCE.get(getContext()).isIconThemeEnabled();
+        return shouldUseTheme();
     }
 
     private int[] getMonetColors() {
@@ -1920,18 +1989,16 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             final int scrollX = getScrollX();
             final int scrollY = getScrollY();
             canvas.translate(scrollX, scrollY);
-            if (shouldShowNotificationCount()) {
+            if (mDotAvatar != null) {
+                NotificationDotAvatarRenderer.draw(canvas, mDotParams, mDotAvatar);
+            } else if (mShowBadgeCount && (mDotInfo != null || mLastDotCount > 0)) {
                 mNotificationBadgeCounter.draw(canvas, mDotParams, mDotColor,
-                        mDotInfo == null ? 0 : mDotInfo.getNotificationCount());
+                        mDotInfo != null ? mDotInfo.getNotificationCount() : mLastDotCount);
             } else {
                 mDotRenderer.draw(canvas, mDotParams);
             }
             canvas.translate(-scrollX, -scrollY);
         }
-    }
-
-    private boolean shouldShowNotificationCount() {
-        return mDotInfo != null && LauncherPrefs.NOTIFICATION_BADGE_COUNT.get(getContext());
     }
 
     /** Draws a background behind the App Title label when required. **/
@@ -2072,14 +2139,28 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         return mDisplay == DISPLAY_WORKSPACE && !mLayoutHorizontal && !isMultiSpan()
                 && info instanceof WorkspaceItemInfo workspaceItem
                 && workspaceItem.container == LauncherSettings.Favorites.CONTAINER_DESKTOP
-                && workspaceItem.iconSizeDp > 0;
+                && (workspaceItem.iconSizeDp > 0 || getFreeformScale() != 1f);
+    }
+
+    private float getFreeformScale() {
+        return getLayoutParams() instanceof CellLayoutLayoutParams lp && lp.isFreeform
+                && getTag() instanceof ItemInfo info && info.freeform != null
+                ? info.freeform.getScale() : 1f;
+    }
+
+    private int getCustomIconSize(WorkspaceItemInfo info) {
+        float base = info.iconSizeDp > 0
+                ? info.iconSizeDp * getResources().getDisplayMetrics().density : mDefaultIconSize;
+        return Math.min(getMaxCustomIconSizePx(),
+                Math.max(1, Math.round(base * getFreeformScale())));
     }
 
     protected int getIconSizeForItem(ItemInfoWithIcon info) {
+        if (mDisplay == DISPLAY_WORKSPACE && !mLayoutHorizontal && info.isInHotseat()) {
+            return mDeviceProfile.getHotseatIconSizePx();
+        }
         return hasCustomWorkspaceIconSize(info)
-                ? Math.min(getMaxCustomIconSizePx(),
-                        Math.max(1, Math.round(((WorkspaceItemInfo) info).iconSizeDp
-                                * getResources().getDisplayMetrics().density)))
+                ? getCustomIconSize((WorkspaceItemInfo) info)
                 : mDefaultIconSize;
     }
 
@@ -2094,10 +2175,14 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     private void updateIconSize(int size) {
         if (mIconSize == size) return;
         mIconSize = size;
+        onIconSizeChanged(size);
         applyCompoundDrawables(getIconOrTransparentColor());
         requestLayout();
         invalidate();
         scheduleHighResIconUpdate(HIGH_RES_ICON_RESIZE_DELAY_MS);
+    }
+
+    protected void onIconSizeChanged(int iconSize) {
     }
 
     /** Absolute resize limit, independent of the global icon size and grid cell dimensions. */
@@ -2439,6 +2524,20 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             boolean wasDotted = mDotInfo != null;
             mDotInfo = mActivity.getDotInfoForItem(itemInfo);
             boolean isDotted = mDotInfo != null;
+            mShowBadgeCount = LauncherPrefs.NOTIFICATION_BADGE_COUNT.get(getContext());
+            boolean avatarEnabled = LauncherPrefs.NOTIFICATION_DOT_AVATAR.get(getContext());
+            if (isDotted) {
+                mLastDotCount = mDotInfo.getNotificationCount();
+                mDotAvatar = avatarEnabled
+                        ? NotificationDotAvatarCache.getLatestAvatar(
+                                mDotInfo, ShortcutUtil.getShortcutIdIfPinnedShortcut(itemInfo))
+                        : null;
+            } else if (!animate || !isShown()) {
+                mDotAvatar = null;
+                mLastDotCount = 0;
+            } else if (!avatarEnabled) {
+                mDotAvatar = null;
+            }
             float newDotScale = isDotted ? 1f : 0;
             if (wasDotted || isDotted) {
                 // Animate when a dot is first added or when it is removed.
@@ -2598,6 +2697,16 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
     }
 
+    @Nullable
+    public FastBitmapDrawable getLoadedIcon() {
+        return mIconLoadRequest == null && getTag() instanceof ItemInfoWithIcon info
+                && hasSurfaceIcon(info) ? mIcon : null;
+    }
+
+    private boolean hasSurfaceIcon(ItemInfoWithIcon info) {
+        return IconSurface.forItem(info).isIconLoadedFor(getContext(), info);
+    }
+
     /**
      * Verifies that the current icon is high-res otherwise posts a request to load the icon.
      */
@@ -2607,9 +2716,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
         boolean useTheme = (info.resolveIconCreationFlags(getContext(),
                 getIconCreationFlagsForInfo(info)) & FLAG_THEMED) != 0;
-        CacheLookupFlag expectedFlag = DEFAULT_LOOKUP_FLAG.withThemeIcon(useTheme);
-        if (!info.getMatchingLookupFlag().isVisuallyLessThan(expectedFlag)
-                || (mIcon != null && mIcon.isThemed() && useTheme)) {
+        boolean hasSurfaceIcon = hasSurfaceIcon(info);
+        CacheLookupFlag expectedFlag =
+                DEFAULT_LOOKUP_FLAG.withThemeIcon(useTheme || !hasSurfaceIcon);
+        if (hasSurfaceIcon && (!info.getMatchingLookupFlag().isVisuallyLessThan(expectedFlag)
+                || (mIcon != null && mIcon.isThemed() && useTheme))) {
             return;
         }
         if (mIconLoadRequest != null) {

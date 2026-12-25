@@ -95,6 +95,7 @@ import com.android.launcher3.celllayout.CellInfo;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.celllayout.CellPosMapper;
 import com.android.launcher3.celllayout.CellPosMapper.CellPos;
+import com.android.launcher3.celllayout.FreeformPlacement;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.debug.TestEventEmitter;
 import com.android.launcher3.debug.TestEventEmitter.TestEvent;
@@ -339,6 +340,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
     };
 
+    private final LauncherPrefChangeListener mFreeformPreferenceListener = key -> {
+        if (LauncherPrefs.FREEFORM_LAYOUT.getSharedPrefKey().equals(key)) {
+            updateFreeformEnabled();
+        }
+    };
+    private final float[] mFreeformDropPoint = new float[2];
+
     private final StatsLogManager mStatsLogManager;
 
     private final MSDLPlayerWrapper mMSDLPlayerWrapper;
@@ -466,6 +474,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 View view = shortcutAndWidgetContainer.getChildAt(j);
                 if (view instanceof LauncherAppWidgetHostView widgetView
                         && view.getTag() instanceof LauncherAppWidgetInfo info) {
+                    if (shortcutAndWidgetContainer.isFreeformEnabled()
+                            && info.freeform != null && info.freeform.hasSize()) {
+                        shortcutAndWidgetContainer.invalidateReportedWidgetSize(view);
+                        continue;
+                    }
                     WidgetSizeHandler.updateSizeRanges(widgetView, info.spanX, info.spanY);
                 } else if (view instanceof WidgetStackView stackView) {
                     stackView.updateWidgetSizes();
@@ -545,7 +558,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             layout.markCellsAsUnoccupiedForView(mDragInfo.cell);
         }
 
-        if (options.isWorkspaceBatchDrag) getBatchEditor().onDragStart();
+        getBatchEditor().onDragStart();
 
         updateChildrenLayersEnabled();
 
@@ -1214,6 +1227,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         updateAccessibilityViewPageDescription();
     }
 
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        boolean handled = super.dispatchTouchEvent(ev);
+        if (mBatchEditor != null) mBatchEditor.trackTouch(ev);
+        return handled;
+    }
+
     /**
      * Needed here because launcher has a fullscreen exclusion rect and doesn't pilfer the pointers.
      */
@@ -1705,6 +1725,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         updatePageTransitionPreference();
         LauncherPrefs.get(getContext()).addListener(mPageTransitionPreferenceListener,
                 LauncherPrefs.WORKSPACE_PAGE_TRANSITION);
+        LauncherPrefs.get(getContext()).addListener(mFreeformPreferenceListener,
+                LauncherPrefs.FREEFORM_LAYOUT);
+        updateFreeformEnabled();
         mWallpaperOffset.setWindowToken(getWindowToken());
         computeScroll();
         mLauncher.getStateManager().addStateListener(mAccessibilityDropListener);
@@ -1713,12 +1736,69 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     protected void onDetachedFromWindow() {
         LauncherPrefs.get(getContext()).removeListener(mPageTransitionPreferenceListener,
                 LauncherPrefs.WORKSPACE_PAGE_TRANSITION);
+        LauncherPrefs.get(getContext()).removeListener(mFreeformPreferenceListener,
+                LauncherPrefs.FREEFORM_LAYOUT);
         resetPageTransition();
         super.onDetachedFromWindow();
         mWallpaperOffset.setWindowToken(null);
         mWallpaperOffset.destroy();
         mLauncher.getStateManager().removeStateListener(mAccessibilityDropListener);
         mOverlayCallbacks.clear();
+    }
+
+    private void updateFreeformEnabled() {
+        boolean enabled = LauncherPrefs.FREEFORM_LAYOUT.get(getContext());
+        boolean changed = false;
+        for (int i = 0; i < getChildCount(); i++) {
+            CellLayout layout = (CellLayout) getChildAt(i);
+            if (layout.isFreeformEnabled() == enabled) continue;
+            layout.setFreeformEnabled(enabled, isShown() && isVisible(layout));
+            changed = true;
+        }
+        if (!changed) return;
+        AbstractFloatingView.closeOpenViews(mLauncher, false,
+                TYPE_WIDGET_RESIZE_FRAME | AbstractFloatingView.TYPE_ICON_RESIZE_FRAME);
+        if (mBatchEditor != null) mBatchEditor.onFreeformChanged();
+    }
+
+    boolean isFreeformLayout(@Nullable CellLayout layout) {
+        return layout != null && !mLauncher.isHotseatLayout(layout) && layout.isFreeformEnabled();
+    }
+
+    void getFreeformDropPoint(DragObject d, CellLayout layout, float[] out) {
+        out[0] = d.dragView.getMeasuredWidth() / 2f;
+        out[1] = d.dragView.getMeasuredHeight() / 2f;
+        mLauncher.getDragLayer().getDescendantCoordRelativeToSelf(d.dragView, out);
+        mLauncher.getDragLayer().mapCoordInSelfToDescendant(layout.getShortcutsAndWidgets(), out);
+    }
+
+    private int[] findDropTargetCell(int pixelX, int pixelY, int spanX, int spanY,
+            CellLayout layout, int[] recycle) {
+        if (!isFreeformLayout(layout)) {
+            return findNearestArea(pixelX, pixelY, spanX, spanY, layout, recycle);
+        }
+        int[] result = recycle == null ? new int[2] : recycle;
+        layout.findFreeformDropCell(
+                pixelX, pixelY, mDragInfo == null ? null : mDragInfo.cell, result);
+        return result;
+    }
+
+    private int[] findFreeformCell(CellLayout layout, int minSpanX, int minSpanY,
+            int spanX, int spanY, int[] resultSpan) {
+        int[] cell = {-1, -1};
+        layout.findNearestVacantArea((int) mDragViewVisualCenter[0],
+                (int) mDragViewVisualCenter[1], minSpanX, minSpanY, spanX, spanY,
+                cell, resultSpan);
+        return cell;
+    }
+
+    private void commitFreeformDrop(View view, CellLayout layout) {
+        ItemInfo info = (ItemInfo) view.getTag();
+        ShortcutAndWidgetContainer container = layout.getShortcutsAndWidgets();
+        FreeformPlacement base = info.freeform == null
+                ? new FreeformPlacement(0.5f, 0.5f) : info.freeform;
+        container.placeFreeform(view, base, mFreeformDropPoint[0], mFreeformDropPoint[1]);
+        mLauncher.getModelWriter().updateFreeformInDatabase(List.of(info));
     }
 
     @Override
@@ -2044,7 +2124,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         if (child instanceof BubbleTextView) {
             BubbleTextView btv = (BubbleTextView) child;
-            if (!dragOptions.isAccessibleDrag && !dragOptions.isWorkspaceBatchDrag) {
+            if (!dragOptions.isAccessibleDrag && !getBatchEditor().isActive()) {
                 dragOptions.preDragCondition =
                         btv.startLongPressAction(mLauncher.getPopupControllerForAppIcons());
             }
@@ -2057,7 +2137,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 || (child instanceof FolderIcon folderIcon && folderIcon.mInfo != null
                         && folderIcon.mInfo.container == CONTAINER_DESKTOP))
                 && child instanceof Poppable
-                && !dragOptions.isAccessibleDrag) {
+                && !dragOptions.isAccessibleDrag
+                && !getBatchEditor().isActive()) {
             Popup popup = mLauncher.getPopupControllerForHomeScreenItems()
                     .show(child);
             if (popup != null) {
@@ -2115,6 +2196,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     scale * iconScale,
                     scale,
                     dragOptions);
+            if (child.getParent() instanceof ShortcutAndWidgetContainer) {
+                dv.setSourceRotation(child.getRotation());
+            }
         }
         return dv;
     }
@@ -2181,7 +2265,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 minSpanY = ((PendingAddWidgetInfo) d.dragInfo).minSpanY;
             }
 
-            mTargetCell = findNearestArea((int) mDragViewVisualCenter[0],
+            mTargetCell = findDropTargetCell((int) mDragViewVisualCenter[0],
                     (int) mDragViewVisualCenter[1], minSpanX, minSpanY, dropTargetLayout,
                     mTargetCell);
             float distance = dropTargetLayout.getDistanceFromWorkspaceCellVisualCenter(
@@ -2196,7 +2280,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 return true;
             }
 
-            int[] stackCell = findNearestArea((int) mDragViewVisualCenter[0],
+            int[] stackCell = findDropTargetCell((int) mDragViewVisualCenter[0],
                     (int) mDragViewVisualCenter[1], spanX, spanY, dropTargetLayout, new int[2]);
             View stackTarget = findWidgetStackDropTargetView(dropTargetLayout, d, stackCell);
             if ((mCreateWidgetStackOnDrop && willCreateWidgetStack(d.dragInfo, stackTarget))
@@ -2206,9 +2290,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             }
 
             int[] resultSpan = new int[2];
-            mTargetCell = dropTargetLayout.performReorder((int) mDragViewVisualCenter[0],
-                    (int) mDragViewVisualCenter[1], minSpanX, minSpanY, spanX, spanY,
-                    null, mTargetCell, resultSpan, CellLayout.MODE_ACCEPT_DROP);
+            mTargetCell = isFreeformLayout(dropTargetLayout)
+                    ? findFreeformCell(
+                            dropTargetLayout, minSpanX, minSpanY, spanX, spanY, resultSpan)
+                    : dropTargetLayout.performReorder((int) mDragViewVisualCenter[0],
+                            (int) mDragViewVisualCenter[1], minSpanX, minSpanY, spanX, spanY,
+                            null, mTargetCell, resultSpan, CellLayout.MODE_ACCEPT_DROP);
             boolean foundCell = mTargetCell[0] >= 0 && mTargetCell[1] >= 0;
 
             // Don't accept the drop if there's no room for the item
@@ -2326,6 +2413,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 return candidate;
             }
         }
+        if (isFreeformLayout(dropTargetLayout)) return null;
         int[] centerCell = findNearestArea((int) mDragViewVisualCenter[0],
                 (int) mDragViewVisualCenter[1], 1, 1, dropTargetLayout, new int[2]);
         if (centerCell[0] >= 0 && centerCell[1] >= 0) {
@@ -2409,6 +2497,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         stackInfo.spanY = spanY;
         stackInfo.minSpanX = spanX;
         stackInfo.minSpanY = spanY;
+        stackInfo.freeform = destInfo.freeform;
 
         mLauncher.getModelWriter().addItemToDatabase(stackInfo, container, screenId, cellX, cellY);
 
@@ -2522,6 +2611,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         stackInfo.spanY = spanY;
         stackInfo.minSpanX = spanX;
         stackInfo.minSpanY = spanY;
+        stackInfo.freeform = targetWidget.freeform;
 
         mLauncher.getModelWriter().addItemToDatabase(stackInfo, container, screenId, cellX, cellY);
 
@@ -2596,8 +2686,14 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             target.removeView(v);
             mStatsLogManager.logger().withItemInfo(destInfo).withInstanceId(d.logInstanceId)
                     .log(LauncherEvent.LAUNCHER_ITEM_DROP_FOLDER_CREATED);
+            FreeformPlacement placement = destInfo.freeform;
             FolderIcon fi = mLauncher.addFolder(target, container, screenId, targetCell[0],
                     targetCell[1]);
+            if (placement != null && container == CONTAINER_DESKTOP) {
+                fi.mInfo.freeform = placement;
+                target.getShortcutsAndWidgets().measureChild(fi);
+                mLauncher.getModelWriter().updateFreeformInDatabase(List.of(fi.mInfo));
+            }
             destInfo.cellX = -1;
             destInfo.cellY = -1;
             sourceInfo.cellX = -1;
@@ -2684,6 +2780,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (dropTargetLayout != null) {
             mapPointFromDropLayout(dropTargetLayout, mDragViewVisualCenter);
         }
+        final boolean freeform = isFreeformLayout(dropTargetLayout) && d.dragView != null;
+        if (freeform) getFreeformDropPoint(d, dropTargetLayout, mFreeformDropPoint);
 
         if (options.isWorkspaceBatchDrag) {
             getBatchEditor().drop(dropTargetLayout,
@@ -2709,7 +2807,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 boolean hasMovedLayouts = (getParentCellLayoutForView(cell) != dropTargetLayout);
                 boolean hasMovedIntoHotseat = mLauncher.isHotseatLayout(dropTargetLayout);
                 int container = hasMovedIntoHotseat ? CONTAINER_HOTSEAT : CONTAINER_DESKTOP;
-                int screenId = (mTargetCell[0] < 0) ?
+                int screenId = (mTargetCell[0] < 0 && !freeform) ?
                         mDragInfo.screenId : getCellLayoutId(dropTargetLayout);
                 int spanX = mDragInfo != null ? mDragInfo.spanX : 1;
                 int spanY = mDragInfo != null ? mDragInfo.spanY : 1;
@@ -2720,7 +2818,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 // First we find the cell nearest to point at which the item is
                 // dropped, without any consideration to whether there is an item there.
 
-                mTargetCell = findNearestArea((int) mDragViewVisualCenter[0], (int)
+                mTargetCell = findDropTargetCell((int) mDragViewVisualCenter[0], (int)
                         mDragViewVisualCenter[1], spanX, spanY, dropTargetLayout, mTargetCell);
                 float distance = dropTargetLayout.getDistanceFromWorkspaceCellVisualCenter(
                         mDragViewVisualCenter[0], mDragViewVisualCenter[1], mTargetCell);
@@ -2762,12 +2860,22 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
                 // When quickly moving an item, a user may accidentally rearrange their
                 // workspace. So instead we move the icon back safely to its original position.
-                boolean returnToOriginalCellToPreventShuffling = !isFinishedSwitchingState()
+                boolean returnToOriginalCellToPreventShuffling = !freeform
+                        && !isFinishedSwitchingState()
                         && !droppedOnOriginalCellDuringTransition && !dropTargetLayout
                         .isRegionVacant(mTargetCell[0], mTargetCell[1], spanX, spanY);
                 int[] resultSpan = new int[2];
                 if (returnToOriginalCellToPreventShuffling) {
                     mTargetCell[0] = mTargetCell[1] = -1;
+                } else if (freeform && mDragInfo.container == CONTAINER_DESKTOP
+                        && mDragInfo.screenId == screenId) {
+                    mTargetCell[0] = mDragInfo.cellX;
+                    mTargetCell[1] = mDragInfo.cellY;
+                    resultSpan[0] = item.spanX;
+                    resultSpan[1] = item.spanY;
+                } else if (freeform) {
+                    mTargetCell = findFreeformCell(dropTargetLayout, minSpanX, minSpanY,
+                            spanX, spanY, resultSpan);
                 } else {
                     mTargetCell = dropTargetLayout.performReorder((int) mDragViewVisualCenter[0],
                             (int) mDragViewVisualCenter[1], minSpanX, minSpanY, spanX, spanY,
@@ -2834,6 +2942,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     }
                     mLauncher.getModelWriter().modifyItemInDatabase(info, container, screenId,
                             lp.getCellX(), lp.getCellY(), item.spanX, item.spanY);
+                    if (freeform) {
+                        if (resizeOnDrop) {
+                            dropTargetLayout.getShortcutsAndWidgets()
+                                    .invalidateReportedWidgetSize(cell);
+                        }
+                        commitFreeformDrop(cell, dropTargetLayout);
+                    }
                 } else {
                     if (!returnToOriginalCellToPreventShuffling) {
                         onNoCellFound(dropTargetLayout, d.dragInfo, d.logInstanceId);
@@ -3021,6 +3136,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         setCurrentDragOverlappingLayout(null);
 
         mSpringLoadedDragController.cancel();
+        getBatchEditor().cancelEdgeSnap();
     }
 
     private void enforceDragParity(String event, int update, int expectedValue) {
@@ -3170,6 +3286,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         // Skip drag over events while we are dragging over side pages
         if (!transitionStateShouldAllowDrop()) return;
 
+        getBatchEditor().onDragOver(d);
+
         ItemInfo item = d.dragInfo;
         if (item == null) {
             if (FeatureFlags.IS_STUDIO_BUILD) {
@@ -3217,7 +3335,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 minSpanY = item.minSpanY;
             }
 
-            mTargetCell = findNearestArea((int) mDragViewVisualCenter[0],
+            mTargetCell = findDropTargetCell((int) mDragViewVisualCenter[0],
                     (int) mDragViewVisualCenter[1], spanX, spanY,
                     mDragTargetLayout, mTargetCell);
             int reorderX = mTargetCell[0];
@@ -3229,6 +3347,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     mDragViewVisualCenter[0], mDragViewVisualCenter[1], mTargetCell);
 
             manageFolderFeedback(targetCellDistance, d);
+
+            if (isFreeformLayout(mDragTargetLayout)) {
+                mReorderAlarm.cancelAlarm();
+                mDragTargetLayout.revertTempState();
+                return;
+            }
 
             boolean nearestDropOccupied = mDragTargetLayout.isNearestDropLocationOccupied((int)
                             mDragViewVisualCenter[0], (int) mDragViewVisualCenter[1], spanX,
@@ -3476,7 +3600,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 mDragOverView.getMeasuredHeight(),
                 mDragOverView.getPaddingTop(),
                 1,
-                1);
+                1,
+                mLauncher.isHotseatLayout(mDragTargetLayout));
 
             // The full preview background should appear behind the icon
             mFolderCreateBg.isClipping = false;
@@ -3579,6 +3704,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         final int container = mLauncher.isHotseatLayout(cellLayout)
                 ? CONTAINER_HOTSEAT
                 : CONTAINER_DESKTOP;
+        final boolean freeform = isFreeformLayout(cellLayout) && d.dragView != null;
         Optional<SystemDragItemInfo> systemDragItemInfo = Optional.empty();
 
         if (d.dragInfo instanceof PendingAddShortcutInfo) {
@@ -3621,7 +3747,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             boolean findNearestVacantCell = true;
             View initialStackTarget = null;
             if (pendingInfo.itemType == LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT) {
-                mTargetCell = findNearestArea(touchXY[0], touchXY[1], spanX, spanY,
+                mTargetCell = findDropTargetCell(touchXY[0], touchXY[1], spanX, spanY,
                         cellLayout, mTargetCell);
                 float distance = cellLayout.getDistanceFromWorkspaceCellVisualCenter(
                         mDragViewVisualCenter[0], mDragViewVisualCenter[1], mTargetCell);
@@ -3631,7 +3757,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     findNearestVacantCell = false;
                 }
             } else if (pendingInfo instanceof PendingAddWidgetInfo) {
-                mTargetCell = findNearestArea(touchXY[0], touchXY[1], spanX, spanY,
+                mTargetCell = findDropTargetCell(touchXY[0], touchXY[1], spanX, spanY,
                         cellLayout, mTargetCell);
                 View dropOver = findWidgetStackDropTargetView(cellLayout, d, mTargetCell);
                 if (willCreateWidgetStack(d.dragInfo, dropOver)
@@ -3656,9 +3782,17 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     minSpanY = item.minSpanY;
                 }
                 int[] resultSpan = new int[2];
-                mTargetCell = cellLayout.performReorder((int) mDragViewVisualCenter[0],
-                        (int) mDragViewVisualCenter[1], minSpanX, minSpanY, info.spanX, info.spanY,
-                        null, mTargetCell, resultSpan, CellLayout.MODE_ON_DROP_EXTERNAL);
+                if (freeform) {
+                    mTargetCell = findFreeformCell(cellLayout, minSpanX, minSpanY,
+                            info.spanX, info.spanY, resultSpan);
+                    item.freeform = cellLayout.getShortcutsAndWidgets().createPlacement(
+                            mFreeformDropPoint[0], mFreeformDropPoint[1]);
+                } else {
+                    mTargetCell = cellLayout.performReorder((int) mDragViewVisualCenter[0],
+                            (int) mDragViewVisualCenter[1], minSpanX, minSpanY,
+                            info.spanX, info.spanY, null, mTargetCell, resultSpan,
+                            CellLayout.MODE_ON_DROP_EXTERNAL);
+                }
 
                 if (resultSpan[0] != item.spanX || resultSpan[1] != item.spanY) {
                     updateWidgetSize = true;
@@ -3691,6 +3825,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     } else {
                         mLauncher.addPendingItem(pendingInfo, container, screenId, dropCell,
                                 item.spanX, item.spanY);
+                        pendingInfo.freeform = null;
                     }
                     mStatsLogManager.logger().withItemInfo(d.dragInfo)
                             .withInstanceId(d.logInstanceId)
@@ -3729,7 +3864,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             // First we find the cell nearest to point at which the item is
             // dropped, without any consideration to whether there is an item there.
             if (touchXY != null) {
-                mTargetCell = findNearestArea(touchXY[0], touchXY[1], spanX, spanY,
+                mTargetCell = findDropTargetCell(touchXY[0], touchXY[1], spanX, spanY,
                         cellLayout, mTargetCell);
                 float distance = cellLayout.getDistanceFromWorkspaceCellVisualCenter(
                         mDragViewVisualCenter[0], mDragViewVisualCenter[1], mTargetCell);
@@ -3751,7 +3886,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 }
             }
 
-            if (touchXY != null) {
+            if (freeform) {
+                mTargetCell = findFreeformCell(
+                        cellLayout, spanX, spanY, spanX, spanY, new int[2]);
+            } else if (touchXY != null) {
                 // when dragging and dropping, just find the closest free spot
                 mTargetCell = cellLayout.performReorder((int) mDragViewVisualCenter[0],
                         (int) mDragViewVisualCenter[1], spanX, spanY, spanX, spanY,
@@ -3768,6 +3906,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     info.spanX, info.spanY);
             cellLayout.onDropChild(view);
             cellLayout.getShortcutsAndWidgets().measureChild(view);
+            if (freeform) commitFreeformDrop(view, cellLayout);
 
             if (d.dragView != null) {
                 // We wrap the animation call in the temporary set and reset of the current
@@ -3853,6 +3992,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             PointF appWidgetScale = profile.getAppWidgetScale(null);
             Utilities.shrinkRect(r, appWidgetScale.x, appWidgetScale.y);
         }
+        if (isFreeformLayout(layout) && info.freeform != null) {
+            layout.getFreeformBounds(info.freeform, r);
+        }
 
         mTempFXY[0] = r.left;
         mTempFXY[1] = r.top;
@@ -3913,6 +4055,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             scaleXY[0] = scaleXY[1] = Math.min(scaleXY[0], scaleXY[1]);
         }
 
+        dragView.setDropTarget(finalView);
         DragLayer dragLayer = mLauncher.getDragLayer();
         if (animationType == CANCEL_TWO_STAGE_WIDGET_DROP_ANIMATION) {
             mLauncher.getDragLayer().animateViewIntoPosition(dragView, finalPos, 0f, 0.1f, 0.1f,

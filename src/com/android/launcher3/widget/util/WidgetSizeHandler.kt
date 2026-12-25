@@ -68,6 +68,23 @@ constructor(
         }
     }
 
+    open fun updateExactSizeAsync(
+        widgetId: Int,
+        widthPx: Int,
+        heightPx: Int,
+        executor: Executor = Executors.UI_HELPER_EXECUTOR,
+    ) {
+        if (widgetId <= 0 || widthPx <= 0 || heightPx <= 0) return
+        val density = context.resources.displayMetrics.density
+        val sizes = arrayListOf(SizeF(widthPx / density, heightPx / density))
+        executor.execute {
+            val widgetManager = AppWidgetManager.getInstance(context)
+            if (sizes != widgetManager.getAppWidgetOptions(widgetId).getWidgetSizeList()) {
+                widgetManager.updateAppWidgetOptions(widgetId, createOptions(sizes))
+            }
+        }
+    }
+
     /** Returns the bundle to be used as the default options for a widget with provided size. */
     fun getWidgetSizeOptions(spanX: Int, spanY: Int): Bundle {
         val density = context.resources.displayMetrics.density
@@ -76,7 +93,10 @@ constructor(
                 val widgetSizePx = WidgetSizes.getWidgetSizePx(it, spanX, spanY)
                 SizeF(widgetSizePx.width / density, widgetSizePx.height / density)
             }
+        return createOptions(paddedSizes)
+    }
 
+    private fun createOptions(paddedSizes: ArrayList<SizeF>): Bundle {
         val rect = getMinMaxSizes(paddedSizes)
         val options = Bundle()
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, rect.left)
@@ -125,5 +145,13 @@ constructor(
         @JvmStatic
         fun AppWidgetHostView.updateSizeRanges(spanX: Int, spanY: Int) =
             context.appComponent.widgetSizeHandler.updateSizeRangesAsync(appWidgetId, spanX, spanY)
+
+        @JvmStatic
+        fun AppWidgetHostView.updateExactSize(widthPx: Int, heightPx: Int) =
+            context.appComponent.widgetSizeHandler.updateExactSizeAsync(
+                appWidgetId,
+                widthPx,
+                heightPx,
+            )
     }
 }

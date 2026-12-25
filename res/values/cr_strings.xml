@@ -64,10 +64,6 @@
     <!-- Settings message explaining when the -1 screen is available on an RTL device. [CHAR LIMIT=100] -->
     <string name="msg_minus_one_on_right">When you swipe left from main home screen</string>
 
-    <!-- All apps icon customizations -->
-    <string name="pref_icon_customization_title">Use icon customizations in drawer</string>
-    <string name="pref_icon_customization_summary">Follow icon customizations used on home screen</string>
-
     <!-- Pause apps shortcut -->
     <string name="pause">Pause</string>
     <string name="pause_apps_dialog_title">Pause %1$s?</string>
@@ -202,7 +198,7 @@
 
     <!-- Wallpaper zooming -->
     <string name="allow_wallpaper_zooming">Wallpaper zooming</string>
-    <string name="allow_wallpaper_zooming_summary">Zoom in or out the wallpaper when using drawer or recent apps</string>
+    <string name="allow_wallpaper_zooming_summary">Zoom in or out the wallpaper when using drawer, recent apps or folders</string>
     <string name="alternative_wallpaper_zooming">Alternative Wallpaper Zoom</string>
     <string name="alternative_wallpaper_zooming_summary">Reverse the wallpaper zoom direction when opening and closing apps</string>
 
@@ -499,12 +495,22 @@
 
     <!-- Icon pack -->
     <string name="icon_pack_title">Icon pack</string>
+    <string name="icon_pack_drawer_title">App drawer icon pack</string>
     <string name="icon_pack_default_label">Default</string>
     <string name="app_info_icon_style_title">Icon style</string>
     <string name="app_info_icon_style_global">Use launcher setting</string>
     <string name="app_info_icon_style_themed">Themed</string>
     <string name="icon_pack_add">Install more</string>
     <string name="icon_pack_no_market">There\'s no available app store</string>
+
+    <!-- Home screen and app drawer icons -->
+    <string name="icon_surface_themed_title">Themed icons</string>
+    <string name="icon_surface_themed_home_summary">Home screen, dock, folders, taskbar and recents</string>
+    <string name="icon_surface_same_as_home">Same as home screen</string>
+    <string name="icon_surface_themed_on">On</string>
+    <string name="icon_surface_themed_off">Off</string>
+    <string name="icon_shape_size_category_title">Shape and size</string>
+    <string name="icon_notifications_category_title">Notifications</string>
 
     <!-- App drawer categories -->
     <string name="others_category_label">Others</string>
@@ -561,8 +567,14 @@
     <string name="samsung_style_shape_title">Samsung Style</string>
     <string name="stretched_shape_title">Stretched</string>
 
-    <string name="recents_overview_style_title">New overview style</string>
-    <string name="recents_overview_style_summary">Use redesigned action buttons in recents</string>
+    <string name="recents_overview_style_title">Overview actions style</string>
+    <string name="recents_overview_style_new">New</string>
+    <string name="recents_overview_style_legacy">Legacy</string>
+    <string name="recents_overview_style_centered">Centered</string>
+    <string name="recents_overview_style_icons_pill">Icons only (pill)</string>
+    <string name="recents_overview_style_icons_round">Icons only (round)</string>
+    <string name="recents_actions_blur_title">Blur action buttons</string>
+    <string name="recents_actions_blur_summary">Use blur behind the recents action buttons</string>
 
     <string name="hotseat_qsb_height_title">QSB height</string>
     <string name="hotseat_qsb_height_summary">Use full QSB height instead of icon height</string>
@@ -649,6 +661,11 @@
 
     <string name="workspace_unlock_animation_title">Unlock reveal animation</string>
     <string name="workspace_unlock_animation_summary">Fade, scale, and slide in home screen items when unlocking</string>
+    <string name="workspace_unlock_animation_style_title">Unlock animation style</string>
+    <string name="workspace_unlock_animation_style_coloros">ColorOS</string>
+    <string name="workspace_unlock_animation_style_ios">iOS</string>
+    <string name="workspace_unlock_animation_speed_title">Unlock animation speed</string>
+    <string name="workspace_unlock_animation_intensity_title">Scatter intensity</string>
 
     <string name="workspace_page_transition_title">Page transition</string>
     <string name="workspace_page_transition_card">Card</string>
@@ -666,6 +683,8 @@
     <!-- App launch blur -->
     <string name="pref_app_launch_blur_title">App launch/close blur</string>
     <string name="pref_app_launch_blur_summary">Show blur effect when launching or closing apps</string>
+    <string name="icon_landing_impact_title">Icon landing impact</string>
+    <string name="icon_landing_impact_summary">Squash the app icon and push nearby icons when an app closes to the home screen</string>
 
     <!-- Rename app shortcut -->
     <string name="rename_app_label">Rename</string>
@@ -810,6 +829,65 @@
     <string name="reminder_countdown_now">now</string>
     <string name="reminder_notifications_disabled">Notifications are off for the launcher, so Quick Alarms won\'t ring</string>
 
+    <string name="card_analog_clock_label">Analog clock</string>
+    <string name="card_analog_clock_description">A dotted analog clock</string>
+    <string name="card_digital_clock_label">Digital clock</string>
+    <string name="card_digital_clock_description">Time and date at a glance</string>
+    <string name="card_world_clock_label">World clock</string>
+    <string name="card_world_clock_description">The time in another city</string>
+    <string name="card_world_clock_sample" translatable="false">London</string>
+    <string name="card_world_clock_config_title">Choose a city</string>
+    <string name="card_world_clock_search">Search cities</string>
+    <string name="card_world_clock_no_match">No matching cities</string>
+    <string name="card_year_label">Year progress</string>
+    <string name="card_year_description">Every day of the year as a dot</string>
+    <string name="card_year_progress">Year progress · %1$d/%2$d days</string>
+    <string name="card_countdown_label">Countdown</string>
+    <string name="card_countdown_description">Days left until an event</string>
+    <string name="card_countdown_unit_sample">days</string>
+    <plurals name="card_countdown_unit">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <string name="card_countdown_config_title">Countdown</string>
+    <string name="card_countdown_name_hint">Event name</string>
+    <string name="card_date_label">Date</string>
+    <string name="card_date_description">Today\'s date and your next event</string>
+    <string name="card_date_no_events">No more events today</string>
+    <string name="card_date_allow_calendar">Tap to show events</string>
+    <string name="card_date_all_day">All day</string>
+    <string name="card_date_untitled_event">Untitled event</string>
+    <string name="card_screen_time_label">Screen time</string>
+    <string name="card_screen_time_description">How long your screen has been on today</string>
+    <string name="card_screen_time_value">%1$dh %2$dm</string>
+    <string name="card_media_label">Media player</string>
+    <string name="card_media_description">Album art and playback controls</string>
+    <string name="card_media_previous">Previous</string>
+    <string name="card_media_play">Play</string>
+    <string name="card_media_pause">Pause</string>
+    <string name="card_media_next">Next</string>
+    <string name="card_rps_label">Rock paper scissors</string>
+    <string name="card_rps_description">Tap to play a round</string>
+    <string name="card_bottle_label">Bottle spinner</string>
+    <string name="card_bottle_description">Tap to spin the bottle</string>
+    <string name="card_pedometer_label">Pedometer</string>
+    <string name="card_pedometer_description">Steps taken today</string>
+    <string name="card_pedometer_config_title">Daily step goal</string>
+    <string name="card_pedometer_goal_hint">Steps</string>
+    <string name="card_pedometer_goal">of %1$s steps</string>
+    <string name="card_pedometer_allow">Tap to allow step counting</string>
+    <string name="card_pedometer_no_sensor">No step sensor</string>
+    <string name="card_ringer_label">Ringer</string>
+    <string name="card_ringer_description">Switch between ring, vibrate and silent</string>
+    <string name="card_ringer_normal">Ring</string>
+    <string name="card_ringer_vibrate">Vibrate</string>
+    <string name="card_ringer_silent">Silent</string>
+    <string name="card_toggle_label">Quick toggle</string>
+    <string name="card_toggle_description">A single quick settings toggle</string>
+    <string name="card_toggle_config_title">Choose a toggle</string>
+    <string name="card_toggle_unavailable">Toggles aren\'t available right now</string>
+    <string name="card_permission_denied">Permission is off. You can allow it in the launcher\'s app settings.</string>
+
     <!-- Widget stack One UI sheet -->
     <string name="edit_widget_stack">Edit stack</string>
     <string name="widget_stack_count">%1$d / %2$d widgets</string>
@@ -822,4 +900,20 @@
     <string name="widget_stack_swipe_direction">Swipe direction</string>
     <string name="widget_stack_swipe_horizontal">Left / Right</string>
     <string name="widget_stack_swipe_vertical">Up / Down</string>
+
+    <string name="widgets_category_title">Widgets</string>
+    <string name="widget_blur_title">Widget glass</string>
+    <string name="widget_blur_summary">Apply translucent glass blur to widget backgrounds</string>
+    <string name="widget_clear_background_title">Remove widget backgrounds</string>
+    <string name="widget_clear_background_summary">Make widget backgrounds transparent</string>
+    <string name="free_widget_resize_title">Free widget resizing</string>
+    <string name="free_widget_resize_summary">Resize any widget to any size, ignoring the limits set by its app</string>
+
+    <string name="notification_dot_avatar_title">Sender avatar</string>
+    <string name="notification_dot_avatar_desc">Show sender picture inside notification dots</string>
+    <string name="notification_dot_block_list_title">Hide notification dots per app</string>
+    <string name="notification_dot_block_list_desc">Hide notification dots for selected apps</string>
+    <string name="notification_dot_block_list_apps_title">Hidden dot apps</string>
+    <string name="notification_dot_block_list_apps_summary">Select apps to hide notification dots for</string>
+    <string name="notification_dot_block_list_apps_count">%1$d selected</string>
 </resources>

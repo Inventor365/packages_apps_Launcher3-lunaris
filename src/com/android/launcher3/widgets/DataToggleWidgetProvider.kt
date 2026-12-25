@@ -20,6 +20,7 @@ import android.telephony.TelephonyManager
 import android.util.Log
 
 import com.android.launcher3.R
+import com.android.launcher3.util.MobileDataUtils
 
 class DataToggleWidgetProvider : BaseToggleTileWidgetProvider() {
 
@@ -34,7 +35,7 @@ class DataToggleWidgetProvider : BaseToggleTileWidgetProvider() {
     override fun getLayoutId() = R.layout.widget_data_tile
 
     override fun isServiceActive(context: Context): Boolean {
-        val telephonyManager = context.getSystemService(TelephonyManager::class.java) ?: return false
+        val telephonyManager = MobileDataUtils.getDataTelephonyManager(context) ?: return false
         return try {
             telephonyManager.isDataEnabled
         } catch (e: SecurityException) {
@@ -44,7 +45,7 @@ class DataToggleWidgetProvider : BaseToggleTileWidgetProvider() {
     }
 
     override fun toggleService(context: Context) {
-        val telephonyManager = context.getSystemService(TelephonyManager::class.java) ?: return
+        val telephonyManager = MobileDataUtils.getDataTelephonyManager(context) ?: return
         try {
             telephonyManager.setDataEnabledForReason(
                 TelephonyManager.DATA_ENABLED_REASON_USER,

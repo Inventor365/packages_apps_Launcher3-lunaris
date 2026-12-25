@@ -272,8 +272,10 @@ public class CompactSearchBar extends FrameLayout
     }
 
     private boolean isBlurAvailable() {
-        return mBlurEnabled && mCrossWindowBlurEnabled && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                || mBackdropBlur.isTintOverrideEnabled())
+        return mBlurEnabled && mCrossWindowBlurEnabled
+                && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
+                        || mBackdropBlur.isTintOverrideEnabled()
+                        || mBackdropBlur.isLiquidGlassActive())
                 && isHardwareAccelerated();
     }
 
@@ -409,7 +411,7 @@ public class CompactSearchBar extends FrameLayout
         if (mIsLaunching || !isAttachedToWindow() || !isShown()) return;
         mIsLaunching = true;
 
-        if (!ValueAnimator.areAnimatorsEnabled()) {
+        if (ACTION_UNIVERSAL_SEARCH.equals(getAction()) || !ValueAnimator.areAnimatorsEnabled()) {
             launchActionInternal();
             return;
         }

@@ -118,6 +118,7 @@ constructor(
         Log.d(TAG, "Plugin connected $plugin")
         MODEL_EXECUTOR.execute {
             iconCacheProvider.get().clearMemoryCache()
+            iconCacheProvider.get().drawerCache?.clearMemoryCache()
             modelProvider.get().reloadIfActive()
         }
     }

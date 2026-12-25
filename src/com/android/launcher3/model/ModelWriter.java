@@ -101,6 +101,7 @@ public class ModelWriter {
         item.cellX = modelPos.cellX;
         item.cellY = modelPos.cellY;
         item.screenId = modelPos.screenId;
+        if (container != Favorites.CONTAINER_DESKTOP) item.freeform = null;
     }
 
     /**
@@ -199,6 +200,7 @@ public class ModelWriter {
                         .put(Favorites.CELLX, item.cellX)
                         .put(Favorites.CELLY, item.cellY)
                         .put(Favorites.RANK, item.rank)
+                        .put(Favorites.FREEFORM, serializeFreeform(item))
                         .put(Favorites.SCREEN, item.screenId)));
     }
 
@@ -220,11 +222,30 @@ public class ModelWriter {
             values.put(Favorites.CELLX, item.cellX);
             values.put(Favorites.CELLY, item.cellY);
             values.put(Favorites.RANK, item.rank);
+            values.put(Favorites.FREEFORM, serializeFreeform(item));
             values.put(Favorites.SCREEN, item.screenId);
 
             contentValues.add(values);
         }
         enqueueDeleteRunnable(new UpdateItemsRunnable(items, contentValues));
+    }
+
+    public void updateFreeformInDatabase(Collection<? extends ItemInfo> updated) {
+        if (updated.isEmpty()) return;
+        ArrayList<ItemInfo> items = new ArrayList<>(updated);
+        ArrayList<ContentValues> contentValues = new ArrayList<>(items.size());
+        for (ItemInfo item : items) {
+            ContentValues values = new ContentValues();
+            values.put(Favorites.FREEFORM, serializeFreeform(item));
+            contentValues.add(values);
+        }
+        notifyOtherCallbacks(c -> c.bindItemsUpdated(new HashSet<>(items)));
+        enqueueDeleteRunnable(new UpdateItemsRunnable(items, contentValues));
+    }
+
+    @Nullable
+    private static String serializeFreeform(ItemInfo item) {
+        return item.freeform == null ? null : item.freeform.serialize();
     }
 
     public void ungroupFolderInDatabase(FolderInfo folder, ArrayList<ItemInfo> items) {
@@ -235,6 +256,7 @@ public class ModelWriter {
             position.put(Favorites.CELLX, item.cellX);
             position.put(Favorites.CELLY, item.cellY);
             position.put(Favorites.RANK, item.rank);
+            position.put(Favorites.FREEFORM, serializeFreeform(item));
             position.put(Favorites.SCREEN, item.screenId);
             values.add(position);
         }
@@ -283,6 +305,7 @@ public class ModelWriter {
                         .put(Favorites.CELLX, item.cellX)
                         .put(Favorites.CELLY, item.cellY)
                         .put(Favorites.RANK, item.rank)
+                        .put(Favorites.FREEFORM, serializeFreeform(item))
                         .put(Favorites.SPANX, item.spanX)
                         .put(Favorites.SPANY, item.spanY)
                         .put(Favorites.SCREEN, item.screenId))

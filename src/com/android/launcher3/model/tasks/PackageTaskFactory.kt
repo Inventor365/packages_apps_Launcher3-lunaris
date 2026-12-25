@@ -40,6 +40,7 @@ object PackageTaskFactory {
             packages.forEach {
                 if (DEBUG) Log.i(TAG, "appsRemoved package=$it")
                 taskController.iconCache.removeIconsForPkg(it, user)
+                taskController.iconCache.drawerCache?.removeIconsForPkg(it, user)
                 apps.removePackage(it, user)
             }
             taskController.bindApplicationsIfNeeded()

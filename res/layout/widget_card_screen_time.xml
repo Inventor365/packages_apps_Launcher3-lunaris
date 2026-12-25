@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/card_widget_bg"
+    android:clipToOutline="true"
+    android:padding="14dp">
+
+    <ImageView
+        android:id="@+id/screen_time_face"
+        android:layout_width="88dp"
+        android:layout_height="88dp"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/card_screen_time_medium"
+        android:tint="@color/battery_device_primary_color" />
+
+    <FrameLayout
+        android:id="@+id/screen_time_details"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/screen_time_meter"
+            android:layout_width="match_parent"
+            android:layout_height="26dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:tint="@color/battery_device_primary_color" />
+
+        <TextView
+            android:id="@+id/screen_time_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:maxLines="1"
+            android:fontFamily="nothingdot57"
+            android:includeFontPadding="false"
+            android:textColor="@color/battery_device_primary_color"
+            android:textSize="26sp" />
+    </FrameLayout>
+</FrameLayout>

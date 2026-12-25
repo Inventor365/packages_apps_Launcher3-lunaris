@@ -62,7 +62,7 @@ public class IconButtonView extends BubbleTextView {
     }
 
     public IconButtonView(Context context, AttributeSet attrs, int defStyle) {
-        super(context, attrs, defStyle);
+        super(context, attrs, defStyle, DISPLAY_TASKBAR);
 
         TypedArray a = context.obtainStyledAttributes(attrs, ATTRS, defStyle, 0);
         Drawable fg = a.getDrawable(0);

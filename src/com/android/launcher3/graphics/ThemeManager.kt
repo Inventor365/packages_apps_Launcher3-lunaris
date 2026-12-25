@@ -23,6 +23,7 @@ import com.android.launcher3.LauncherPrefChangeListener
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherPrefs.Companion.backedUpItem
 import com.android.launcher3.concurrent.annotations.Ui
+import com.android.launcher3.customization.IconSurface
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
 import com.android.launcher3.dagger.LauncherAppSingleton
@@ -85,6 +86,12 @@ constructor(
     val isIconThemeEnabled
         get() = themeController != null
 
+    val isAnyIconThemeEnabled
+        get() = isIconThemeEnabled || iconState.drawerThemed
+
+    fun isIconThemeEnabled(surface: IconSurface) =
+        if (surface == IconSurface.DRAWER) iconState.drawerThemed else isIconThemeEnabled
+
     val iconShape
         get() = iconState.iconShape
 
@@ -110,12 +117,12 @@ constructor(
         lifecycle.addCloseable(receiver)
 
         val prefListener = LauncherPrefChangeListener {
-            if (SHAPE_PREFS.any { pref -> pref.sharedPrefKey == it }) verifyIconState()
+            if (ICON_STATE_PREFS.any { pref -> pref.sharedPrefKey == it }) verifyIconState()
         }
-        prefs.addListener(prefListener, *SHAPE_PREFS)
+        prefs.addListener(prefListener, *ICON_STATE_PREFS)
         lifecycle.addCloseable(themePreference.forEach(mainExecutor) { verifyIconState() })
         lifecycle.addCloseable {
-            prefs.removeListener(prefListener, *SHAPE_PREFS)
+            prefs.removeListener(prefListener, *ICON_STATE_PREFS)
             iconState.closeController()
         }
     }
@@ -198,6 +205,12 @@ constructor(
             circularExpandedFolders = prefs.get(PREF_CIRCULAR_EXPANDED_FOLDERS),
             shapeRadius = shapeModel?.shapeRadius ?: DEFAULT_ICON_RADIUS,
             themeCode = themeCode,
+            drawerThemed =
+                when (prefs.get(LauncherPrefs.DRAWER_THEMED_ICONS)) {
+                    LauncherPrefs.DRAWER_THEMED_ICONS_ON -> true
+                    LauncherPrefs.DRAWER_THEMED_ICONS_OFF -> false
+                    else -> iconControllerFactory != null
+                },
         )
     }
 
@@ -222,8 +235,9 @@ constructor(
         val folderShape: ShapeDelegate,
         val circularExpandedFolders: Boolean,
         val shapeRadius: Float,
+        val drawerThemed: Boolean,
     ) {
-        fun toUniqueId() = "$themeCode,$isCircle"
+        fun toUniqueId() = "$themeCode,$isCircle,$drawerThemed"
 
         val iconShapeInfo = IconShapeInfo.fromPath(iconShape.getPath(), DEFAULT_PATH_SIZE_INT)
         val folderShapeInfo = IconShapeInfo.fromPath(folderShape.getPath(), DEFAULT_PATH_SIZE_INT)
@@ -251,13 +265,14 @@ constructor(
         val PREF_CIRCULAR_EXPANDED_FOLDERS = backedUpItem("folder_shape_circular_expanded", false)
         @JvmField val PREF_RESHAPE_PACK_ICONS = backedUpItem("icon_shape_reshape_pack_icons", false)
 
-        private val SHAPE_PREFS =
+        private val ICON_STATE_PREFS =
             arrayOf(
                 PREF_ICON_SHAPE,
                 PREF_CUSTOM_ICON_SHAPE,
                 PREF_FOLDER_SHAPE,
                 PREF_CUSTOM_FOLDER_SHAPE,
                 PREF_CIRCULAR_EXPANDED_FOLDERS,
+                LauncherPrefs.DRAWER_THEMED_ICONS,
             )
 
         @JvmField val DEFAULT_SHAPE_DELEGATE = pickBestShape(shapeStr = "")

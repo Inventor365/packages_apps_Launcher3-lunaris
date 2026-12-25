@@ -15,9 +15,7 @@
  */
 package com.android.launcher3.widgets
 
-import android.app.AppOpsManager
 import android.app.PendingIntent
-import android.app.usage.UsageStatsManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -31,7 +29,6 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.BatteryManager
 import android.os.Build
-import android.os.Process
 import android.provider.Settings
 import android.util.TypedValue
 import android.widget.RemoteViews
@@ -39,13 +36,23 @@ import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 
 import com.android.launcher3.R
+import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
+import com.android.launcher3.widgets.cards.ScreenTimeWidgetProvider
 
 class BatteryWidgetProvider : BaseWidgetProvider() {
 
     override fun getLayoutId(): Int = R.layout.widget_battery
 
     override fun onWidgetUpdate(context: Context) {
-        update(context)
+        val appContext = context.applicationContext
+        val pendingResult: PendingResult? = goAsync()
+        UI_HELPER_EXECUTOR.execute {
+            try {
+                update(appContext)
+            } finally {
+                pendingResult?.finish()
+            }
+        }
     }
 
     private fun update(context: Context, force: Boolean = true) {
@@ -97,30 +104,8 @@ class BatteryWidgetProvider : BaseWidgetProvider() {
         }
         // Screen time is only meaningful when the usage access app op was granted, otherwise
         // the widget would show a misleading "0 H 0".
-        val screenTime = getTotalScreenTime(context) ?: return "$batteryLevel%"
-        return "$batteryLevel% - ${formatScreenTime(screenTime)}"
-    }
-
-    private fun hasUsageStatsAccess(context: Context): Boolean {
-        val appOpsManager = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        return appOpsManager.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            Process.myUid(),
-            context.packageName
-        ) == AppOpsManager.MODE_ALLOWED
-    }
-
-    private fun getTotalScreenTime(context: Context): Long? {
-        if (!hasUsageStatsAccess(context)) return null
-        val usageStatsManager =
-            context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val endTime = System.currentTimeMillis()
-        val startTime = endTime - 24 * 60 * 60 * 1000
-        val stats = usageStatsManager.queryUsageStats(
-            UsageStatsManager.INTERVAL_DAILY, startTime, endTime
-        )
-        if (stats.isNullOrEmpty()) return 0
-        return stats.sumOf { it.totalTimeInForeground } / (1000 * 60)
+        val screenTime = screenTimeProvider.queryScreenTime(context) ?: return "$batteryLevel%"
+        return "$batteryLevel% - ${formatScreenTime(screenTime / 60_000)}"
     }
 
     private fun formatScreenTime(minutes: Long): String {
@@ -136,14 +121,16 @@ class BatteryWidgetProvider : BaseWidgetProvider() {
         @Volatile
         private var lastStateKey: String? = null
 
+        private val screenTimeProvider = ScreenTimeWidgetProvider()
+
         fun refresh(context: Context) {
             BatteryWidgetProvider().update(context, force = false)
         }
 
         fun onClick(context: Context) {
-            val provider = BatteryWidgetProvider()
-            provider.update(context)
-            val target = if (provider.hasUsageStatsAccess(context)) {
+            val appContext = context.applicationContext
+            UI_HELPER_EXECUTOR.execute { BatteryWidgetProvider().update(appContext) }
+            val target = if (screenTimeProvider.hasUsageAccess(context)) {
                 Settings.ACTION_BATTERY_SAVER_SETTINGS
             } else {
                 Settings.ACTION_USAGE_ACCESS_SETTINGS

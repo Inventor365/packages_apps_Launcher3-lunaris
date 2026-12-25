@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Lunaris AOSP. SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="freeform_layout_title">Freeform layout</string>
+    <string name="freeform_layout_summary">Place, resize, and rotate apps, folders, and widgets anywhere on the Home screen. Your grid layout is kept for when this is off.</string>
+    <string name="batch_edit_freeform">Freeform</string>
+    <string name="freeform_back">Back</string>
+    <string name="freeform_size">Size of selected apps</string>
+    <string name="freeform_size_percent">Size: %1$d%%</string>
+    <string name="freeform_reset">Reset to grid</string>
+    <string name="freeform_frame_name">Move, resize, or rotate %1$s</string>
+    <string name="freeform_increase_size">Increase size</string>
+    <string name="freeform_decrease_size">Decrease size</string>
+    <string name="freeform_rotate_left">Rotate left</string>
+    <string name="freeform_rotate_right">Rotate right</string>
+    <string name="freeform_item_rotated">Rotated to %1$d°</string>
+    <string name="freeform_item_updated">Position and size updated</string>
+</resources>

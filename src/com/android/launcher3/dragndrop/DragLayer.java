@@ -46,6 +46,7 @@ import androidx.annotation.Nullable;
 
 import com.android.app.animation.Interpolators;
 import com.android.launcher3.AbstractFloatingView;
+import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.DropTargetBar;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
@@ -59,6 +60,8 @@ import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.folder.Folder;
 import com.android.launcher3.graphics.Scrim;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
+import com.android.launcher3.touch.FreeformTwistTouchController;
+import com.android.launcher3.util.TouchController;
 import com.android.launcher3.views.BaseDragLayer;
 import com.android.systemui.plugins.shared.LauncherOverlayManager.LauncherOverlayCallbacks;
 
@@ -94,6 +97,7 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
     // Related to adjacent page hints
     private final ViewGroupFocusHelper mFocusIndicatorHelper;
     private Scrim mWorkspaceDragScrim;
+    private Scrim mFolderScrim;
 
     /**
      * Used to create a new DragLayer from XML.
@@ -119,6 +123,7 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
         mDragController = dragController;
         recreateControllers();
         mWorkspaceDragScrim = new Scrim(this);
+        mFolderScrim = new Scrim(this);
         workspace.addOverlayCallback(this);
     }
 
@@ -230,9 +235,22 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
     public boolean dispatchTouchEvent(MotionEvent ev) {
         ev.offsetLocation(getTranslationX(), 0);
         try {
+            maybeStartFreeformTwist(ev);
             return super.dispatchTouchEvent(ev);
         } finally {
             ev.offsetLocation(-getTranslationX(), 0);
+        }
+    }
+
+    private void maybeStartFreeformTwist(MotionEvent ev) {
+        if (ev.getActionMasked() != MotionEvent.ACTION_POINTER_DOWN) return;
+        for (TouchController controller : mControllers) {
+            if (!(controller instanceof FreeformTwistTouchController twist)) continue;
+            if (twist.start(ev, mActiveController)) {
+                requestDisallowInterceptTouchEvent(false);
+                if (mActiveController != null) mActiveController = twist;
+            }
+            return;
         }
     }
 
@@ -258,8 +276,11 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
         float coord[] = new float[2];
         float childScale = child.getScaleX();
 
-        coord[0] = lp.x + (child.getMeasuredWidth() * (1 - childScale) / 2);
-        coord[1] = lp.y + (child.getMeasuredHeight() * (1 - childScale) / 2);
+        boolean rotated = child.getRotation() != 0f;
+        float pivotX = rotated ? child.getPivotX() : child.getMeasuredWidth() / 2f;
+        float pivotY = rotated ? child.getPivotY() : child.getMeasuredHeight() / 2f;
+        coord[0] = lp.x + pivotX * (1 - childScale);
+        coord[1] = lp.y + pivotY * (1 - childScale);
         TranslationProvider translationProvider = childParent.getTranslationProvider();
         if (translationProvider != null) {
             coord[0] = coord[0] + translationProvider.getTranslationX(lp.getCellX());
@@ -302,6 +323,10 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
             toY += scale * destRect.top - toScale * dragView.getBlurSizeOutline() / 2 - scaleShiftY;
         }
 
+        dragView.setDropTarget(child);
+        if (child instanceof BubbleTextView icon) {
+            dragView.setDropIcon(icon.getIconSurface(), icon::getLoadedIcon);
+        }
         child.setVisibility(INVISIBLE);
         Runnable onCompleteRunnable = () -> child.setVisibility(VISIBLE);
         animateViewIntoPosition(dragView, toX, toY, 1, toScale, toScale,
@@ -368,6 +393,10 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
         PendingAnimation anim = new PendingAnimation(duration);
         anim.add(ofFloat(view, View.SCALE_X, finalScaleX), interpolator, SpringProperty.DEFAULT);
         anim.add(ofFloat(view, View.SCALE_Y, finalScaleY), interpolator, SpringProperty.DEFAULT);
+        if (view.getRotation() != view.getDropRotation()) {
+            anim.add(ofFloat(view, View.ROTATION, view.getDropRotation()), interpolator,
+                    SpringProperty.DEFAULT);
+        }
         anim.setViewAlpha(view, finalAlpha, interpolator);
         anim.setFloat(view, VIEW_TRANSLATE_Y, to.top, interpolator);
 
@@ -379,6 +408,7 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
             xMotion.setEvaluator(evaluator);
         }
         anim.add(xMotion, interpolator, SpringProperty.DEFAULT);
+        view.addDropIconFade(anim);
         if (onCompleteRunnable != null) {
             anim.addListener(forEndCallback(onCompleteRunnable));
         }
@@ -492,8 +522,21 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
         super.dispatchDraw(canvas);
     }
 
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        boolean more = super.drawChild(canvas, child, drawingTime);
+        if (child.getId() == R.id.scrim_view) {
+            mFolderScrim.draw(canvas);
+        }
+        return more;
+    }
+
     public Scrim getWorkspaceDragScrim() {
         return mWorkspaceDragScrim;
+    }
+
+    public Scrim getFolderScrim() {
+        return mFolderScrim;
     }
 
     @Override

@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 
 public class AppReloader {
     private static AppReloader sInstance;
@@ -42,12 +43,18 @@ public class AppReloader {
     }
 
     public Set<ComponentKey> withIconPack(String iconPack) {
-        return withIcons(key -> IconDatabase.getByComponent(mContext, key).equals(iconPack));
+        return withIcons(key ->
+                IconDatabase.getByComponent(mContext, key, IconSurface.HOME).equals(iconPack)
+                        || IconDatabase.getByComponent(mContext, key, IconSurface.DRAWER)
+                                .equals(iconPack));
     }
 
     public Set<ComponentKey> withIconStyle(String iconStyle) {
         return withIcons(key ->
-                IconDatabase.getSelectionForComponent(mContext, key).equals(iconStyle));
+                IconDatabase.getSelectionForComponent(mContext, key, IconSurface.HOME)
+                        .equals(iconStyle)
+                        || IconDatabase.getSelectionForComponent(mContext, key, IconSurface.DRAWER)
+                                .equals(iconStyle));
     }
 
     private Set<ComponentKey> withIcons(Predicate<ComponentKey> filter) {

@@ -38,6 +38,7 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import android.view.animation.Interpolator;
 
 import com.android.launcher3.CellLayout;
 import com.android.launcher3.Launcher;
@@ -47,6 +48,7 @@ import com.android.launcher3.anim.PendingAnimation;
 import com.android.launcher3.statemanager.StateManager.StateHandler;
 import com.android.launcher3.statemanager.StateManager.StateListener;
 import com.android.launcher3.states.StateAnimationConfig;
+import com.android.launcher3.touch.AllAppsSwipeController;
 
 public final class HomeClockView extends SurfaceView
         implements SurfaceHolder.Callback, StateListener<LauncherState>,
@@ -122,6 +124,7 @@ public final class HomeClockView extends SurfaceView
     private int mRetryCount;
     private Connection mConnection;
     private float mDrawerProgress = 1f;
+    private boolean mDrawerOnSheet;
     private boolean mStateTransitionRunning;
     private boolean mStateAlphaAnimating;
     private float mStateAlpha = 1f;
@@ -323,6 +326,7 @@ public final class HomeClockView extends SurfaceView
     }
 
     private void updateVisibility(LauncherState state) {
+        updateDrawerOnSheet();
         if (!mStateTransitionRunning) mStateAlpha = stateAlpha(state);
         setDrawerProgress(mLauncher.getAllAppsController().getProgress());
         if (!mEnabled) releaseClock(true);
@@ -434,8 +438,9 @@ public final class HomeClockView extends SurfaceView
         applyTransform();
         float contentAlpha = (workspace == null ? 1f : workspace.getAlpha())
                 * (dragLayer == null ? 1f : dragLayer.getAlpha());
-        float alpha = mDrawerProgress * mDrawerProgress * (3f - 2f * mDrawerProgress)
-                * mStateAlpha * Math.max(0f, Math.min(1f, pageAlpha))
+        float drawerAlpha = mDrawerOnSheet
+                ? mDrawerProgress * mDrawerProgress * (3f - 2f * mDrawerProgress) : 1f;
+        float alpha = drawerAlpha * mStateAlpha * Math.max(0f, Math.min(1f, pageAlpha))
                 * Math.max(0f, Math.min(1f, contentAlpha));
         if (Float.compare(getAlpha(), alpha) != 0) setAlpha(alpha);
         boolean visible = mHostReady && (Math.round(alpha * 255f) > 0
@@ -455,13 +460,37 @@ public final class HomeClockView extends SurfaceView
         UI_HELPER_EXECUTOR.execute(() -> connection.setContentVisible(visible, unlockEligible));
     }
 
-    private static float stateAlpha(LauncherState state) {
-        return state == LauncherState.NORMAL || state == LauncherState.ALL_APPS ? 1f : 0f;
+    private void updateDrawerOnSheet() {
+        mDrawerOnSheet = mLauncher.getDeviceProfile().shouldShowAllAppsOnSheet(mLauncher);
+    }
+
+    private float stateAlpha(LauncherState state) {
+        return state == LauncherState.NORMAL
+                || (state == LauncherState.ALL_APPS && mDrawerOnSheet) ? 1f : 0f;
+    }
+
+    private boolean isFullscreenDrawerTransition(LauncherState toState) {
+        return !mDrawerOnSheet && (toState == LauncherState.ALL_APPS
+                || (toState == LauncherState.NORMAL
+                        && mLauncher.getAllAppsController().getProgress() < 1f));
+    }
+
+    private static Interpolator drawerFadeInterpolator(LauncherState toState,
+            StateAnimationConfig config) {
+        if (toState == LauncherState.ALL_APPS) {
+            return config.isUserControlled()
+                    ? AllAppsSwipeController.HOME_CLOCK_FADE_OUT_MANUAL
+                    : AllAppsSwipeController.HOME_CLOCK_FADE_OUT_ATOMIC;
+        }
+        return config.isUserControlled()
+                ? AllAppsSwipeController.HOME_CLOCK_FADE_IN_MANUAL
+                : AllAppsSwipeController.HOME_CLOCK_FADE_IN_ATOMIC;
     }
 
     @Override
     public void setState(LauncherState state) {
         mStateAlphaAnimating = false;
+        updateDrawerOnSheet();
         mStateAlpha = stateAlpha(state);
         updateClockAlpha();
     }
@@ -470,14 +499,20 @@ public final class HomeClockView extends SurfaceView
     public void setStateWithAnimation(LauncherState state,
             StateAnimationConfig config, PendingAnimation animation) {
         mStateAlphaAnimating = true;
-        animation.setFloat(this, STATE_ALPHA, stateAlpha(state),
-                config.getInterpolator(ANIM_WORKSPACE_FADE,
-                        state.getWorkspacePageAlphaProvider(mLauncher).interpolator));
+        updateDrawerOnSheet();
+        boolean fullscreenDrawer = isFullscreenDrawerTransition(state);
+        Interpolator interpolator = fullscreenDrawer
+                ? drawerFadeInterpolator(state, config)
+                : config.getInterpolator(ANIM_WORKSPACE_FADE,
+                        state.getWorkspacePageAlphaProvider(mLauncher).interpolator);
+        animation.setFloat(this, STATE_ALPHA, stateAlpha(state), interpolator);
         animation.addEndListener(success -> {
             mStateAlphaAnimating = false;
             if (!success) {
                 mStateTransitionRunning = false;
-                setState(mLauncher.getStateManager().getCurrentStableState());
+                if (!fullscreenDrawer) {
+                    setState(mLauncher.getStateManager().getCurrentStableState());
+                }
             }
         });
     }

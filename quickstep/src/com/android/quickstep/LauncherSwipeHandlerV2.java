@@ -281,6 +281,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             public void setAnimation(RectFSpringAnim anim) {
                 super.setAnimation(anim);
                 mSiblingAnimation.addAnimatorListener(floatingIconView);
+                if (workspaceView instanceof BubbleTextView icon && icon.supportsLandingImpact()) {
+                    final float closeScale = AppAnimationSpeed.getCloseScale(mContainer);
+                    mSiblingAnimation.setOnSettledListener((dx, dy, speed) ->
+                            icon.playLandingImpact(dx, dy, speed, closeScale));
+                }
                 if (mContainer != null && mContainer.getHotseat() != null
                         && mContainer.getHotseat().isQsbView(workspaceView)) {
                     final boolean[] squished = {false};

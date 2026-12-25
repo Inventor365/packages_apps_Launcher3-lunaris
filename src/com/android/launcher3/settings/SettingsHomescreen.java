@@ -217,6 +217,7 @@ public class SettingsHomescreen extends ComposeSettingsActivity
 
             updateQsbStylePrefs();
             updateQuickspaceClockColorPrefs();
+            updateUnlockAnimationPrefs();
 
             getPreferenceManager().getSharedPreferences()
                     .registerOnSharedPreferenceChangeListener(this);
@@ -267,6 +268,7 @@ public class SettingsHomescreen extends ComposeSettingsActivity
             }
             updateQsbStylePrefs();
             updateQuickspaceClockColorPrefs();
+            updateUnlockAnimationPrefs();
             LauncherPrefs.getPrefs(getContext())
                     .registerOnSharedPreferenceChangeListener(mPrefListener);
         }
@@ -288,6 +290,11 @@ public class SettingsHomescreen extends ComposeSettingsActivity
                     }
                     if (LauncherPrefs.QUICKSPACE_UI_STYLE.getSharedPrefKey().equals(key)) {
                         updateQuickspaceClockColorPrefs();
+                    }
+                    if (LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION.getSharedPrefKey().equals(key)
+                            || LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION_STYLE.getSharedPrefKey()
+                                    .equals(key)) {
+                        updateUnlockAnimationPrefs();
                     }
                 };
 
@@ -381,6 +388,25 @@ public class SettingsHomescreen extends ComposeSettingsActivity
         }
 
         private void setQuickspacePrefVisible(String key, boolean visible) {
+            Preference pref = findPreference(key);
+            if (pref != null) {
+                pref.setVisible(visible);
+            }
+        }
+
+        private void updateUnlockAnimationPrefs() {
+            if (getContext() == null) {
+                return;
+            }
+            boolean isIos = LauncherPrefs.WORKSPACE_UNLOCK_STYLE_IOS.equals(
+                    LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION_STYLE.get(getContext()));
+            setPrefVisible(
+                    LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION_SPEED.getSharedPrefKey(), isIos);
+            setPrefVisible(
+                    LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION_INTENSITY.getSharedPrefKey(), isIos);
+        }
+
+        private void setPrefVisible(String key, boolean visible) {
             Preference pref = findPreference(key);
             if (pref != null) {
                 pref.setVisible(visible);

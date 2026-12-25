@@ -201,6 +201,10 @@ public class AddWorkspaceItemsTask implements ModelUpdateTask {
                 // Save the WorkspaceItemInfo for binding in the workspace
                 writer.updateItemInfoProps(itemInfo, LauncherSettings.Favorites.CONTAINER_DESKTOP,
                         coords.getScreenId(), coords.getCellX(), coords.getCellY());
+                if (itemInfo instanceof WorkspaceItemInfo workspaceItem) {
+                    taskController.getIconCache().ensureSurfaceIcon(
+                            workspaceItem, DESKTOP_ICON_FLAG);
+                }
                 addedItemsFinal.add(itemInfo);
 
                 // log bitmap and label

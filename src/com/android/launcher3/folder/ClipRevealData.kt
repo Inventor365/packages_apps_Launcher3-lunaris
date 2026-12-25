@@ -72,8 +72,14 @@ data class ClipRevealData(
                 val pageStart = page * layoutParams.width
 
                 // Setup start and end area for revealing Folder Content
+                val folderIconSizePx =
+                    if (mFolderIcon != null && mFolderIcon.isInHotseat()) {
+                        deviceProfile.getHotseatFolderIconSizePx()
+                    } else {
+                        deviceProfile.folderIconSizePx
+                    }
                 val extraRadius =
-                    ((deviceProfile.folderIconSizePx / initialFolderScale) *
+                    ((folderIconSizePx / initialFolderScale) *
                             EXTRA_FOLDER_REVEAL_RADIUS_PERCENTAGE)
                         .toInt()
                 val contentStart =

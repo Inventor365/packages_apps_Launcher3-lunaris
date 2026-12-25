@@ -50,6 +50,7 @@ import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.LauncherSettings.Animation;
 import com.android.launcher3.LauncherSettings.Favorites;
 import com.android.launcher3.Workspace;
+import com.android.launcher3.celllayout.FreeformPlacement;
 import com.android.launcher3.logger.LauncherAtom;
 import com.android.launcher3.logger.LauncherAtom.AllAppsContainer;
 import com.android.launcher3.logger.LauncherAtom.Attribute;
@@ -162,6 +163,9 @@ public class ItemInfo {
      */
     public int rank = 0;
 
+    @Nullable
+    public FreeformPlacement freeform;
+
     /**
      * Title of the item
      */
@@ -221,6 +225,7 @@ public class ItemInfo {
         minSpanX = info.minSpanX;
         minSpanY = info.minSpanY;
         rank = info.rank;
+        freeform = info.freeform;
         screenId = info.screenId;
         itemType = info.itemType;
         animationType = info.animationType;
@@ -295,7 +300,9 @@ public class ItemInfo {
                 .put(LauncherSettings.Favorites.CELLY, cellY)
                 .put(LauncherSettings.Favorites.SPANX, spanX)
                 .put(LauncherSettings.Favorites.SPANY, spanY)
-                .put(LauncherSettings.Favorites.RANK, rank);
+                .put(LauncherSettings.Favorites.RANK, rank)
+                .put(LauncherSettings.Favorites.FREEFORM,
+                        freeform == null ? null : freeform.serialize());
     }
 
     public void readFromValues(@NonNull final ContentValues values) {
@@ -307,6 +314,8 @@ public class ItemInfo {
         spanX = values.getAsInteger(LauncherSettings.Favorites.SPANX);
         spanY = values.getAsInteger(LauncherSettings.Favorites.SPANY);
         rank = values.getAsInteger(LauncherSettings.Favorites.RANK);
+        freeform = FreeformPlacement.parse(
+                values.getAsString(LauncherSettings.Favorites.FREEFORM));
     }
 
     /**
@@ -340,6 +349,7 @@ public class ItemInfo {
                 + " span(" + spanX + "," + spanY + ")"
                 + " minSpan(" + minSpanX + "," + minSpanY + ")"
                 + " rank=" + rank
+                + " freeform=" + freeform
                 + " user=" + user
                 + " title=" + title;
     }

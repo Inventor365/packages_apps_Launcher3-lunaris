@@ -38,12 +38,23 @@ final class SpotlightGlass extends Drawable {
         WindowManager wm = mOwner.getContext().getSystemService(WindowManager.class);
         boolean live = canvas.isHardwareAccelerated() && wm != null
                 && wm.isCrossWindowBlurEnabled() && mOwner.getViewRootImpl() != null;
+        AxBlurCustomization.State state = mCustomization.getState();
+        AxBlurCustomization.Rim rim = state.rim;
         if (live) {
             if (mBlur == null) {
                 mBlur = mOwner.getViewRootImpl().createBackgroundBlurDrawable();
                 mOwner.postInvalidateOnAnimation();
             }
-            mBlur.setBlurRadius(Math.round(16 * density));
+            mBlur.setBlurRadius(Math.round(state.resolveRadius(mOwner.getContext(), 16 * density)));
+            if (rim != null && rim.isLiquidGlass()) {
+                mBlur.setLiquidGlass(
+                        rim.resolveLiquidRefractionPx(density),
+                        rim.resolveLiquidBevelWidthPx(density),
+                        rim.resolveLiquidChroma(),
+                        rim.resolveLiquidEdgePower());
+            } else {
+                mBlur.setLiquidGlass(0f, 0f, 0f, 0f);
+            }
             mBlur.setCornerRadius(radius);
             mBlur.setColor(0);
             mBlur.setAlpha(mAlpha);
@@ -57,7 +68,6 @@ final class SpotlightGlass extends Drawable {
         mPaint.setColor(live ? 0x4033475B : 0xED20242C);
         mPaint.setAlpha((mPaint.getColor() >>> 24) * mAlpha / 255);
         canvas.drawRoundRect(mRect, radius, radius, mPaint);
-        AxBlurCustomization.Rim rim = mCustomization.getState().rim;
         if (rim != null && rim.enabled) {
             mRimPainter.draw(
                     canvas,
@@ -84,6 +94,7 @@ final class SpotlightGlass extends Drawable {
     /** Drop the old window's compositor region when hidden or detached. */
     void release() {
         if (mBlur != null) {
+            mBlur.setLiquidGlass(0f, 0f, 0f, 0f);
             mBlur.setAlpha(0);
             mBlur = null;
         }

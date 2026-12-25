@@ -21,6 +21,7 @@ import android.telephony.TelephonyManager;
 
 import com.android.launcher3.util.Executors;
 import com.android.launcher3.util.FlashlightUtils;
+import com.android.launcher3.util.MobileDataUtils;
 
 /**
  * Flips quick settings tiles in place. The launcher is platform signed, so it holds the same
@@ -46,9 +47,11 @@ final class TileToggles {
                     BluetoothAdapter adapter = bluetooth(context);
                     return adapter == null ? null : adapter.isEnabled();
                 }
-                case "cell":
-                    return context.getSystemService(TelephonyManager.class)
-                            .isDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER);
+                case "cell": {
+                    TelephonyManager telephony = MobileDataUtils.getDataTelephonyManager(context);
+                    return telephony == null ? null : telephony.isDataEnabledForReason(
+                            TelephonyManager.DATA_ENABLED_REASON_USER);
+                }
                 case "flashlight":
                     return context.checkSelfPermission(android.Manifest.permission.CAMERA)
                             == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -107,10 +110,15 @@ final class TileToggles {
                     BluetoothAdapter adapter = bluetooth(context);
                     return adapter != null && (on ? adapter.enable() : adapter.disable());
                 }
-                case "cell":
-                    context.getSystemService(TelephonyManager.class).setDataEnabledForReason(
+                case "cell": {
+                    TelephonyManager telephony = MobileDataUtils.getDataTelephonyManager(context);
+                    if (telephony == null) {
+                        return false;
+                    }
+                    telephony.setDataEnabledForReason(
                             TelephonyManager.DATA_ENABLED_REASON_USER, on);
                     return true;
+                }
                 case "flashlight":
                     if (sTorchId == null) {
                         return false;

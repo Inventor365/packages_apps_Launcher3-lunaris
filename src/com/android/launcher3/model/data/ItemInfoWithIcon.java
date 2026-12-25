@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 
 import com.android.launcher3.Flags;
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.icons.BitmapInfo;
 import com.android.launcher3.icons.BitmapInfo.DrawableCreationFlags;
@@ -51,6 +52,9 @@ public abstract class ItemInfoWithIcon extends ItemInfo {
      */
     @NonNull
     public BitmapInfo bitmap = BitmapInfo.LOW_RES_INFO;
+
+    @NonNull
+    public IconSurface iconSurface = IconSurface.HOME;
 
     /**
      * Indicates that the icon is disabled due to safe mode restrictions.
@@ -160,6 +164,7 @@ public abstract class ItemInfoWithIcon extends ItemInfo {
     protected ItemInfoWithIcon(ItemInfoWithIcon info) {
         super(info);
         bitmap = info.bitmap;
+        iconSurface = info.iconSurface;
         mProgressLevel = info.mProgressLevel;
         runtimeStatusFlags = info.runtimeStatusFlags;
         user = info.user;
@@ -346,11 +351,10 @@ public abstract class ItemInfoWithIcon extends ItemInfo {
     @DrawableCreationFlags
     public int resolveIconCreationFlags(Context context,
             @DrawableCreationFlags int creationFlags) {
-        boolean useTheme = (creationFlags & FLAG_THEMED) != 0
-                && ThemeManager.INSTANCE.get(context).isIconThemeEnabled();
+        boolean useTheme = (creationFlags & FLAG_THEMED) != 0;
         if (itemType == ITEM_TYPE_APPLICATION && getTargetComponent() != null) {
             useTheme = IconDatabase.shouldUseThemedIcon(context,
-                    new ComponentKey(getTargetComponent(), user), useTheme);
+                    new ComponentKey(getTargetComponent(), user), iconSurface, useTheme);
         }
         return useTheme ? creationFlags | FLAG_THEMED : creationFlags & ~FLAG_THEMED;
     }

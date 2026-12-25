@@ -41,6 +41,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewDebug;
 import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
 import androidx.annotation.IntDef;
@@ -48,6 +50,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.android.axion.blur.ui.view.AxViewBackdropBlur;
+import com.android.internal.graphics.drawable.AxBlurCustomization;
 import com.android.launcher3.ShortcutAndWidgetContainer.TranslationProvider;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.model.data.ItemInfo;
@@ -106,7 +109,7 @@ public class Hotseat extends CellLayout implements Insettable {
     public static final float QSB_CENTER_FACTOR = .325f;
     private static final int BUBBLE_BAR_ADJUSTMENT_ANIMATION_DURATION_MS = 250;
     private static final float BACKGROUND_ICON_PADDING_DP = 10f;
-    private static final float BACKGROUND_END_PADDING_DP = 14f;
+    static final float BACKGROUND_END_PADDING_DP = 14f;
 
     public static final String HOTSEAT_SHAPE_CAPSULE = "capsule";
     public static final String HOTSEAT_SHAPE_ROUNDED_SQUARE = "rounded_square";
@@ -139,8 +142,29 @@ public class Hotseat extends CellLayout implements Insettable {
     private String mHotseatShape = HOTSEAT_SHAPE_CAPSULE;
     private int mBlurDepth;
     private boolean mCrossWindowBlurEnabled;
+    private boolean mBlurDrawn;
+    private boolean mBackgroundDeferred;
+    private boolean mBlurRetryScheduled;
+    private boolean mPreDrawRegistered;
     private final Consumer<Boolean> mCrossWindowBlurListener = this::onCrossWindowBlurEnabledChanged;
     private final LauncherPrefChangeListener mPrefChangeListener = key -> updateBackgroundPreferences();
+    private final ViewTreeObserver.OnPreDrawListener mPreDrawListener = () -> {
+        if (!mShowHotseatBg || getVisibility() != VISIBLE || !isAttachedToWindow()) {
+            unregisterPreDrawListener();
+            return true;
+        }
+        if (Math.round(255f * getEffectiveBackgroundAlpha()) > 0) {
+            boolean needsRedraw = mBackgroundDeferred
+                    || (mHotseatBlur && !mBlurDrawn && canBlurHotseat());
+            unregisterPreDrawListener();
+            if (needsRedraw) {
+                mBlurRetryScheduled = false;
+                updateBlurState();
+                invalidate();
+            }
+        }
+        return true;
+    };
 
     public Hotseat(Context context) {
         this(context, null);
@@ -282,7 +306,7 @@ public class Hotseat extends CellLayout implements Insettable {
                 if (mQsb instanceof HorizontalInsettableView) {
                     HorizontalInsettableView insettableQsb = (HorizontalInsettableView) mQsb;
                     final float insetFraction =
-                            (float) dp.getWorkspaceIconProfile().getIconSizePx() / dp.hotseatQsbWidth;
+                            (float) dp.getHotseatIconSizePx() / dp.hotseatQsbWidth;
                     // post this to the looper so that QSB has a chance to redraw itself, e.g.
                     // after device rotation
                     mQsb.post(() -> insettableQsb.setHorizontalInsets(insetFraction));
@@ -347,7 +371,7 @@ public class Hotseat extends CellLayout implements Insettable {
         if (mQsb instanceof HorizontalInsettableView horizontalInsettableQsb) {
             final float currentInsetFraction = horizontalInsettableQsb.getHorizontalInsets();
             final float targetInsetFraction = shouldAdjustQsb
-                    ? (float) dp.getWorkspaceIconProfile().getIconSizePx() / dp.hotseatQsbWidth : 0;
+                    ? (float) dp.getHotseatIconSizePx() / dp.hotseatQsbWidth : 0;
             ValueAnimator qsbAnimator =
                     ValueAnimator.ofFloat(currentInsetFraction, targetInsetFraction);
             qsbAnimator.addUpdateListener(animation -> {
@@ -402,7 +426,7 @@ public class Hotseat extends CellLayout implements Insettable {
             // The capsule must fit inside this view, even when an app transition puts the
             // hotseat in a hardware layer. clipChildren=false cannot expand that layer or the
             // compositor's blur region. Grow towards the workspace and keep the cells in place.
-            int iconSize = grid.getWorkspaceIconProfile().getIconSizePx();
+            int iconSize = grid.getHotseatIconSizePx();
             int backgroundPadding = Utilities.dpToPx(BACKGROUND_ICON_PADDING_DP);
             if (grid.isVerticalBarLayout()) {
                 int cellWidth = lp.width - padding.left - padding.right;
@@ -515,6 +539,12 @@ public class Hotseat extends CellLayout implements Insettable {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        mBackdropBlur.setOnCustomizationChangedListener(() -> {
+            mBlurRetryScheduled = false;
+            updateBackgroundTintColor();
+            updateBlurState();
+            invalidate();
+        });
         mBackdropBlur.onAttachedToWindow();
         mCrossWindowBlurEnabled = CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled();
         CrossWindowBlurListeners.getInstance().addListener(
@@ -531,9 +561,14 @@ public class Hotseat extends CellLayout implements Insettable {
     @Override
     protected void onDetachedFromWindow() {
         removeCallbacks(mBindPageIndicatorRunnable);
+        unregisterPreDrawListener();
+        mBlurDrawn = false;
+        mBackgroundDeferred = false;
+        mBlurRetryScheduled = false;
         if (mWorkspace != null && mWorkspace.getPageIndicator() != null) {
             mWorkspace.getPageIndicator().setRevealListener(null);
         }
+        mBackdropBlur.setOnCustomizationChangedListener(null);
         mBackdropBlur.onDetachedFromWindow();
         CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
         LauncherPrefs.get(getContext()).removeListener(mPrefChangeListener,
@@ -549,9 +584,13 @@ public class Hotseat extends CellLayout implements Insettable {
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         if (visibility == VISIBLE) {
+            mBlurRetryScheduled = false;
             updateBackgroundPreferences();
         } else {
             hideHotseatBlur();
+            mBackgroundDeferred = false;
+            mBlurRetryScheduled = false;
+            unregisterPreDrawListener();
         }
     }
 
@@ -559,6 +598,44 @@ public class Hotseat extends CellLayout implements Insettable {
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         mBackdropBlur.onVisibilityAggregated(isVisible);
+        if (isVisible) {
+            if (mShowHotseatBg) {
+                mBlurRetryScheduled = false;
+                updateBlurState();
+                if (Math.round(255f * getEffectiveBackgroundAlpha()) == 0) {
+                    mBackgroundDeferred = true;
+                    registerPreDrawListenerIfAncestorHidden();
+                }
+                invalidate();
+            }
+        } else {
+            mBlurDrawn = false;
+            mBackgroundDeferred = false;
+            mBlurRetryScheduled = false;
+            unregisterPreDrawListener();
+        }
+    }
+
+    @Override
+    public void setAlpha(float alpha) {
+        float prevAlpha = getAlpha();
+        super.setAlpha(alpha);
+        if (!mShowHotseatBg || Float.compare(prevAlpha, getAlpha()) == 0) {
+            return;
+        }
+        float effectiveAlpha = getEffectiveBackgroundAlpha();
+        if (Math.round(255f * effectiveAlpha) > 0) {
+            if (mBackgroundDeferred || (mHotseatBlur && !mBlurDrawn && canBlurHotseat())) {
+                mBlurRetryScheduled = false;
+                updateBlurState();
+                invalidate();
+                unregisterPreDrawListener();
+            }
+        } else if (mBlurDrawn) {
+            hideHotseatBlur();
+            mBackgroundDeferred = true;
+            registerPreDrawListenerIfAncestorHidden();
+        }
     }
 
     @Override
@@ -571,6 +648,8 @@ public class Hotseat extends CellLayout implements Insettable {
 
     private void onCrossWindowBlurEnabledChanged(boolean enabled) {
         mCrossWindowBlurEnabled = enabled;
+        mBlurRetryScheduled = false;
+        updateBackgroundTintColor();
         updateBlurState();
         invalidate();
     }
@@ -583,17 +662,35 @@ public class Hotseat extends CellLayout implements Insettable {
         mHotseatShape = LauncherPrefs.HOTSEAT_SHAPE.get(context);
         mBlurDepth = Math.max(0, LauncherPrefs.BLUR_DEPTH.get(context));
         mBackdropBlur.setBlurRadiusPx(mBlurDepth);
-        int opacity = Utilities.boundToRange(LauncherPrefs.HOTSEAT_OPACITY.get(context), 0, 100);
-        int baseColor = context.getColor(R.color.appseat_color);
-        mBackgroundTintDrawable.setColor(ColorUtils.setAlphaComponent(baseColor,
-                Math.round(255f * opacity / 100f)));
-        mBackgroundTintDrawable.setStroke(Math.max(1, Utilities.dpToPx(1f)),
-                Color.argb(35, 255, 255, 255));
+        updateBackgroundTintColor();
         if (wasShowingBackground != mShowHotseatBg && mHasInsets) {
             setInsets(mInsets);
         }
         updateBlurState();
         invalidate();
+    }
+
+    private void updateBackgroundTintColor() {
+        Context context = getContext();
+        int opacity = Utilities.boundToRange(LauncherPrefs.HOTSEAT_OPACITY.get(context), 0, 100);
+        int baseColor = context.getColor(R.color.appseat_color);
+        int defaultColor = ColorUtils.setAlphaComponent(baseColor,
+                Math.round(255f * opacity / 100f));
+        boolean useAxTint = mHotseatBlur && mCrossWindowBlurEnabled
+                && mBackdropBlur.isTintOverrideEnabled();
+        int resolvedColor = useAxTint
+                ? AxBlurCustomization.getInstance(context).getState()
+                        .resolveTint(context, defaultColor)
+                : defaultColor;
+        mBackgroundTintDrawable.setColor(resolvedColor);
+        boolean useBlurRim = mHotseatBlur && mCrossWindowBlurEnabled
+                && mBackdropBlur.getResolvedRim().getEnabled();
+        if (useAxTint || useBlurRim) {
+            mBackgroundTintDrawable.setStroke(0, Color.TRANSPARENT);
+        } else {
+            mBackgroundTintDrawable.setStroke(Math.max(1, Utilities.dpToPx(1f)),
+                    Color.argb(35, 255, 255, 255));
+        }
     }
 
     @Override
@@ -614,6 +711,8 @@ public class Hotseat extends CellLayout implements Insettable {
             if (canvas.isHardwareAccelerated()) {
                 hideHotseatBlur();
             }
+            mBackgroundDeferred = false;
+            unregisterPreDrawListener();
             return;
         }
 
@@ -622,8 +721,22 @@ public class Hotseat extends CellLayout implements Insettable {
             if (canvas.isHardwareAccelerated()) {
                 hideHotseatBlur();
             }
+            mBackgroundDeferred = false;
+            unregisterPreDrawListener();
             return;
         }
+
+        float effectiveAlpha = getEffectiveBackgroundAlpha();
+        if (Math.round(255f * effectiveAlpha) == 0) {
+            if (canvas.isHardwareAccelerated()) {
+                hideHotseatBlur();
+            }
+            mBackgroundDeferred = true;
+            registerPreDrawListenerIfAncestorHidden();
+            return;
+        }
+        mBackgroundDeferred = false;
+        unregisterPreDrawListener();
 
         updatePillBounds();
         float cornerRadius;
@@ -641,6 +754,13 @@ public class Hotseat extends CellLayout implements Insettable {
             if (mBackdropBlur.isEnabled()) {
                 drewBlur = mBackdropBlur.draw(canvas, mPillRect.left, mPillRect.top,
                         mPillRect.right, mPillRect.bottom, cornerRadius);
+            }
+            mBlurDrawn = drewBlur;
+            if (drewBlur) {
+                mBlurRetryScheduled = false;
+            } else if (mBackdropBlur.isEnabled() && !mBlurRetryScheduled) {
+                mBlurRetryScheduled = true;
+                postInvalidateOnAnimation();
             }
         }
         if (drewBlur && mBackdropBlur.isTintOverrideEnabled()) {
@@ -663,7 +783,7 @@ public class Hotseat extends CellLayout implements Insettable {
 
     private void updatePillBounds() {
         DeviceProfile dp = mActivity.getDeviceProfile();
-        int iconSize = dp.getWorkspaceIconProfile().getIconSizePx();
+        int iconSize = dp.getHotseatIconSizePx();
         float containerTx = mShortcutsAndWidgets.getTranslationX();
         float containerTy = mShortcutsAndWidgets.getTranslationY();
         int paddingX = Utilities.dpToPx(mHasVerticalHotseat
@@ -724,9 +844,65 @@ public class Hotseat extends CellLayout implements Insettable {
                         + iconSize / 2f + paddingY + containerTy));
     }
 
+    public boolean hasLiveBlurBackground() {
+        return mShowHotseatBg && mHotseatBlur && mCrossWindowBlurEnabled
+                && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
+                        || mBackdropBlur.isTintOverrideEnabled()
+                        || mBackdropBlur.isLiquidGlassActive());
+    }
+
+    private float getEffectiveBackgroundAlpha() {
+        if (mShortcutsAndWidgets == null) {
+            return 0f;
+        }
+        float alpha = Utilities.boundToRange(mShortcutsAndWidgets.getAlpha(), 0f, 1f);
+        if (alpha == 0f) {
+            return 0f;
+        }
+        View view = this;
+        while (true) {
+            alpha *= Utilities.boundToRange(view.getAlpha(), 0f, 1f);
+            if (alpha == 0f) {
+                return 0f;
+            }
+            ViewParent parent = view.getParent();
+            if (!(parent instanceof View)) {
+                break;
+            }
+            view = (View) parent;
+        }
+        return alpha;
+    }
+
+    private void registerPreDrawListenerIfAncestorHidden() {
+        if (Math.round(255f * getAlpha()) > 0 && mShortcutsAndWidgets != null
+                && Math.round(255f * mShortcutsAndWidgets.getAlpha()) > 0) {
+            registerPreDrawListener();
+        }
+    }
+
+    private void registerPreDrawListener() {
+        if (!mPreDrawRegistered && isAttachedToWindow()) {
+            ViewTreeObserver observer = getViewTreeObserver();
+            if (observer.isAlive()) {
+                observer.addOnPreDrawListener(mPreDrawListener);
+                mPreDrawRegistered = true;
+            }
+        }
+    }
+
+    private void unregisterPreDrawListener() {
+        if (mPreDrawRegistered) {
+            ViewTreeObserver observer = getViewTreeObserver();
+            if (observer.isAlive()) {
+                observer.removeOnPreDrawListener(mPreDrawListener);
+            }
+            mPreDrawRegistered = false;
+        }
+    }
+
     private boolean canBlurHotseat() {
-        return mShowHotseatBg && mHotseatBlur && mCrossWindowBlurEnabled && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                || mBackdropBlur.isTintOverrideEnabled())
+        return hasLiveBlurBackground()
                 && mCountX > 0 && mCountY > 0 && mCellWidth > 0 && mCellHeight > 0
                 && isAttachedToWindow() && isHardwareAccelerated() && isShown()
                 && getWindowVisibility() == VISIBLE;
@@ -740,6 +916,7 @@ public class Hotseat extends CellLayout implements Insettable {
 
     private void hideHotseatBlur() {
         mBackdropBlur.setEnabled(false);
+        mBlurDrawn = false;
     }
 
     /**

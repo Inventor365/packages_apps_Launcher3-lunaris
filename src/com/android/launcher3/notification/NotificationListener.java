@@ -27,6 +27,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Message;
 import android.service.notification.NotificationListenerService;
@@ -38,13 +39,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.dot.DotInfo;
+import com.android.launcher3.dot.NotificationDotAvatarCache;
 import com.android.launcher3.util.PackageUserKey;
 import com.android.launcher3.util.SettingsCache;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,6 +70,7 @@ public class NotificationListener extends NotificationListenerService {
     private static final int MSG_NOTIFICATION_REMOVED = 2;
     private static final int MSG_NOTIFICATION_FULL_REFRESH = 3;
     private static final int MSG_RANKING_UPDATE = 4;
+    private static final int MSG_REFRESH_AVATARS = 5;
 
     private static final Function<PackageUserKey, DotInfo> DOT_FACTOR = key -> new DotInfo();
 
@@ -122,6 +127,8 @@ public class NotificationListener extends NotificationListenerService {
 
     private SettingsCache mSettingsCache;
     private SettingsCache.OnChangeListener mNotificationSettingsChangedListener;
+    private SharedPreferences.OnSharedPreferenceChangeListener mAvatarPrefListener;
+    private volatile boolean mAvatarEnabled = false;
 
     public NotificationListener() {
         mWorkerHandler = new Handler(UI_HELPER_EXECUTOR.getLooper(), this::handleWorkerMessage);
@@ -133,8 +140,11 @@ public class NotificationListener extends NotificationListenerService {
                 StatusBarNotification sbn = (StatusBarNotification) message.obj;
                 dispatchNotifications(listener -> listener.onNotificationPosted(sbn));
                 if (notificationIsValidForUI(sbn)) {
-                    handleNotificationPosted(sbn);
+                    boolean avatarChanged = mAvatarEnabled
+                            && NotificationDotAvatarCache.update(this, sbn);
+                    handleNotificationPosted(sbn, avatarChanged);
                 } else {
+                    NotificationDotAvatarCache.remove(sbn.getKey());
                     handleNotificationRemoved(sbn);
                 }
                 return true;
@@ -144,6 +154,7 @@ public class NotificationListener extends NotificationListenerService {
                 dispatchNotifications(listener -> listener.onNotificationRemoved(sbn));
                 NotificationGroup notificationGroup = mNotificationGroupMap.get(sbn.getGroupKey());
                 String key = sbn.getKey();
+                NotificationDotAvatarCache.remove(key);
                 if (notificationGroup != null) {
                     notificationGroup.removeChildKey(key);
                     if (notificationGroup.isEmpty()) {
@@ -158,8 +169,10 @@ public class NotificationListener extends NotificationListenerService {
                 List<StatusBarNotification> notifications = mIsConnected
                         ? Arrays.asList(getActiveNotificationsSafely(null)) : emptyList();
                 dispatchNotifications(listener -> listener.onNotificationsFullRefresh(notifications));
-                handleNotificationFullRefresh(notifications.stream()
-                        .filter(this::notificationIsValidForUI).toList());
+                List<StatusBarNotification> validNotifications = notifications.stream()
+                        .filter(this::notificationIsValidForUI).toList();
+                boolean avatarsChanged = syncAvatars(validNotifications);
+                handleNotificationFullRefresh(validNotifications, avatarsChanged);
                 return true;
             }
             case MSG_RANKING_UPDATE: {
@@ -169,14 +182,45 @@ public class NotificationListener extends NotificationListenerService {
                 }
                 return true;
             }
+            case MSG_REFRESH_AVATARS: {
+                if (!mIsConnected || !mAvatarEnabled) {
+                    NotificationDotAvatarCache.clear();
+                    return true;
+                }
+                List<StatusBarNotification> validNotifications = Arrays.stream(
+                        getActiveNotificationsSafely(null))
+                        .filter(this::notificationIsValidForUI).toList();
+                syncAvatars(validNotifications);
+                dispatchUpdate(key -> true);
+                return true;
+            }
         }
         return false;
     }
 
-    private void handleNotificationPosted(StatusBarNotification sbn) {
+    private boolean syncAvatars(List<StatusBarNotification> validNotifications) {
+        if (!mAvatarEnabled) {
+            NotificationDotAvatarCache.clear();
+            return false;
+        }
+        HashSet<String> activeKeys = new HashSet<>(validNotifications.size());
+        for (int i = 0; i < validNotifications.size(); i++) {
+            activeKeys.add(validNotifications.get(i).getKey());
+        }
+        boolean changed = NotificationDotAvatarCache.retainAll(activeKeys);
+        for (int i = 0; i < validNotifications.size(); i++) {
+            if (NotificationDotAvatarCache.update(this, validNotifications.get(i), true)) {
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private void handleNotificationPosted(StatusBarNotification sbn, boolean avatarChanged) {
         PackageUserKey postedPackageUserKey = PackageUserKey.fromNotification(sbn);
-        if (mPackageUserToDotInfos.computeIfAbsent(postedPackageUserKey, DOT_FACTOR)
-                .addOrUpdateNotificationKey(NotificationKeyData.fromNotification(sbn))) {
+        boolean dotChanged = mPackageUserToDotInfos.computeIfAbsent(postedPackageUserKey, DOT_FACTOR)
+                .addOrUpdateNotificationKey(NotificationKeyData.fromNotification(sbn));
+        if (dotChanged || avatarChanged) {
             dispatchUpdate(postedPackageUserKey::equals);
         }
     }
@@ -193,7 +237,8 @@ public class NotificationListener extends NotificationListenerService {
         }
     }
 
-    private void handleNotificationFullRefresh(List<StatusBarNotification> activeNotifications) {
+    private void handleNotificationFullRefresh(
+            List<StatusBarNotification> activeNotifications, boolean avatarsChanged) {
         // This will contain the PackageUserKeys which have updated dots.
         HashMap<PackageUserKey, DotInfo> updatedDots = new HashMap<>(mPackageUserToDotInfos);
         mPackageUserToDotInfos.clear();
@@ -207,7 +252,7 @@ public class NotificationListener extends NotificationListenerService {
         for (PackageUserKey packageUserKey : mPackageUserToDotInfos.keySet()) {
             DotInfo prevDot = updatedDots.get(packageUserKey);
             DotInfo newDot = mPackageUserToDotInfos.get(packageUserKey);
-            if (prevDot == null
+            if (avatarsChanged || prevDot == null
                     || prevDot.getNotificationCount() != newDot.getNotificationCount()) {
                 updatedDots.put(packageUserKey, newDot);
             } else {
@@ -254,6 +299,17 @@ public class NotificationListener extends NotificationListenerService {
                 mNotificationSettingsChangedListener);
         onNotificationSettingsChanged(mSettingsCache.getValue(NOTIFICATION_BADGING_URI));
 
+        mAvatarEnabled = LauncherPrefs.NOTIFICATION_DOT_AVATAR.get(this);
+        SharedPreferences prefs = LauncherPrefs.getPrefs(this);
+        mAvatarPrefListener = (sharedPreferences, key) -> {
+            if (LauncherPrefs.NOTIFICATION_DOT_AVATAR.getSharedPrefKey().equals(key)) {
+                mAvatarEnabled = LauncherPrefs.NOTIFICATION_DOT_AVATAR.get(this);
+                mWorkerHandler.removeMessages(MSG_REFRESH_AVATARS);
+                mWorkerHandler.obtainMessage(MSG_REFRESH_AVATARS).sendToTarget();
+            }
+        };
+        prefs.registerOnSharedPreferenceChangeListener(mAvatarPrefListener);
+
         onNotificationFullRefresh();
     }
 
@@ -276,6 +332,12 @@ public class NotificationListener extends NotificationListenerService {
         if (mSettingsCache != null) {
             mSettingsCache.unregister(NOTIFICATION_BADGING_URI, mNotificationSettingsChangedListener);
         }
+        if (mAvatarPrefListener != null) {
+            LauncherPrefs.getPrefs(this)
+                    .unregisterOnSharedPreferenceChangeListener(mAvatarPrefListener);
+            mAvatarPrefListener = null;
+        }
+        NotificationDotAvatarCache.clear();
         onNotificationFullRefresh();
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (!sNotificationsListeners.isEmpty() && manager != null

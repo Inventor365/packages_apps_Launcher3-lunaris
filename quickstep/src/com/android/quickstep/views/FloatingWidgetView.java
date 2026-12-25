@@ -37,14 +37,17 @@ import android.widget.FrameLayout;
 import androidx.annotation.Nullable;
 
 import com.android.launcher3.R;
+import com.android.launcher3.ShortcutAndWidgetContainer;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.dragndrop.DragLayer;
+import com.android.launcher3.folder.FolderJellyAnimator;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.FloatingView;
 import com.android.launcher3.views.ListenerView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.RoundedCornerEnforcement;
+import com.android.launcher3.widget.WidgetStackView;
 
 /** A view that mimics an App Widget through a launch animation. */
 @TargetApi(Build.VERSION_CODES.S)
@@ -71,6 +74,13 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
     private boolean mAppTargetIsTranslucent;
 
     private float mIconOffsetY;
+    private float mRotationProgress = 1f;
+
+    private final FolderJellyAnimator mJellyAnimator = new FolderJellyAnimator(this);
+    private boolean mCloseStarted;
+    private boolean mCloseJellyPlayed;
+    private float mCloseStartX;
+    private float mCloseStartY;
 
     public FloatingWidgetView(Context context) {
         this(context, null);
@@ -160,6 +170,7 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
             RectF widgetBackgroundPosition, Size windowSize, float windowCornerRadius,
             boolean appTargetIsTranslucent, int fallbackBackgroundColor) {
         mAppWidgetView = originalView;
+        mAppWidgetView.cancelClickJelly();
         // Deferrals must begin before GhostView is created. See b/190818220
         mAppWidgetView.setUpdatesDeferred(true);
         mBackgroundPosition = widgetBackgroundPosition;
@@ -204,6 +215,7 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
         setAlpha(floatingWidgetAlpha);
         mBackgroundView.update(cornerRadiusProgress, fallbackBackgroundAlpha);
         mAppWidgetView.setAlpha(foregroundAlpha);
+        mRotationProgress = 1f - Utilities.boundToRange(cornerRadiusProgress, 0f, 1f);
         mBackgroundPosition = backgroundPosition;
         positionViews();
     }
@@ -217,6 +229,32 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
         update(backgroundPosition, floatingWidgetAlpha,
                 Utilities.mapBoundToRange(linearProgress, 0.5f, 1f, 0f, 1f, LINEAR),
                 fallbackAlpha, cornerRadiusProgress);
+        maybePlayCloseJelly(linearProgress, 1f - cornerRadiusProgress, backgroundPosition);
+    }
+
+    private void maybePlayCloseJelly(float positionProgress, float scaleProgress,
+            RectF backgroundPosition) {
+        if (mAppWidgetView == null || mCloseJellyPlayed) return;
+        if (!mCloseStarted) {
+            mCloseStarted = true;
+            mCloseStartX = backgroundPosition.centerX();
+            mCloseStartY = backgroundPosition.centerY();
+        }
+        if (Math.min(positionProgress, scaleProgress)
+                < FolderJellyAnimator.SPRING_CLOSE_IMPACT_PROGRESS) {
+            return;
+        }
+        mCloseJellyPlayed = true;
+        float travelDx = backgroundPosition.centerX() - mCloseStartX;
+        float travelDy = backgroundPosition.centerY() - mCloseStartY;
+        if (mAppTargetIsTranslucent) {
+            mAppWidgetView.playCloseJelly(travelDx, travelDy,
+                    mBackgroundOffset.centerX(), mBackgroundOffset.centerY());
+        } else {
+            mJellyAnimator.playCloseJelly(travelDx, travelDy,
+                    backgroundPosition.centerX(), backgroundPosition.centerY() + mIconOffsetY,
+                    1f, FolderJellyAnimator.MULTI_SPAN_CLOSE_AMPLITUDE);
+        }
     }
 
     public float getOutlineRadius() {
@@ -267,6 +305,20 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
             mBackgroundView.setLayoutParams(backgroundParams);
         }
 
+        float widgetRotation = mAppWidgetView.getRotation();
+        float itemRotation = getItemRotation();
+        float rotation = itemRotation * mRotationProgress;
+        float widgetScale = mBackgroundPosition.width() / mAppWidgetBackgroundView.getWidth();
+        float rotationPivotX =
+                (mAppWidgetView.getWidth() / 2f - mBackgroundOffset.left) * widgetScale;
+        float rotationPivotY = mBackgroundPosition.height() / 2f
+                + (mAppWidgetView.getHeight() / 2f - mBackgroundOffset.centerY()) * widgetScale;
+        if (itemRotation != 0f) {
+            mBackgroundView.setPivotX(rotationPivotX);
+            mBackgroundView.setPivotY(rotationPivotY);
+            mBackgroundView.setRotation(rotation);
+        }
+
         if (mForegroundOverlayView != null) {
             sTmpMatrix.reset();
             float foregroundScale =
@@ -277,6 +329,10 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
             float foregroundHeight = mAppWidgetBackgroundView.getHeight() * foregroundScale;
             sTmpMatrix.postTranslate(mBackgroundPosition.left,
                     mBackgroundPosition.centerY() - foregroundHeight / 2f + mIconOffsetY);
+            if (itemRotation != 0f) {
+                sTmpMatrix.postRotate(rotation - widgetRotation,
+                        mBackgroundPosition.left + rotationPivotX, targetY + rotationPivotY);
+            }
 
             // We use the animation matrix here, because calling setMatrix on the GhostView
             // actually sets the animation matrix, not the regular one.
@@ -288,7 +344,14 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
         return positionsChanged;
     }
 
+    private float getItemRotation() {
+        View item = mAppWidgetView.getParent() instanceof WidgetStackView stack
+                ? stack : mAppWidgetView;
+        return item.getParent() instanceof ShortcutAndWidgetContainer ? item.getRotation() : 0f;
+    }
+
     private void finish(QuickstepLauncher launcher, DragLayer dragLayer) {
+        FolderJellyAnimator.HandoffState jellyHandoff = mJellyAnimator.consumeHandoffState();
         mAppWidgetView.setAlpha(1f);
         GhostView.removeGhost(mAppWidgetView);
         ((ViewGroup) dragLayer.getParent()).removeView(this);
@@ -296,6 +359,10 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
         mBackgroundView.finish();
         // Removing GhostView must occur before ending deferrals. See b/190818220
         mAppWidgetView.setUpdatesDeferred(false);
+        if (jellyHandoff != null) {
+            mAppWidgetView.continueCloseJelly(jellyHandoff,
+                    mBackgroundOffset.centerX(), mBackgroundOffset.centerY());
+        }
         recycle();
         launcher.getViewCache().recycleView(R.layout.floating_widget_view, this);
     }
@@ -309,7 +376,13 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
     }
 
     private void recycle() {
+        mJellyAnimator.reset();
+        mCloseStarted = false;
+        mCloseJellyPlayed = false;
         mIconOffsetY = 0;
+        mRotationProgress = 1f;
+        mBackgroundView.setRotation(0f);
+        mBackgroundView.resetPivot();
         mEndRunnable = null;
         mFastFinishRunnable = null;
         mOnTargetChangeRunnable = null;

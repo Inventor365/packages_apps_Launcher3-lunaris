@@ -20,7 +20,10 @@ import static android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID;
 
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Parcelable;
 import android.os.SystemClock;
@@ -78,6 +81,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     private static final Integer NO_LAYOUT_ID = Integer.valueOf(0);
 
     private final CheckLongPressHelper mLongPressHelper;
+    private final WidgetBackgroundHelper mWidgetBackgroundHelper;
     protected final ActivityContext mActivityContext;
 
     private boolean mIsScrollable;
@@ -98,6 +102,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
         super(context);
         mActivityContext = ActivityContext.lookupContext(context);
         mLongPressHelper = new CheckLongPressHelper(this, this);
+        mWidgetBackgroundHelper = new WidgetBackgroundHelper(this);
         setAccessibilityDelegate(mActivityContext.getAccessibilityDelegate());
         setBackgroundResource(R.drawable.widget_internal_focus_bg);
         if (Flags.enableFocusOutline()) {
@@ -158,6 +163,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
 
         // The provider info or the views might have changed.
         checkIfAutoAdvance();
+        mWidgetBackgroundHelper.onUpdateAppWidget();
     }
 
     @Override
@@ -254,16 +260,67 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
         super.onAttachedToWindow();
         mIsAttachedToWindow = true;
         checkIfAutoAdvance();
+        mWidgetBackgroundHelper.onAttachedToWindow();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        mWidgetBackgroundHelper.onDetachedFromWindow();
         super.onDetachedFromWindow();
 
         // We can't directly use isAttachedToWindow() here, as this is called before the internal
         // state is updated. So isAttachedToWindow() will return true until next frame.
         mIsAttachedToWindow = false;
         checkIfAutoAdvance();
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        mWidgetBackgroundHelper.onVisibilityAggregated(isVisible);
+    }
+
+    @Override
+    protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        mWidgetBackgroundHelper.onConfigurationChanged();
+    }
+
+    @Override
+    protected boolean verifyDrawable(@NonNull Drawable who) {
+        return super.verifyDrawable(who)
+                || (mWidgetBackgroundHelper != null
+                        && mWidgetBackgroundHelper.verifyDrawable(who));
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        mWidgetBackgroundHelper.drawGlassBackdrop(canvas);
+        super.dispatchDraw(canvas);
+    }
+
+    public boolean hasActiveWidgetGlass() {
+        return mWidgetBackgroundHelper.hasActiveGlass();
+    }
+
+    public boolean shouldClearWidgetBackgrounds() {
+        return mWidgetBackgroundHelper.shouldClearBackgrounds();
+    }
+
+    public int getWidgetBlurTintColor() {
+        return mWidgetBackgroundHelper.getTintColor();
+    }
+
+    public int getWidgetBlurDepth() {
+        return mWidgetBackgroundHelper.getBlurDepth();
+    }
+
+    public float getWidgetGlassCornerRadius() {
+        return mWidgetBackgroundHelper.getGlassCornerRadius();
+    }
+
+    public void setSuppressWidgetGlass(boolean suppress) {
+        mWidgetBackgroundHelper.setSuppressGlassBackdrop(suppress);
     }
 
     @Override
@@ -292,6 +349,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         mIsScrollable = isTaggedAsScrollable() || checkScrollableRecursively(this);
+        mWidgetBackgroundHelper.onLayout();
     }
 
     /**
@@ -324,6 +382,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         maybeRegisterAutoAdvance();
+        mWidgetBackgroundHelper.onWindowVisibilityChanged(visibility);
     }
 
     private void checkIfAutoAdvance() {

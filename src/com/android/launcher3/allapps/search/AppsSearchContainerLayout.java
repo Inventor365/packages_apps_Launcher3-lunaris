@@ -63,6 +63,7 @@ import com.android.launcher3.allapps.AllAppsStore;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.PrivateProfileManager;
 import com.android.launcher3.allapps.SearchUiManager;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.search.SearchCallback;
 import com.android.launcher3.search.universal.UniversalSearchAlgorithm;
 import com.android.launcher3.util.ApiWrapper;
@@ -258,7 +259,8 @@ public class AppsSearchContainerLayout extends ExtendedEditText
 
     private boolean isBlurAvailable() {
         return mCrossWindowBlurEnabled && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                || mBackdropBlur.isTintOverrideEnabled()) && isHardwareAccelerated();
+                || mBackdropBlur.isTintOverrideEnabled()
+                || mBackdropBlur.isLiquidGlassActive()) && isHardwareAccelerated();
     }
 
     private boolean canDrawBlur() {
@@ -404,7 +406,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         mShowGoogleSearchActions = Utilities.showQSB(context)
                 || (LauncherPrefs.COMPACT_SEARCH_BAR.get(context)
                         && LauncherPrefs.DOCK_SEARCH.get(context) && mHasGoogleApp);
-        boolean themed = ThemeManager.INSTANCE.get(context).isMonoThemeEnabled();
+        boolean themed = IconSurface.DRAWER.isThemed(context);
         Drawable start = context.getDrawable(mShowGoogleSearchActions
                 ? (themed ? R.drawable.ic_allapps_g_themed : R.drawable.ic_allapps_g_color)
                 : R.drawable.ic_allapps_search_color);

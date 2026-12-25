@@ -71,10 +71,12 @@ import com.android.launcher3.LauncherState;
 import com.android.launcher3.OnAlarmListener;
 import com.android.launcher3.R;
 import com.android.launcher3.Reorderable;
+import com.android.launcher3.ShortcutAndWidgetContainer;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.Workspace;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.dot.FolderDotInfo;
 import com.android.launcher3.dragndrop.BaseItemDragListener;
 import com.android.launcher3.dragndrop.DragLayer;
@@ -189,6 +191,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private FolderPreviewLayout.ItemPlacement mPressedPreviewItem;
 
     private ValueAnimator mPressScaleAnimator;
+    @Nullable
+    private FolderJellyAnimator mJellyAnimator;
+    @Nullable
+    private RectF mJellyPivotBounds;
 
     private int mDefaultLabelPaddingTop = -1;
     private int mDefaultLabelPaddingBottom = -1;
@@ -570,6 +576,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 finalScale *= containerScale;
             }
 
+            animateView.setDropIcon(getIconSurface(),
+                    () -> mPreviewItemManager.getLoadedIcon(item));
             dragLayer.animateView(animateView, to, target.alpha,
                     finalScale, finalScale, DROP_IN_ANIMATION_DURATION,
                     Interpolators.DECELERATE_2,
@@ -751,6 +759,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         @Nullable
         private ItemInfo mPreviewItem;
         private boolean mIsAppCloseSource;
+        @Nullable
+        private ItemInfo mLandingItem;
 
         PreviewItemLaunchSource(Context context) {
             super(context);
@@ -760,6 +770,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             setImportantForAccessibility(
                     IMPORTANT_FOR_ACCESSIBILITY_NO);
             setVisibility(INVISIBLE);
+        }
+
+        @NonNull
+        @Override
+        public IconSurface getIconSurface() {
+            return FolderIcon.this.getIconSurface();
         }
 
         void prepare(ItemInfo item, RectF bounds, boolean hidePreviewItem) {
@@ -827,6 +843,25 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         void prepareForAppClose(ItemInfo item, RectF bounds, boolean hidePreviewItem) {
             prepare(item, bounds, hidePreviewItem);
             mIsAppCloseSource = true;
+            mLandingItem = hidePreviewItem ? item : null;
+        }
+
+        @Override
+        public boolean supportsLandingImpact() {
+            return mLandingItem != null && mPreviewItemManager.hasPreviewItem(mLandingItem)
+                    && FolderIcon.this.getParent() instanceof ShortcutAndWidgetContainer container
+                    && container.supportsLandingImpact();
+        }
+
+        @Override
+        public void playLandingImpact(float dx, float dy, float speedPxPerMs,
+                float durationScale) {
+            if (supportsLandingImpact() && canLaunchPreviewItems()
+                    && FolderIcon.this.isShown() && !FolderIcon.this.isPressed()) {
+                mPreviewItemManager.playLandingImpact(
+                        mLandingItem, dx, dy, speedPxPerMs, durationScale);
+            }
+            mLandingItem = null;
         }
     }
 
@@ -1128,7 +1163,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     private boolean isPreviewBlurAvailable() {
         return mPreviewBlurEnabled && mCrossWindowBlurEnabled && isHardwareAccelerated()
-                && (getFolderBlurRadius() > 0 || mPreviewBlur.isTintOverrideEnabled());
+                && (getFolderBlurRadius() > 0 || mPreviewBlur.isTintOverrideEnabled()
+                        || mPreviewBlur.isLiquidGlassActive());
     }
 
     private void updatePreviewBlurPreferences() {
@@ -1339,7 +1375,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         int saveCount = canvas.save();
         canvas.clipPath(mThumbnailClipPath);
         if (mCoverColors == null) {
-            mCoverColors = FolderCover.Colors.resolve(getContext());
+            mCoverColors = FolderCover.Colors.resolve(getContext(), getIconSurface());
         }
         int folderColor = cover.getUseFolderBackground() && canvas.isHardwareAccelerated()
                 && mPreviewBlurDrawn
@@ -1352,7 +1388,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         if (!mForceHideDot && ((mDotInfo != null && mDotInfo.hasDot()) || mDotScale > 0)) {
             Rect iconBounds = mDotParams.iconBounds;
             // FolderIcon draws the icon to be top-aligned (with padding) & horizontally-centered
-            int iconSize = mActivity.getDeviceProfile().getWorkspaceIconProfile().getIconSizePx();
+            DeviceProfile dp = mActivity.getDeviceProfile();
+            int iconSize = isInHotseat()
+                    ? dp.getHotseatIconSizePx()
+                    : dp.getWorkspaceIconProfile().getIconSizePx();
             iconBounds.left = (getWidth() - iconSize) / 2;
             iconBounds.right = iconBounds.left + iconSize;
             iconBounds.top = getPaddingTop();
@@ -1382,7 +1421,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         boolean shouldCenterIcon = mActivity.getDeviceProfile().getWorkspaceIconProfile()
                 .getIconCenterVertically();
         if (shouldCenterIcon || !shouldShowLabel) {
-            int iconSize = mActivity.getDeviceProfile().getWorkspaceIconProfile().getIconSizePx();
+            DeviceProfile dp = mActivity.getDeviceProfile();
+            int iconSize = isInHotseat()
+                    ? dp.getHotseatIconSizePx()
+                    : dp.getWorkspaceIconProfile().getIconSizePx();
             int cellHeightPx = shouldShowLabel
                     ? mActivity.getDeviceProfile().getWorkspaceIconProfile().getCellHeightPx()
                     : iconSize;
@@ -1523,6 +1565,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         switch (action) {
             case MotionEvent.ACTION_DOWN:
                 mPressedPreviewItem = null;
+                mPreviewItemManager.cancelLandingImpact();
 
                 if (shouldIgnoreTouchDown(event.getX(), event.getY())) {
                     return false;
@@ -1581,8 +1624,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         mLongPressHelper.cancelLongPress();
     }
 
-    private boolean isInHotseat() {
-        return mInfo.container == LauncherSettings.Favorites.CONTAINER_HOTSEAT;
+    boolean isInHotseat() {
+        return mInfo != null && mInfo.container == LauncherSettings.Favorites.CONTAINER_HOTSEAT;
     }
 
     public void clearLeaveBehindIfExists() {
@@ -1603,6 +1646,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         return mInfo != null && mInfo.container == ItemInfo.NO_ID;
     }
 
+    @NonNull
+    public IconSurface getIconSurface() {
+        return isInAppDrawer() ? IconSurface.DRAWER : IconSurface.HOME;
+    }
+
     public void onFolderClose(int currentPage) {
         mPreviewItemManager.onFolderClose(currentPage);
     }
@@ -1614,6 +1662,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     @Override
     public void setReorderBounceScale(float scale) {
+        if (mJellyAnimator != null) {
+            mJellyAnimator.cancel();
+        }
         mScaleForReorderBounce = scale;
         super.setScaleX(scale);
         super.setScaleY(scale);
@@ -1626,7 +1677,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     @Override
     public void setPressed(boolean pressed) {
+        boolean wasPressed = isPressed();
         super.setPressed(pressed);
+        if (pressed == wasPressed && mJellyAnimator != null && mJellyAnimator.isRunning()) {
+            return;
+        }
+        if (mJellyAnimator != null) {
+            mJellyAnimator.cancel();
+        }
         if (mPressScaleAnimator != null) {
             mPressScaleAnimator.cancel();
         }
@@ -1634,9 +1692,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         float targetScale = pressed ? 0.95f : 1.0f;
         float stiffness = pressed ? 400f : 200f;
         float damping = pressed ? 0.85f : 0.65f;
+        float startScale = (getScaleX() + getScaleY()) * 0.5f;
 
         ValueAnimator animator = new com.android.launcher3.anim.SpringAnimationBuilder(getContext())
-                .setStartValue(getScaleX())
+                .setStartValue(startScale)
                 .setEndValue(targetScale * mScaleForReorderBounce)
                 .setStiffness(stiffness)
                 .setDampingRatio(damping)
@@ -1645,6 +1704,65 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
         animator.start();
         mPressScaleAnimator = animator;
+    }
+
+    private FolderJellyAnimator getOrCreateJellyAnimator() {
+        if (mJellyAnimator == null) {
+            mJellyAnimator = new FolderJellyAnimator(this);
+        }
+        return mJellyAnimator;
+    }
+
+    void playCloseJelly(float travelDx, float travelDy) {
+        if (mPressScaleAnimator != null) {
+            mPressScaleAnimator.cancel();
+            mPressScaleAnimator = null;
+        }
+        RectF bounds = resolveJellyPivot();
+        float amplitude = isMultiSpanFolder()
+                ? FolderJellyAnimator.MULTI_SPAN_CLOSE_AMPLITUDE
+                : 1f;
+        getOrCreateJellyAnimator().playCloseJelly(
+                travelDx,
+                travelDy,
+                bounds.centerX(),
+                bounds.centerY(),
+                mScaleForReorderBounce,
+                amplitude);
+    }
+
+    void continueCloseJelly(@NonNull FolderJellyAnimator.HandoffState state) {
+        if (mPressScaleAnimator != null) {
+            mPressScaleAnimator.cancel();
+            mPressScaleAnimator = null;
+        }
+        RectF bounds = resolveJellyPivot();
+        getOrCreateJellyAnimator().continueCloseJelly(
+                state,
+                bounds.centerX(),
+                bounds.centerY(),
+                mScaleForReorderBounce);
+    }
+
+    void cancelJellyAndResetIfRunning() {
+        if (mJellyAnimator != null && mJellyAnimator.isRunning()) {
+            mJellyAnimator.reset(mScaleForReorderBounce);
+        }
+    }
+
+    private RectF resolveJellyPivot() {
+        if (mJellyPivotBounds == null) {
+            mJellyPivotBounds = new RectF();
+        }
+        mBackground.getScaledBounds(mJellyPivotBounds);
+        if (mJellyPivotBounds.isEmpty()) {
+            mPreviewItemManager.recomputePreviewDrawingParams();
+            mBackground.getScaledBounds(mJellyPivotBounds);
+        }
+        if (mJellyPivotBounds.isEmpty()) {
+            mJellyPivotBounds.set(0f, 0f, getWidth(), getHeight());
+        }
+        return mJellyPivotBounds;
     }
 
     @Override
@@ -1685,10 +1803,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
         LauncherPrefs.get(getContext()).removeListener(
                 mPreviewBlurPrefListener, LauncherPrefs.FOLDER_PREVIEW_BLUR);
+        if (mJellyAnimator != null) {
+            mJellyAnimator.reset(mScaleForReorderBounce);
+        }
         if (mPressScaleAnimator != null) {
             mPressScaleAnimator.cancel();
         }
         endThumbnailFade();
+        mPreviewItemManager.cancelLandingImpact();
         super.onDetachedFromWindow();
     }
 
@@ -1697,8 +1819,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             mPressScaleAnimator.cancel();
             mPressScaleAnimator = null;
         }
-        setScaleX(mScaleForReorderBounce);
-        setScaleY(mScaleForReorderBounce);
+        if (mJellyAnimator != null) {
+            mJellyAnimator.reset(mScaleForReorderBounce);
+        } else {
+            setScaleX(mScaleForReorderBounce);
+            setScaleY(mScaleForReorderBounce);
+        }
     }
 
     @Override

@@ -17,7 +17,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.icu.text.UnicodeSet
 import com.android.launcher3.R
-import com.android.launcher3.graphics.ThemeManager
+import com.android.launcher3.customization.IconSurface
 import com.android.launcher3.icons.ThemedIconSettings
 import kotlin.math.max
 import kotlin.math.min
@@ -41,8 +41,9 @@ class FolderCover private constructor(
             private val default = Colors(0xff29292d.toInt(), Color.WHITE)
 
             @JvmStatic
-            fun resolve(context: Context): Colors =
-                if (ThemeManager.INSTANCE[context].isIconThemeEnabled) {
+            @JvmOverloads
+            fun resolve(context: Context, surface: IconSurface = IconSurface.HOME): Colors =
+                if (surface.isThemed(context)) {
                     Colors(
                         ThemedIconSettings.getBackgroundColor(context),
                         ThemedIconSettings.getForegroundColor(context),

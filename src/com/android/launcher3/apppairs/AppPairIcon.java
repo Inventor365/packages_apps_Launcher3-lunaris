@@ -141,7 +141,9 @@ public class AppPairIcon extends FrameLayout implements DraggableView, Reorderab
         lp.topMargin = container == DISPLAY_FOLDER
                 ? grid.getFolderProfile().getChildIconSizePx()
                 + grid.getFolderProfile().getChildDrawablePaddingPx()
-                : grid.getWorkspaceIconProfile().getIconSizePx()
+                : (appPairInfo.isInHotseat()
+                        ? grid.getHotseatIconSizePx()
+                        : grid.getWorkspaceIconProfile().getIconSizePx())
                         + grid.getWorkspaceIconProfile().getIconDrawablePaddingPx();
         // For some reason, app icons have setIncludeFontPadding(false) inside folders, so we set it
         // here to match that.
@@ -274,6 +276,20 @@ public class AppPairIcon extends FrameLayout implements DraggableView, Reorderab
      */
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (mContainer != DISPLAY_FOLDER && mInfo != null && mIconGraphic != null) {
+            DeviceProfile grid = ActivityContext.lookupContext(getContext()).getDeviceProfile();
+            int expectedIconSize = mInfo.isInHotseat()
+                    ? grid.getHotseatIconSizePx()
+                    : grid.getWorkspaceIconProfile().getIconSizePx();
+            if (mIconGraphic.getIconSize() != expectedIconSize) {
+                mIconGraphic.init(this, mContainer);
+                FrameLayout.LayoutParams lp =
+                        (FrameLayout.LayoutParams) mAppPairName.getLayoutParams();
+                lp.topMargin = expectedIconSize
+                        + grid.getWorkspaceIconProfile().getIconDrawablePaddingPx();
+                mAppPairName.setLayoutParams(lp);
+            }
+        }
         if (mContainer == DISPLAY_FOLDER) {
             int height = MeasureSpec.getSize(heightMeasureSpec);
             ActivityContext activity = ActivityContext.lookupContext(getContext());

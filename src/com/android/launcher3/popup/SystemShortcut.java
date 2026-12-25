@@ -767,7 +767,8 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
     public static final Factory<Launcher> RESET_ICON_SIZE = (launcher, itemInfo, originalView) -> {
         if (!(itemInfo instanceof WorkspaceItemInfo workspaceItem)
                 || workspaceItem.container != LauncherSettings.Favorites.CONTAINER_DESKTOP
-                || workspaceItem.iconSizeDp == 0
+                || (workspaceItem.iconSizeDp == 0 && (workspaceItem.freeform == null
+                        || workspaceItem.freeform.getScale() == 1f))
                 || !(originalView instanceof BubbleTextView icon)) {
             return null;
         }
@@ -777,6 +778,9 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             public void onClick(View view) {
                 AbstractFloatingView.closeAllOpenViews(launcher);
                 workspaceItem.iconSizeDp = 0;
+                if (workspaceItem.freeform != null) {
+                    workspaceItem.freeform = workspaceItem.freeform.withScale(1f);
+                }
                 icon.applyWorkspaceIconSize();
                 launcher.getModelWriter().updateItemInDatabase(workspaceItem);
             }

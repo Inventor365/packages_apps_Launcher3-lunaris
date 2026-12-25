@@ -25,6 +25,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 
 import com.android.launcher3.R
+import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import com.google.android.material.card.MaterialCardView
 
 /** Lets the user pick the shape of the Rising tile widgets. */
@@ -68,7 +69,7 @@ class TileWidgetConfigActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_cancel).setOnClickListener { finish() }
         findViewById<Button>(R.id.btn_apply).setOnClickListener {
             confirmed = true
-            WidgetRefreshReceiver.refreshAll(this)
+            refreshWidgets()
             setResult(
                 Activity.RESULT_OK,
                 Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -85,9 +86,14 @@ class TileWidgetConfigActivity : AppCompatActivity() {
     override fun onDestroy() {
         if (isFinishing && !confirmed) {
             WidgetShapes.restoreShape(this, appWidgetId, originalShape)
-            WidgetRefreshReceiver.refreshAll(this)
+            refreshWidgets()
         }
         super.onDestroy()
+    }
+
+    private fun refreshWidgets() {
+        val appContext = applicationContext
+        UI_HELPER_EXECUTOR.execute { WidgetRefreshReceiver.refreshAll(appContext) }
     }
 
     /**
@@ -107,7 +113,7 @@ class TileWidgetConfigActivity : AppCompatActivity() {
         }
         if (apply) {
             WidgetShapes.setShape(this, appWidgetId, shape)
-            WidgetRefreshReceiver.refreshAll(this)
+            refreshWidgets()
         }
     }
 

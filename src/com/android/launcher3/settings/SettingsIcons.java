@@ -30,6 +30,8 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
 
+import java.util.Set;
+
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -37,6 +39,7 @@ import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
+import androidx.preference.TwoStatePreference;
 
 import com.android.launcher3.BuildConfig;
 import com.android.launcher3.Flags;
@@ -45,6 +48,7 @@ import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.icons.ThemedIconSettings;
 import com.android.launcher3.settings.preferences.ColorPreference;
 import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
@@ -60,9 +64,16 @@ import com.android.launcher3.util.SettingsCache;
  */
 public class SettingsIcons extends ComposeSettingsActivity {
 
+    private static final String NOTIFICATIONS_CATEGORY_KEY = "pref_icon_notifications_category";
     private static final String NOTIFICATION_DOTS_PREFERENCE_KEY = "pref_icon_badging";
+    private static final String NOTIFICATION_BADGE_COUNT_KEY = "pref_notification_badge_count";
+    private static final String NOTIFICATION_DOT_AVATAR_KEY = "pref_notification_dot_avatar";
+    private static final String NOTIFICATION_DOT_BLOCK_LIST_ENABLED_KEY =
+            "pref_notification_dot_block_list_enabled";
+    private static final String NOTIFICATION_DOT_BLOCK_LIST_KEY = "pref_notification_dot_block_list";
     private static final String ICON_SHAPE_PREFERENCE_KEY = "pref_icon_shape";
     private static final String FOLDER_SHAPE_PREFERENCE_KEY = "pref_folder_shape";
+    private static final String HOME_THEMED_ICONS_PREFERENCE_KEY = "pref_home_themed_icons";
 
     public static final String EXTRA_FRAGMENT_ARGS = ":settings:fragment_args";
 
@@ -206,6 +217,7 @@ public class SettingsIcons extends ComposeSettingsActivity {
             }
             switch (key) {
                 case IconDatabase.KEY_ICON_PACK:
+                case IconDatabase.KEY_DRAWER_ICON_PACK:
                     updatePreferences();
                     break;
             }
@@ -217,10 +229,26 @@ public class SettingsIcons extends ComposeSettingsActivity {
          */
         protected boolean initPreference(Preference preference) {
             switch (preference.getKey()) {
+                case NOTIFICATIONS_CATEGORY_KEY:
                 case NOTIFICATION_DOTS_PREFERENCE_KEY:
+                case NOTIFICATION_BADGE_COUNT_KEY:
+                case NOTIFICATION_DOT_AVATAR_KEY:
+                case NOTIFICATION_DOT_BLOCK_LIST_ENABLED_KEY:
                     return BuildConfig.NOTIFICATION_DOTS_ENABLED;
+                case NOTIFICATION_DOT_BLOCK_LIST_KEY:
+                    if (!BuildConfig.NOTIFICATION_DOTS_ENABLED) {
+                        return false;
+                    }
+                    setupNotificationDotBlocklistPreference(preference);
+                    return true;
                 case IconDatabase.KEY_ICON_PACK:
-                    setupIconPackPreference(preference);
+                    setupIconPackPreference(preference, IconSurface.HOME);
+                    return true;
+                case IconDatabase.KEY_DRAWER_ICON_PACK:
+                    setupIconPackPreference(preference, IconSurface.DRAWER);
+                    return true;
+                case HOME_THEMED_ICONS_PREFERENCE_KEY:
+                    setupHomeThemedIconsPreference((TwoStatePreference) preference);
                     return true;
                 case ICON_SHAPE_PREFERENCE_KEY:
                     setupShapePreference(preference, ShapeTarget.ICON);
@@ -284,11 +312,38 @@ public class SettingsIcons extends ComposeSettingsActivity {
             }
         }
 
-        private void setupIconPackPreference(Preference preference) {
-            final String pkgLabel = IconDatabase.getGlobalLabel(getContext());
-            preference.setSummary(pkgLabel);
+        private void setupIconPackPreference(Preference preference, IconSurface surface) {
+            preference.setSummary(surface == IconSurface.DRAWER
+                    ? IconDatabase.getDrawerLabel(getContext())
+                    : IconDatabase.getGlobalLabel(getContext()));
             preference.setOnPreferenceClickListener(p -> {
-                startActivity(new Intent(getContext(), IconPackSettingsActivity.class));
+                startActivity(IconPackSettingsActivity.createIntent(getContext(), surface));
+                return true;
+            });
+        }
+
+        private void setupHomeThemedIconsPreference(TwoStatePreference preference) {
+            ThemeManager themeManager = ThemeManager.INSTANCE.get(getContext());
+            preference.setChecked(themeManager.isIconThemeEnabled());
+            preference.setOnPreferenceChangeListener((p, newValue) -> {
+                themeManager.setMonoThemeEnabled((Boolean) newValue);
+                return true;
+            });
+        }
+
+        private void setupNotificationDotBlocklistPreference(Preference preference) {
+            Context context = getContext();
+            if (context == null) {
+                return;
+            }
+            Set<String> blocked = LauncherPrefs.getPrefs(context)
+                    .getStringSet(LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY, null);
+            int count = blocked == null ? 0 : blocked.size();
+            preference.setSummary(count == 0
+                    ? context.getString(R.string.notification_dot_block_list_apps_summary)
+                    : context.getString(R.string.notification_dot_block_list_apps_count, count));
+            preference.setOnPreferenceClickListener(p -> {
+                startActivity(new Intent(context, NotificationDotBlocklistActivity.class));
                 return true;
             });
         }
@@ -296,7 +351,10 @@ public class SettingsIcons extends ComposeSettingsActivity {
         private void setupShapePreference(Preference preference, ShapeTarget target) {
             Context context = getContext();
             boolean blockedByIconPack = target == ShapeTarget.ICON
-                    && !IconDatabase.VALUE_DEFAULT.equals(IconDatabase.getGlobal(context))
+                    && !IconDatabase.VALUE_DEFAULT.equals(
+                            IconDatabase.getPack(context, IconSurface.HOME))
+                    && !IconDatabase.VALUE_DEFAULT.equals(
+                            IconDatabase.getPack(context, IconSurface.DRAWER))
                     && !LauncherPrefs.get(context).get(ThemeManager.PREF_RESHAPE_PACK_ICONS);
             preference.setEnabled(!blockedByIconPack);
             preference.setSummary(blockedByIconPack
@@ -309,7 +367,7 @@ public class SettingsIcons extends ComposeSettingsActivity {
         }
 
         private void setupThemedIconsSwitch(Preference preference) {
-            ((androidx.preference.TwoStatePreference) preference)
+            ((TwoStatePreference) preference)
                     .setChecked(ThemedIconSettings.isThemedIconsEnabled(getContext()));
             preference.setOnPreferenceChangeListener((p, newValue) -> {
                 Settings.Secure.putInt(getContext().getContentResolver(),

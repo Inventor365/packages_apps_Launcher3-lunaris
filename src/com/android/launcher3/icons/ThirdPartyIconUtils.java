@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.drawable.Drawable;
 
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.icons.calendar.DynamicCalendar;
 import com.android.launcher3.icons.clock.CustomClock;
 import com.android.launcher3.icons.clock.DynamicClock;
@@ -12,17 +13,18 @@ import com.android.launcher3.icons.pack.IconResolver;
 import com.android.launcher3.util.ComponentKey;
 
 class ThirdPartyIconUtils {
-    static Drawable getByKey(Context context, ComponentKey key, int iconDpi,
+    static Drawable getByKey(Context context, ComponentKey key, IconSurface surface, int iconDpi,
                              IconResolver.DefaultDrawableProvider fallback) {
         IconPackManager manager = IconPackManager.get(context);
-        IconResolver resolver = manager.resolve(key);
+        IconResolver resolver = manager.resolve(key, surface);
         Drawable icon = resolver == null
                 ? null
                 : resolver.getIcon(iconDpi, fallback);
 
         // Icon pack clocks go first.
         if (icon != null && resolver.isClock()) {
-            return manager.applyThemedColors(context, IconDatabase.getByComponent(context, key),
+            return manager.applyThemedColors(context,
+                    IconDatabase.getByComponent(context, key, surface),
                     CustomClock.getClock(context, icon, resolver.clockData()));
         }
 
@@ -37,6 +39,7 @@ class ThirdPartyIconUtils {
             return DynamicCalendar.load(context, key.componentName, iconDpi);
         }
 
-        return manager.applyThemedColors(context, IconDatabase.getByComponent(context, key), icon);
+        return manager.applyThemedColors(context,
+                IconDatabase.getByComponent(context, key, surface), icon);
     }
 }

@@ -46,6 +46,7 @@ import com.android.launcher3.LauncherPrefChangeListener
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.customization.IconDatabase
+import com.android.launcher3.customization.IconSurface
 import com.android.launcher3.graphics.ShapeDelegate
 import com.android.launcher3.graphics.ShapeDelegate.Companion.pickBestShape
 import com.android.launcher3.graphics.ThemeManager
@@ -54,6 +55,7 @@ import com.android.launcher3.icons.BitmapInfo.Companion.FLAG_THEMED
 import com.android.launcher3.icons.GraphicsUtils
 import com.android.launcher3.icons.cache.CacheLookupFlag.Companion.DEFAULT_LOOKUP_FLAG
 import com.android.launcher3.model.data.AppInfo
+import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.settings.preferences.PreviewWallpaper
 import com.android.launcher3.shapes.*
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
@@ -84,7 +86,11 @@ internal fun shapeRevision(): Int {
         val prefs = LauncherPrefs.get(context)
         var active = true
         val listener = LauncherPrefChangeListener { key ->
-            if (items.any { it.sharedPrefKey == key } || key == IconDatabase.KEY_ICON_PACK) {
+            if (
+                items.any { it.sharedPrefKey == key } ||
+                    key == IconDatabase.KEY_ICON_PACK ||
+                    key == IconDatabase.KEY_DRAWER_ICON_PACK
+            ) {
                 MAIN_EXECUTOR.execute { if (active) revision++ }
             }
         }
@@ -413,7 +419,7 @@ private fun IconShapeAppPreview(path: String?, target: ShapeTarget) {
     val context = LocalContext.current
     val revision = shapeRevision()
     val apps by
-        produceState<List<AppInfo>>(emptyList(), context, revision) {
+        produceState<List<ItemInfoWithIcon>>(emptyList(), context, revision) {
             value = loadPreviewApps(context.applicationContext)
         }
     val theme = ThemeManager.INSTANCE.get(context)
@@ -551,7 +557,11 @@ private fun IconShapeAppPreview(path: String?, target: ShapeTarget) {
 }
 
 /** The icon cache expects its model executor; keep package and bitmap work off the UI thread. */
-internal suspend fun loadPreviewApps(context: Context, count: Int = 20): List<AppInfo> =
+internal suspend fun loadPreviewApps(
+    context: Context,
+    count: Int = 20,
+    surface: IconSurface = IconSurface.HOME,
+): List<ItemInfoWithIcon> =
     suspendCancellableCoroutine { continuation ->
         MODEL_EXECUTOR.execute {
             val apps =
@@ -561,9 +571,7 @@ internal suspend fun loadPreviewApps(context: Context, count: Int = 20): List<Ap
                         val cache = LauncherAppState.getInstance(context).iconCache
                         val flag =
                             DEFAULT_LOOKUP_FLAG.withUseLowRes(false)
-                                .withThemeIcon(
-                                    ThemeManager.INSTANCE.get(context).isIconThemeEnabled
-                                )
+                                .withThemeIcon(surface.isThemed(context))
                         launcherApps
                             ?.getActivityList(null, user)
                             .orEmpty()
@@ -571,9 +579,12 @@ internal suspend fun loadPreviewApps(context: Context, count: Int = 20): List<Ap
                             .sortedBy { it.label.toString().lowercase() }
                             .take(count)
                             .map { activity ->
-                                AppInfo(context, activity, user).also {
-                                    cache.getTitleAndIcon(it, activity, flag)
-                                }
+                                val app = AppInfo(context, activity, user)
+                                val item: ItemInfoWithIcon =
+                                    if (surface == IconSurface.DRAWER) app
+                                    else app.makeWorkspaceItem(context)
+                                cache.getTitleAndIcon(item, activity, flag)
+                                item
                             }
                     }
                     .onFailure { Log.w("IconShapePreview", "Unable to load preview icons", it) }

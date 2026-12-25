@@ -18,10 +18,10 @@
         android:id="@+id/batch_edit_panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/batch_edit_panel_background"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="8dp"
-        android:elevation="8dp"
+        android:padding="12dp"
+        android:elevation="3dp"
         android:clickable="true">
 
         <LinearLayout
@@ -32,73 +32,223 @@
                 android:id="@+id/batch_edit_count"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:accessibilityLiveRegion="polite"
                 android:text="@string/batch_edit_select_apps"
+                android:fontFamily="variable-title-medium-emphasized"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="?attr/popupTextColor"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:textColor="@color/materialColorOnSurface"
+                android:textSize="18sp" />
+            <ImageButton
+                android:id="@+id/batch_edit_fullscreen"
+                style="@style/BatchEditIconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/batch_edit_fullscreen"
+                android:src="@drawable/ic_batch_edit_fullscreen"
+                android:tooltipText="@string/batch_edit_fullscreen" />
             <Button
                 android:id="@+id/batch_edit_done"
-                style="?android:attr/borderlessButtonStyle"
+                style="@style/BatchEditButton.Filled"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
+                android:layout_marginStart="8dp"
                 android:text="@string/batch_edit_done" />
         </LinearLayout>
 
-        <TextView
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/batch_edit_hint"
-            android:textColor="?attr/popupTextColor"
-            android:textSize="12sp" />
+            android:layout_marginTop="8dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
+            <LinearLayout
+                android:id="@+id/batch_edit_actions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="4dp"
+                    android:fontFamily="variable-body-small"
+                    android:text="@string/batch_edit_hint"
+                    android:textColor="@color/materialColorOnSurfaceVariant"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false">
+                    <Button
+                        android:id="@+id/batch_edit_move"
+                        style="@style/BatchEditTile"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:drawableTop="@drawable/ic_batch_edit_move"
+                        android:text="@string/batch_edit_move_here" />
+                    <Button
+                        android:id="@+id/batch_edit_folders"
+                        style="@style/BatchEditTile"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:drawableTop="@drawable/ic_batch_edit_folder"
+                        android:text="@string/batch_edit_folders" />
+                    <Button
+                        android:id="@+id/batch_edit_new_page"
+                        style="@style/BatchEditTile"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:drawableTop="@drawable/ic_batch_edit_new_page"
+                        android:text="@string/batch_edit_new_page" />
+                    <Button
+                        android:id="@+id/batch_edit_freeform"
+                        style="@style/BatchEditTile"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:drawableTop="@drawable/ic_batch_edit_freeform"
+                        android:text="@string/batch_edit_freeform" />
+                    <Button
+                        android:id="@+id/batch_edit_remove"
+                        style="@style/BatchEditTile.Error"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:drawableTop="@drawable/ic_batch_edit_remove"
+                        android:text="@string/batch_edit_remove" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/batch_edit_freeform_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:orientation="vertical"
+                android:visibility="invisible">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+                    <ImageButton
+                        android:id="@+id/batch_edit_freeform_back"
+                        style="@style/BatchEditIconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/freeform_back"
+                        android:src="@drawable/ic_batch_edit_back"
+                        android:tooltipText="@string/freeform_back" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/batch_edit_freeform_switch"
+                        style="@style/BatchEditSwitch"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:fontFamily="variable-title-medium"
+                        android:minHeight="48dp"
+                        android:text="@string/freeform_layout_title"
+                        android:textColor="@color/materialColorOnSurface"
+                        android:textSize="16sp"
+                        android:theme="@style/Theme.Material3.DynamicColors.DayNight" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:id="@+id/batch_edit_freeform_size_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:fontFamily="variable-label-medium"
+                        android:minWidth="72dp"
+                        android:maxLines="1"
+                        android:textColor="@color/materialColorOnSurfaceVariant"
+                        android:textSize="12sp" />
+                    <SeekBar
+                        android:id="@+id/batch_edit_freeform_size"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:contentDescription="@string/freeform_size"
+                        android:maxHeight="16dp"
+                        android:minHeight="16dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:progressDrawable="@drawable/batch_edit_slider_track"
+                        android:splitTrack="false"
+                        android:thumb="@drawable/batch_edit_slider_thumb" />
+                    <Button
+                        android:id="@+id/batch_edit_freeform_reset"
+                        style="@style/BatchEditButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="@string/freeform_reset" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/batch_edit_fullscreen_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/batch_edit_panel_background"
+        android:gravity="center_vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="8dp"
+        android:paddingVertical="8dp"
+        android:elevation="3dp"
+        android:clickable="true"
+        android:visibility="gone">
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/batch_edit_fullscreen_freeform_switch"
+            style="@style/BatchEditSwitch"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical">
-            <Button
-                android:id="@+id/batch_edit_move"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="4dp"
-                android:layout_weight="1"
-                android:text="@string/batch_edit_move_here" />
-            <Button
-                android:id="@+id/batch_edit_folders"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="4dp"
-                android:layout_weight="1"
-                android:text="@string/batch_edit_folders" />
-            <Button
-                android:id="@+id/batch_edit_new_page"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="4dp"
-                android:layout_weight="1"
-                android:text="@string/batch_edit_new_page" />
-            <Button
-                android:id="@+id/batch_edit_remove"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="4dp"
-                android:layout_weight="1"
-                android:text="@string/batch_edit_remove" />
-        </LinearLayout>
+            android:fontFamily="variable-label-large"
+            android:minHeight="48dp"
+            android:text="@string/batch_edit_freeform"
+            android:textColor="@color/materialColorOnSurface"
+            android:textSize="14sp"
+            android:theme="@style/Theme.Material3.DynamicColors.DayNight" />
+        <ImageButton
+            android:id="@+id/batch_edit_fullscreen_exit"
+            style="@style/BatchEditIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="16dp"
+            android:contentDescription="@string/batch_edit_fullscreen_exit"
+            android:src="@drawable/ic_batch_edit_fullscreen_exit"
+            android:tooltipText="@string/batch_edit_fullscreen_exit" />
+        <Button
+            android:id="@+id/batch_edit_fullscreen_done"
+            style="@style/BatchEditButton.Filled"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:text="@string/batch_edit_done" />
     </LinearLayout>
 </LinearLayout>

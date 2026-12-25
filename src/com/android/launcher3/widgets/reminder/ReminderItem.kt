@@ -19,6 +19,9 @@ import android.content.Context
 import android.text.format.DateFormat
 import com.android.launcher3.R
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -39,17 +42,16 @@ data class ReminderItem(
         } else {
             if (hasNonZeroSeconds) "h:mm:ss a" else "h:mm a"
         }
-        val formattedTime = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(triggerAtMillis))
+        val locale = Locale.getDefault()
+        val triggerDate = Date(triggerAtMillis)
+        val formattedTime = SimpleDateFormat(pattern, locale).format(triggerDate)
 
-        val today = Calendar.getInstance().apply { timeInMillis = nowMillis }
-        val isTomorrow = cal.get(Calendar.YEAR) > today.get(Calendar.YEAR) ||
-            (cal.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
-                cal.get(Calendar.DAY_OF_YEAR) > today.get(Calendar.DAY_OF_YEAR))
-        return if (isTomorrow) {
-            context.getString(R.string.reminder_time_tomorrow, formattedTime)
-        } else {
-            formattedTime
-        }
+        val daysAway = daysBetween(nowMillis, triggerAtMillis)
+        if (daysAway <= 0L) return formattedTime
+        if (daysAway == 1L) return context.getString(R.string.reminder_time_tomorrow, formattedTime)
+        val datePattern =
+            if (daysAway < 7L) "EEE" else DateFormat.getBestDateTimePattern(locale, "MMMd")
+        return "${SimpleDateFormat(datePattern, locale).format(triggerDate)} $formattedTime"
     }
 
     fun formatCountdown(context: Context, nowMillis: Long = System.currentTimeMillis()): String {
@@ -65,6 +67,14 @@ data class ReminderItem(
             else -> "${seconds}s"
         }
         return context.getString(R.string.reminder_countdown_in, duration)
+    }
+
+    private fun daysBetween(fromMillis: Long, toMillis: Long): Long {
+        val zone = ZoneId.systemDefault()
+        return ChronoUnit.DAYS.between(
+            Instant.ofEpochMilli(fromMillis).atZone(zone).toLocalDate(),
+            Instant.ofEpochMilli(toMillis).atZone(zone).toLocalDate(),
+        )
     }
 }
 

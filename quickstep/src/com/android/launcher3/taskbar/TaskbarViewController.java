@@ -1090,7 +1090,7 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
             DeviceProfile launcherDp, DeviceProfile taskbarDp, int hotseatNavBarTranslationX,
             Interpolator interpolator) {
         boolean isToHome = mControllers.uiController.isIconAlignedWithHotseat();
-        float scaleUp = ((float) launcherDp.getWorkspaceIconProfile().getIconSizePx())
+        float scaleUp = ((float) launcherDp.getHotseatIconSizePx())
                 / taskbarDp.getTaskbarProfile().getIconSize();
         int borderSpacing = launcherDp.hotseatBorderSpace;
         Rect hotseatPadding = launcherDp.getHotseatLayoutPadding(mActivity);

@@ -182,6 +182,7 @@ import com.android.launcher3.taskbar.bubbles.BubbleActivityStarter;
 import com.android.launcher3.taskbar.bubbles.BubbleBarController;
 import com.android.launcher3.testing.TestLogging;
 import com.android.launcher3.testing.shared.TestProtocol;
+import com.android.launcher3.touch.FreeformTwistTouchController;
 import com.android.launcher3.uioverrides.states.QuickstepAtomicAnimationFactory;
 import com.android.launcher3.uioverrides.touchcontrollers.NavBarToHomeTouchController;
 import com.android.launcher3.uioverrides.touchcontrollers.NoButtonNavbarToOverviewTouchController;
@@ -284,6 +285,7 @@ import java.util.stream.Stream;
 
 public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         SystemShortcut.BubbleActivityStarter, AllAppsStore.OnUpdateListener {
+    private static final float FOLDER_WALLPAPER_DEPTH = 0.3f;
     private static final boolean TRACE_LAYOUTS =
             SystemProperties.getBoolean("persist.debug.trace_layouts", false);
     private static final String TRACE_RELAYOUT_CLASS =
@@ -410,10 +412,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         ViewStub actionsStub = findViewById(R.id.overview_actions_view_stub);
         if (actionsStub != null) {
-            actionsStub.setLayoutResource(
-                    LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(this)
-                            ? R.layout.overview_actions_container
-                            : R.layout.overview_actions_container_legacy);
+            actionsStub.setLayoutResource(OverviewActionsView.getLayoutRes(this));
             actionsStub.inflate();
         }
         mActionsView = findViewById(R.id.overview_actions_view);
@@ -916,6 +915,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         ArrayList<TouchController> list = new ArrayList<>();
         list.add(getDragController());
+        list.add(new FreeformTwistTouchController(this));
         BiConsumer<AnimatorSet, Long> splitAnimator = (animatorSet, duration) ->
                 animatorSet.play(mSplitSelectStateController.getSplitAnimationController()
                         .createPlaceholderDismissAnim(this, LAUNCHER_SPLIT_SELECTION_EXIT_HOME,
@@ -1214,6 +1214,12 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
                     progress, 0f, 1f, 0f,
                     getDeviceProfile().getBottomSheetProfile().getBottomSheetDepth(), EMPHASIZED));
         }
+    }
+
+    @Override
+    protected void onFolderTransition(float progress) {
+        super.onFolderTransition(progress);
+        getDepthController().setFolderDepth(progress * FOLDER_WALLPAPER_DEPTH);
     }
 
     @Override

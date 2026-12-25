@@ -319,6 +319,10 @@ public class AllAppsList {
                 if (lai == null) {
                     // Remove any component which is no longer in the list
                     mIconCache.remove(cn, user);
+                    IconCache drawerCache = mIconCache.getDrawerCache();
+                    if (drawerCache != null) {
+                        drawerCache.remove(cn, user);
+                    }
                     outRemovedComponents.add(cn);
                     iterator.remove();
                     data.remove(appInfo);

@@ -93,6 +93,7 @@ import androidx.annotation.WorkerThread;
 import androidx.core.graphics.ColorUtils;
 
 import com.android.launcher3.R;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.deviceprofile.DeviceProperties;
 import com.android.launcher3.dragndrop.FolderAdaptiveIcon;
 import com.android.launcher3.graphics.ThemeManager;
@@ -264,7 +265,7 @@ public final class Utilities {
             }
 
             if (!ignoreTransform) {
-                v.getMatrix().mapPoints(coord);
+                getUprightMatrix(v).mapPoints(coord);
             }
             offsetPoints(coord, v.getLeft(), v.getTop());
             scale *= v.getScaleX();
@@ -272,6 +273,17 @@ public final class Utilities {
             v = v.getParent() instanceof View ? (View) v.getParent() : null;
         }
         return scale;
+    }
+
+    private static Matrix getUprightMatrix(View v) {
+        float rotation = v.getRotation();
+        if (rotation == 0f || !(v.getParent() instanceof ShortcutAndWidgetContainer)) {
+            return v.getMatrix();
+        }
+        Matrix matrix = new Matrix(v.getMatrix());
+        matrix.postRotate(-rotation, v.getPivotX() + v.getTranslationX(),
+                v.getPivotY() + v.getTranslationY());
+        return matrix;
     }
 
     /**
@@ -733,7 +745,10 @@ public final class Utilities {
             if (info instanceof ItemInfoWithIcon && info.container == CONTAINER_PRIVATESPACE) {
                 mainIcon = ((ItemInfoWithIcon) info).bitmap.getBadgeDrawable(context, useTheme);
             } else {
-                mainIcon = appState.getIconCache().getFullResIcon(activityInfo.getActivityInfo());
+                mainIcon = appState.getIconCache().getFullResIcon(
+                        activityInfo.getActivityInfo(),
+                        info instanceof ItemInfoWithIcon iiwi
+                                ? iiwi.iconSurface : IconSurface.HOME);
             }
         } else if (info.itemType == LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT) {
             List<ShortcutInfo> siList = ShortcutKey.fromItemInfo(info)

@@ -24,7 +24,6 @@ import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.EXIT_INDE
 import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
 import static com.android.launcher3.folder.FolderIcon.DROP_IN_ANIMATION_DURATION;
 import static com.android.launcher3.graphics.PreloadIconDelegate.newPendingIcon;
-import static com.android.launcher3.icons.BitmapInfo.FLAG_THEMED;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -33,6 +32,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PointF;
@@ -50,18 +50,21 @@ import androidx.core.graphics.ColorUtils;
 
 import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.DeviceProfile;
+import com.android.launcher3.IconLandingImpact;
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.apppairs.AppPairIconDrawingParams;
 import com.android.launcher3.apppairs.AppPairIconGraphic;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.model.data.AppPairInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.icons.FastBitmapDrawable;
 import com.android.launcher3.views.ActivityContext;
 
 import java.util.ArrayList;
@@ -120,6 +123,7 @@ public class PreviewItemManager {
     private float mCurrentPageItemsTransX = 0;
     private float mPageSlideDistance;
     private boolean mShouldSlideInFirstPage;
+    @Nullable private IconLandingImpact<PreviewItemDrawingParams> mLandingImpact;
 
     static final int INITIAL_ITEM_ANIMATION_DURATION = 350;
     private static final int FINAL_ITEM_ANIMATION_DURATION = 200;
@@ -504,6 +508,21 @@ public class PreviewItemManager {
         return null;
     }
 
+    @Nullable
+    FastBitmapDrawable getLoadedIcon(ItemInfo item) {
+        if (!(item instanceof ItemInfoWithIcon info)
+                || !IconSurface.forItem(info).isIconLoadedFor(mContext, info)) {
+            return null;
+        }
+        for (PreviewItemDrawingParams params : mFirstPageParams) {
+            if (params.item == item && params.drawable instanceof FastBitmapDrawable icon
+                    && icon.isSameInfo(info.bitmap)) {
+                return icon;
+            }
+        }
+        return null;
+    }
+
     void setWorkspacePreviewItemHidden(ItemInfo item, boolean hidden) {
         for (PreviewItemDrawingParams params : mFirstPageParams) {
             if (params.item == item) {
@@ -512,6 +531,68 @@ public class PreviewItemManager {
                 return;
             }
         }
+    }
+
+    @Nullable
+    private PreviewItemDrawingParams findFirstPageParams(ItemInfo item) {
+        for (PreviewItemDrawingParams params : mFirstPageParams) {
+            if (params.item == item) return params;
+        }
+        return null;
+    }
+
+    boolean hasPreviewItem(ItemInfo item) {
+        return findFirstPageParams(item) != null;
+    }
+
+    void playLandingImpact(ItemInfo item, float dx, float dy, float speedPxPerMs,
+            float durationScale) {
+        cancelLandingImpact();
+        PreviewItemDrawingParams target = findFirstPageParams(item);
+        if (target == null || target.hidden) return;
+        float targetSize = mIntrinsicIconSize * target.scale;
+        if (targetSize <= 0f) return;
+        if (mLandingImpact == null) {
+            mLandingImpact = new IconLandingImpact<>(this::setLandingMatrix);
+        }
+
+        float half = targetSize / 2f;
+        PreviewBackground bg = mIcon.getFolderBackground();
+        float homeIconSize = mIcon.mActivity.getDeviceProfile()
+                .getWorkspaceIconProfile().getIconSizePx();
+        mLandingImpact.prepare(target, bg.getPreviewLeft() + target.transX + half,
+                bg.getPreviewTop() + target.transY + half, dx, dy, speedPxPerMs,
+                mContext.getResources().getDisplayMetrics().density,
+                Math.min(1f, targetSize / homeIconSize));
+
+        for (PreviewItemDrawingParams params : mFirstPageParams) {
+            if (params == target || params.hidden) continue;
+            float size = mIntrinsicIconSize * params.scale;
+            float x = params.transX + size / 2f - target.transX - half;
+            float y = params.transY + size / 2f - target.transY - half;
+            float reach = half + size / 2f;
+            float gapX = Math.max(0f, Math.abs(x) - reach);
+            float gapY = Math.max(0f, Math.abs(y) - reach);
+            if ((gapX == 0f && gapY == 0f) || Math.max(gapX, gapY) >= Math.min(size, targetSize)) {
+                continue;
+            }
+            mLandingImpact.addNeighbor(params, x, y, gapX > 0f && gapY > 0f);
+        }
+        mLandingImpact.start(durationScale);
+    }
+
+    void cancelLandingImpact() {
+        if (mLandingImpact != null) mLandingImpact.cancel();
+    }
+
+    private void setLandingMatrix(PreviewItemDrawingParams params, @Nullable Matrix matrix) {
+        if (matrix == null) {
+            params.landingMatrix = null;
+        } else {
+            if (params.landingMatrix == null) params.landingMatrix = new Matrix();
+            params.landingMatrix.set(matrix);
+        }
+        onParamsChanged();
     }
 
     PreviewItemDrawingParams computePreviewItemDrawingParams(int index, int curNumItems,
@@ -525,7 +606,10 @@ public class PreviewItemManager {
     }
 
     private PreviewItemDrawingParams getFinalIconParams(PreviewItemDrawingParams params) {
-        float iconSize = mIcon.mActivity.getDeviceProfile().getWorkspaceIconProfile().getIconSizePx();
+        DeviceProfile dp = mIcon.mActivity.getDeviceProfile();
+        float iconSize = mIcon.isInHotseat()
+                ? dp.getHotseatIconSizePx()
+                : dp.getWorkspaceIconProfile().getIconSizePx();
 
         final float scale = iconSize / mReferenceDrawable.getIntrinsicWidth();
         final float trans = (mIcon.mBackground.previewSize - iconSize) / 2;
@@ -635,6 +719,9 @@ public class PreviewItemManager {
         canvas.save();
         if (shouldClipPath) {
             canvas.clipPath(clipPath);
+        }
+        if (params.landingMatrix != null) {
+            canvas.concat(params.landingMatrix);
         }
         canvas.translate(offset.x + params.transX, offset.y + params.transY);
         canvas.scale(params.scale, params.scale);
@@ -1065,11 +1152,14 @@ public class PreviewItemManager {
 
     private void setDrawableInternal(
             PreviewItemDrawingParams p, ItemInfo item, boolean loadHighResIcon) {
+        int themeFlag = mIcon.getIconSurface().getThemeFlag(mContext);
+        boolean hasSurfaceIcon = !(item instanceof ItemInfoWithIcon iconInfo)
+                || IconSurface.forItem(iconInfo).isIconLoadedFor(mContext, iconInfo);
         if (item instanceof WorkspaceItemInfo wii) {
             if (wii.shouldShowPendingIcon()) {
-                p.drawable = newPendingIcon(wii, mContext, FLAG_THEMED);
+                p.drawable = newPendingIcon(wii, mContext, themeFlag);
             } else {
-                p.drawable = wii.newIcon(mContext, FLAG_THEMED);
+                p.drawable = wii.newIcon(mContext, themeFlag);
             }
             p.drawable.setBounds(0, 0, mIconSize, mIconSize);
         } else if (item instanceof AppPairInfo api) {
@@ -1078,8 +1168,7 @@ public class PreviewItemManager {
             p.drawable = AppPairIconGraphic.composeDrawable(api, appPairParams);
             p.drawable.setBounds(0, 0, mIconSize, mIconSize);
         } else if (item instanceof ItemInfoWithIcon withIcon) {
-            p.drawable = withIcon.newIcon(mContext,
-                    ThemeManager.INSTANCE.get(mContext).isIconThemeEnabled() ? FLAG_THEMED : 0);
+            p.drawable = withIcon.newIcon(mContext, themeFlag);
             p.drawable.setBounds(0, 0, mIconSize, mIconSize);
         }
 
@@ -1090,7 +1179,8 @@ public class PreviewItemManager {
 
         // Verify high res
         if (item instanceof ItemInfoWithIcon info
-                && info.getMatchingLookupFlag().isVisuallyLessThan(DESKTOP_ICON_FLAG)) {
+                && (info.getMatchingLookupFlag().isVisuallyLessThan(DESKTOP_ICON_FLAG)
+                || !hasSurfaceIcon)) {
             if (loadHighResIcon) {
                 LauncherAppState.getInstance(mContext).getIconCache().updateIconInBackground(
                         newInfo -> {

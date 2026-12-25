@@ -77,6 +77,19 @@ public class CellLayoutLayoutParams extends ViewGroup.MarginLayoutParams {
 
     public boolean dropped;
 
+    @ViewDebug.ExportedProperty
+    public boolean isFreeform;
+
+    public boolean isFreeformResizing;
+
+    public float freeformScale = 1f;
+
+    public float freeformRotation;
+
+    public int reportedWidgetWidth;
+
+    public int reportedWidgetHeight;
+
     public CellLayoutLayoutParams(Context c, AttributeSet attrs) {
         super(c, attrs);
         cellHSpan = 1;

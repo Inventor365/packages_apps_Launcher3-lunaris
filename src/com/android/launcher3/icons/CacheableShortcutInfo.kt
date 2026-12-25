@@ -116,7 +116,7 @@ object CacheableShortcutCachingLogic : CachingLogic<CacheableShortcutInfo> {
     override fun getApplicationInfo(info: CacheableShortcutInfo) = info.appInfo.getInfo()
 
     override fun loadIcon(context: Context, cache: BaseIconCache, info: CacheableShortcutInfo) =
-        LauncherIcons.obtain(context).use { li ->
+        cache.iconFactory.use { li ->
             CacheableShortcutInfo.getIcon(
                     context,
                     info.shortcutInfo,

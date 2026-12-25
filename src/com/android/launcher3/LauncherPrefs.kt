@@ -75,7 +75,10 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
 
     @Deprecated("Don't use shared preferences directly. Use other LauncherPref methods.")
     val backedUpPrefs: SharedPreferences
-        get() = migrateSearchBarBlurPreference(getSharedPrefs(GRID_NAME))
+        get() =
+            migrateDrawerThemedIconsPreference(
+                migrateSearchBarBlurPreference(getSharedPrefs(GRID_NAME))
+            )
 
     private fun migrateSearchBarBlurPreference(prefs: SharedPreferences): SharedPreferences {
         val legacyKey = "pref_compact_search_bar_blur"
@@ -85,6 +88,19 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
                 .putBoolean(key, prefs.getBoolean(legacyKey, true))
                 .remove(legacyKey)
                 .apply()
+        }
+        return prefs
+    }
+
+    private fun migrateDrawerThemedIconsPreference(prefs: SharedPreferences): SharedPreferences {
+        val legacyKey = "pref_allapps_icon_customization"
+        val key = DRAWER_THEMED_ICONS.sharedPrefKey
+        if (prefs.contains(legacyKey)) {
+            val editor = prefs.edit().remove(legacyKey)
+            if (!prefs.contains(key) && !prefs.getBoolean(legacyKey, true)) {
+                editor.putString(key, DRAWER_THEMED_ICONS_OFF)
+            }
+            editor.apply()
         }
         return prefs
     }
@@ -110,6 +126,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         val sp = getSharedPrefs(item)
         if (item == SEARCH_BAR_BLUR) {
             migrateSearchBarBlurPreference(sp)
+        } else if (item == DRAWER_THEMED_ICONS) {
+            migrateDrawerThemedIconsPreference(sp)
         }
         return when {
             item.type == String::class.java -> sp.getString(item.sharedPrefKey, default as? String)
@@ -279,14 +297,31 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val WORKSPACE_LOCK = backedUpItem("pref_workspace_lock", false)
         @JvmField val ALL_APPS_DARK_TEXT = backedUpItem("pref_all_apps_dark_text", false)
         @JvmField val ALL_APPS_SEARCH_PLACEMENT = backedUpItem("pref_allapps_search_placement", "top")
-        @JvmField val ALLAPPS_ICON_CUSTOMIZATION = backedUpItem("pref_allapps_icon_customization", true)
+        const val DRAWER_THEMED_ICONS_SAME = "same"
+        const val DRAWER_THEMED_ICONS_ON = "on"
+        const val DRAWER_THEMED_ICONS_OFF = "off"
+        @JvmField
+        val DRAWER_THEMED_ICONS =
+            backedUpItem("pref_drawer_themed_icons", DRAWER_THEMED_ICONS_SAME)
         @JvmField val ALLOW_WALLPAPER_ZOOMING = backedUpItem("pref_allow_wallpaper_zooming", true)
         @JvmField val ALTERNATIVE_WALLPAPER_ZOOMING = backedUpItem("pref_alternative_wallpaper_zooming", true)
         @JvmField val APP_DRAWER_CUSTOM_COLOR_ENABLED = backedUpItem("pref_app_drawer_custom_color_enabled", false)
         @JvmField val APP_LAUNCH_BLUR_ENABLED = backedUpItem("pref_app_launch_blur", false)
+        @JvmField val ICON_LANDING_IMPACT = backedUpItem("pref_icon_landing_impact", false)
         @JvmField val APP_ANIMATION_SPEED = backedUpItem("pref_app_animation_speed", "normal")
         @JvmField val WORKSPACE_PAGE_TRANSITION = backedUpItem("pref_workspace_page_transition", "card")
+        const val WORKSPACE_UNLOCK_STYLE_COLOROS = "coloros"
+        const val WORKSPACE_UNLOCK_STYLE_IOS = "ios"
         @JvmField val WORKSPACE_UNLOCK_ANIMATION = backedUpItem("pref_workspace_unlock_animation", true)
+        @JvmField
+        val WORKSPACE_UNLOCK_ANIMATION_STYLE =
+            backedUpItem("pref_workspace_unlock_animation_style", WORKSPACE_UNLOCK_STYLE_COLOROS)
+        @JvmField
+        val WORKSPACE_UNLOCK_ANIMATION_SPEED =
+            backedUpItem("pref_workspace_unlock_animation_speed", 100)
+        @JvmField
+        val WORKSPACE_UNLOCK_ANIMATION_INTENSITY =
+            backedUpItem("pref_workspace_unlock_animation_intensity", 100)
         @JvmField val APP_DRAWER_CUSTOM_COLOR_LIGHT = backedUpItem("pref_app_drawer_custom_color_light", -1)
         @JvmField val OVERSCROLL_STIFFNESS = backedUpItem("pref_overscroll_stiffness", 200)
         @JvmField val OVERSCROLL_DAMPING_RATIO = backedUpItem("pref_overscroll_damping_ratio", 50)
@@ -301,6 +336,10 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val BLUR_DEPTH = backedUpItem("pref_blur_depth", 45)
         @JvmField val DARK_STATUS_BAR = backedUpItem("pref_dark_status_bar", false)
         @JvmField val NOTIFICATION_BADGE_COUNT = backedUpItem("pref_notification_badge_count", false)
+        @JvmField val NOTIFICATION_DOT_AVATAR = backedUpItem("pref_notification_dot_avatar", false)
+        @JvmField val NOTIFICATION_DOT_BLOCK_LIST_ENABLED =
+            backedUpItem("pref_notification_dot_block_list_enabled", false)
+        const val NOTIFICATION_DOT_BLOCK_LIST_KEY = "pref_notification_dot_block_list"
         @JvmField val DOCK_MUSIC_SEARCH = backedUpItem("pref_dock_music_search", false)
         @JvmField val DOCK_UNIVERSAL_SEARCH = backedUpItem("pref_dock_universal_search", false)
         @JvmField val COMPACT_SEARCH_BAR = backedUpItem("pref_compact_search_bar", false)
@@ -349,6 +388,10 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val HOTSEAT_OPACITY = backedUpItem("pref_hotseat_opacity", 40)
         @JvmField val HOTSEAT_BLUR = backedUpItem("pref_hotseat_blur", true)
         @JvmField val FOLDER_PREVIEW_BLUR = backedUpItem("pref_folder_preview_blur", false)
+        @JvmField val WIDGET_BLUR = backedUpItem("pref_widget_blur", false)
+        @JvmField val WIDGET_CLEAR_BACKGROUND = backedUpItem("pref_widget_clear_background", false)
+        @JvmField val FREE_WIDGET_RESIZE = backedUpItem("pref_free_widget_resize", false)
+        @JvmField val FREEFORM_LAYOUT = backedUpItem("pref_freeform_layout", false)
         @JvmField val HOTSEAT_SHAPE = backedUpItem("pref_hotseat_shape", "capsule")
         @JvmField val HOTSEAT_QSB_OPACITY = backedUpItem("pref_hotseat_qsb_opacity", 100)
         @JvmField val HOTSEAT_QSB_STROKE_WIDTH = backedUpItem("pref_hotseat_qsb_stroke_width", 0)
@@ -365,7 +408,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val RECENTS_OPACITY = backedUpItem("pref_recents_opacity", 40)
         @JvmField
         val RECENTS_TASK_CORNER_RADIUS = backedUpItem("pref_recents_task_corner_radius", 26)
-        @JvmField val RECENTS_NEW_OVERVIEW_STYLE = backedUpItem("pref_recents_new_overview_style", true)
+        @JvmField val RECENTS_OVERVIEW_STYLE = backedUpItem("pref_recents_overview_style", "new")
+        @JvmField val RECENTS_ACTIONS_BLUR = backedUpItem("pref_recents_actions_blur", false)
         @JvmField val RECENTS_SCREENSHOT = backedUpItem("pref_recents_screenshot", true)
         @JvmField val RECENTS_SCROLL_VIBRATE = backedUpItem("pref_recents_scroll_vibrate", true)
         @JvmField val ROW_HEIGHT = backedUpItem("pref_row_height", 100)

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/card_widget_bg"
+    android:clipToOutline="true"
+    android:contentDescription="@string/card_rps_label"
+    android:padding="12dp">
+
+    <ViewFlipper
+        android:id="@+id/rps_flipper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/rps_idle"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/card_rps_idle"
+            android:tint="@color/battery_device_primary_color" />
+
+        <ImageView
+            android:id="@+id/rps_rock"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/card_rps_rock"
+            android:tint="@color/battery_device_primary_color" />
+
+        <ImageView
+            android:id="@+id/rps_paper"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/card_rps_paper"
+            android:tint="@color/battery_device_primary_color" />
+
+        <ImageView
+            android:id="@+id/rps_scissors"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/card_rps_scissors"
+            android:tint="@color/battery_device_primary_color" />
+    </ViewFlipper>
+</FrameLayout>

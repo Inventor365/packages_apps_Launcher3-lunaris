@@ -45,9 +45,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.customization.IconDatabase
+import com.android.launcher3.customization.IconSurface
 import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.BitmapInfo.Companion.FLAG_NO_BADGE
-import com.android.launcher3.icons.BitmapInfo.Companion.FLAG_THEMED
 import com.android.launcher3.lineage.trust.TrustAppsActivity
 import com.android.launcher3.lineage.trust.db.TrustComponent
 import com.android.launcher3.settings.ComposeSettingsActivity
@@ -63,8 +63,15 @@ object SettingsAppScreens {
     }
 
     @JvmStatic
-    fun showIconPacks(activity: ComposeSettingsActivity) {
-        activity.setContent { HomeSettingsTheme { IconPacksScreen(activity::finish) } }
+    fun showNotificationDotBlocklist(activity: ComposeSettingsActivity) {
+        activity.setContent {
+            HomeSettingsTheme { NotificationDotBlocklistScreen(activity::finish) }
+        }
+    }
+
+    @JvmStatic
+    fun showIconPacks(activity: ComposeSettingsActivity, surface: IconSurface) {
+        activity.setContent { HomeSettingsTheme { IconPacksScreen(activity::finish, surface) } }
     }
 }
 
@@ -214,10 +221,83 @@ private fun PinnedAppsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun IconPacksScreen(onBack: () -> Unit) {
+private fun NotificationDotBlocklistScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { LauncherPrefs.getPrefs(context) }
+    val revision = packageRevision()
+    var blocked by remember {
+        mutableStateOf(
+            prefs.getStringSet(LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY, emptySet())
+                .orEmpty()
+                .toSet()
+        )
+    }
+    LaunchedEffect(revision) {
+        blocked =
+            prefs
+                .getStringSet(LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY, emptySet())
+                .orEmpty()
+                .toSet()
+    }
+    val apps by
+        produceState<List<AppChoice>?>(null, revision) {
+            value =
+                withContext(Dispatchers.IO) {
+                    val pm = context.packageManager
+                    pm.queryIntentActivities(
+                            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+                            0,
+                        )
+                        .map {
+                            AppChoice(
+                                it.activityInfo.packageName,
+                                it.loadLabel(pm).toString(),
+                                it.loadIcon(pm),
+                            )
+                        }
+                        .distinctBy { it.key }
+                        .sortedBy { it.label.lowercase() }
+                }
+        }
+    AppListScaffold(stringResource(R.string.notification_dot_block_list_apps_title), onBack) { query ->
+        val filtered = if (query.isEmpty()) {
+            apps
+        } else {
+            apps?.filter {
+                it.label.contains(query, true) || it.key.contains(query, true)
+            }
+        }
+        if (filtered == null) item("loading") { AppLoading() }
+        else {
+            if (filtered.isEmpty()) item("empty") { EmptyApps(query) }
+            items(filtered, key = { it.key }) { app ->
+                val checked = app.key in blocked
+                AppChoiceRow(
+                    app,
+                    checked,
+                    Modifier.animateItem().toggleable(checked, role = Role.Checkbox) {
+                        blocked = if (it) blocked + app.key else blocked - app.key
+                        prefs
+                            .edit()
+                            .putStringSet(
+                                LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY,
+                                HashSet(blocked),
+                            )
+                            .apply()
+                    },
+                ) {
+                    Checkbox(checked, onCheckedChange = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconPacksScreen(onBack: () -> Unit, surface: IconSurface) {
     val context = LocalContext.current
     val revision = packageRevision()
-    var selected by remember { mutableStateOf(IconDatabase.getGlobal(context)) }
+    var selected by remember { mutableStateOf(IconDatabase.getSelection(context, surface)) }
     val prefs = LauncherPrefs.get(context)
     val shapeRevision = shapeRevision()
     var reshape by
@@ -226,17 +306,26 @@ private fun IconPacksScreen(onBack: () -> Unit) {
         }
     val packs by
         produceState<List<AppChoice>?>(null, revision) {
-            selected = IconDatabase.getGlobal(context)
+            selected = IconDatabase.getSelection(context, surface)
             value =
                 withContext(Dispatchers.IO) {
                     val pm = context.packageManager
-                    listOf(
+                    val sameAsHome =
+                        if (surface == IconSurface.DRAWER)
+                            listOf(
+                                AppChoice(
+                                    IconDatabase.VALUE_SAME_AS_HOME,
+                                    context.getString(R.string.icon_surface_same_as_home),
+                                    null,
+                                )
+                            )
+                        else emptyList<AppChoice>()
+                    sameAsHome +
                         AppChoice(
                             IconDatabase.VALUE_DEFAULT,
                             context.getString(R.string.icon_pack_default_label),
                             null,
-                        )
-                    ) +
+                        ) +
                         iconPackActions
                             .flatMap {
                                 pm.queryIntentActivities(
@@ -255,16 +344,20 @@ private fun IconPacksScreen(onBack: () -> Unit) {
                             .sortedBy { it.label.lowercase() }
                 }
         }
+    val hasPack =
+        remember(selected, revision, shapeRevision) {
+            IconDatabase.getPack(context, surface) != IconDatabase.VALUE_DEFAULT
+        }
     val preview by
         produceState<List<Drawable>>(emptyList(), selected, revision, reshape, shapeRevision) {
-            val apps = loadPreviewApps(context.applicationContext, 8)
+            val apps = loadPreviewApps(context.applicationContext, 8, surface)
             val theme = ThemeManager.INSTANCE.get(context)
             value =
                 apps.map { app ->
                     val flags =
                         app.resolveIconCreationFlags(
                             context,
-                            FLAG_NO_BADGE or if (theme.isIconThemeEnabled) FLAG_THEMED else 0,
+                            FLAG_NO_BADGE or surface.getThemeFlag(context),
                         )
                     app.bitmap.newIcon(
                         context,
@@ -274,7 +367,10 @@ private fun IconPacksScreen(onBack: () -> Unit) {
                 }
         }
     AppListScaffold(
-        stringResource(R.string.icon_pack_title),
+        stringResource(
+            if (surface == IconSurface.DRAWER) R.string.icon_pack_drawer_title
+            else R.string.icon_pack_title
+        ),
         onBack,
         actions = {
             IconButton(
@@ -307,7 +403,7 @@ private fun IconPacksScreen(onBack: () -> Unit) {
                         Modifier.fillMaxWidth()
                             .toggleable(
                                 value = reshape,
-                                enabled = selected != IconDatabase.VALUE_DEFAULT,
+                                enabled = hasPack,
                                 role = Role.Switch,
                                 onValueChange = {
                                     prefs.put(ThemeManager.PREF_RESHAPE_PACK_ICONS, it)
@@ -332,7 +428,7 @@ private fun IconPacksScreen(onBack: () -> Unit) {
                         Switch(
                             checked = reshape,
                             onCheckedChange = null,
-                            enabled = selected != IconDatabase.VALUE_DEFAULT,
+                            enabled = hasPack,
                             colors = settingsSwitchColors(),
                         )
                     }
@@ -362,7 +458,7 @@ private fun IconPacksScreen(onBack: () -> Unit) {
                             selected == app.key,
                             role = Role.RadioButton,
                             onClick = {
-                                IconDatabase.setGlobal(context, app.key)
+                                IconDatabase.setSelection(context, surface, app.key)
                                 selected = app.key
                             },
                         ),

@@ -122,6 +122,7 @@ public class BaseDepthController {
      * @see android.service.wallpaper.WallpaperService.Engine#onZoomChanged(float)
      */
     private float mDepth;
+    private float mFolderDepth;
 
     protected SurfaceControl mBaseSurface;
     protected SurfaceControl mBaseSurfaceOverride;
@@ -295,7 +296,15 @@ public class BaseDepthController {
     }
 
     private float getCurrentRawWallpaperDepth() {
-        return mDepth;
+        return Math.max(mDepth, mFolderDepth);
+    }
+
+    public void setFolderDepth(float depth) {
+        if (Float.compare(mFolderDepth, depth) == 0) {
+            return;
+        }
+        mFolderDepth = depth;
+        applyWallpaperZoom(false);
     }
 
     private float getWallpaperZoom(float rawDepth) {

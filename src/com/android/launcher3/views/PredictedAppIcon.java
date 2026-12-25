@@ -88,7 +88,7 @@ public class PredictedAppIcon extends DoubleShadowBubbleTextView {
     private final DeviceProfile mDeviceProfile;
     private final Paint mIconRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path mRingPath = new Path();
-    private final int mNormalizedIconSize;
+    private int mNormalizedIconSize;
     private Path mShapePath;
     private final Matrix mTmpMatrix = new Matrix();
 
@@ -302,7 +302,7 @@ public class PredictedAppIcon extends DoubleShadowBubbleTextView {
 
     private int getOutlineOffsetY() {
         if (mDisplay != DISPLAY_TASKBAR) {
-            return getPaddingTop() + mDeviceProfile.folderIconOffsetYPx;
+            return getPaddingTop() + (getIconSize() - mNormalizedIconSize) / 2;
         }
         return (getMeasuredHeight() - mNormalizedIconSize) / 2;
     }
@@ -311,11 +311,25 @@ public class PredictedAppIcon extends DoubleShadowBubbleTextView {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         mWidth = w;
-        mSlotIconBound.offsetTo((w - getIconSize()) / 2, (h - getIconSize()) / 2);
+        int iconSize = getIconSize();
+        mSlotIconBound.set(0, 0, iconSize, iconSize);
+        mSlotIconBound.offsetTo((w - iconSize) / 2, (h - iconSize) / 2);
         if (mDisplay != DISPLAY_TASKBAR) {
             Log.d("b/387844520", "calling updateRingPath from onSizeChanged");
         }
         updateRingPath();
+    }
+
+    @Override
+    protected void onIconSizeChanged(int iconSize) {
+        super.onIconSizeChanged(iconSize);
+        if (mSlotIconBound != null) {
+            mSlotIconBound.set(0, 0, iconSize, iconSize);
+            mSlotIconBound.offsetTo((mWidth - iconSize) / 2, (getHeight() - iconSize) / 2);
+        }
+        if (mRingPath != null) {
+            updateRingPath();
+        }
     }
 
     @Override
@@ -345,6 +359,7 @@ public class PredictedAppIcon extends DoubleShadowBubbleTextView {
     }
 
     private void updateShapePath() {
+        mNormalizedIconSize = Math.round(getIconSize() * ICON_VISIBLE_AREA_FACTOR);
         IconShape iconShapeData = ThemeManager.INSTANCE.get(getContext())
                 .getIconShapeData().getValue();
         mShapePath = new Path();

@@ -34,6 +34,7 @@
     <dimen name="overview_actions_height_legacy">48dp</dimen>
     <dimen name="overview_actions_top_margin_legacy">24dp</dimen>
     <dimen name="overview_actions_bottom_margin_legacy">134dp</dimen>
+    <dimen name="overview_actions_icon_button_width">72dp</dimen>
     <item name="overview_max_scale_legacy" format="float" type="dimen">0.7</item>
 
     <!-- Locked tasks -->

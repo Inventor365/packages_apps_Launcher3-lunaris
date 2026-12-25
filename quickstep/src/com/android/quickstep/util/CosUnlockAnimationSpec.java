@@ -5,7 +5,7 @@
 package com.android.quickstep.util;
 
 public final class CosUnlockAnimationSpec {
-    private static final float ITEM_BOUNCE = 0.18f;
+    private static final float ITEM_BOUNCE = 0.14f;
     static final float MIN_VISIBLE_CHANGE = 1f / 256f;
 
     final float startScale;
@@ -14,16 +14,16 @@ public final class CosUnlockAnimationSpec {
     private final float rowWeight;
     private final float itemResponse;
     final Spring dockTranslation;
-    final Spring dockAlpha = new Spring(0f, 0.5f);
+    final Spring dockAlpha = new Spring(0f, 0.32f);
 
     public CosUnlockAnimationSpec(float density, boolean twoPanels, boolean tablet) {
-        startScale = twoPanels || tablet ? 4f : 6f;
-        columnSpacing = (twoPanels ? 300f : 400f) * density;
-        rowSpacing = (twoPanels ? 400f : 500f) * density;
-        rowWeight = twoPanels || tablet ? 1f : 2f;
-        itemResponse = twoPanels || tablet ? 0.32f : 0.3f;
-        dockTranslation = new Spring(twoPanels || tablet ? 0.33f : 0.35f,
-                twoPanels || tablet ? 0.43f : 0.48f);
+        startScale = twoPanels || tablet ? 2.8f : 3.4f;
+        columnSpacing = (twoPanels ? 220f : 280f) * density;
+        rowSpacing = (twoPanels ? 260f : 320f) * density;
+        rowWeight = twoPanels || tablet ? 0.7f : 1.1f;
+        itemResponse = twoPanels || tablet ? 0.25f : 0.23f;
+        dockTranslation = new Spring(twoPanels || tablet ? 0.22f : 0.24f,
+                twoPanels || tablet ? 0.34f : 0.36f);
     }
 
     Item item(float cellX, float cellY, int spanX, int spanY, int columns,

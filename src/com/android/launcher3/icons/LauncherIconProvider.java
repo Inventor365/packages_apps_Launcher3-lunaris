@@ -34,6 +34,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.graphics.ThemeManager;
@@ -89,7 +90,18 @@ public class LauncherIconProvider extends IconProvider {
         mSystemState += "," + mThemeManager.getIconState().toUniqueId()
             + Build.VERSION.INCREMENTAL
             + ",icon-pack-shape-v2,per-app-icon-style-v2"
-            + ",reshape-pack=" + LauncherPrefs.get(mContext).get(ThemeManager.PREF_RESHAPE_PACK_ICONS);
+            + ",reshape-pack=" + LauncherPrefs.get(mContext).get(ThemeManager.PREF_RESHAPE_PACK_ICONS)
+            + ",icon-pack=" + IconDatabase.getPack(mContext, getSurface());
+    }
+
+    protected IconSurface getSurface() {
+        return IconSurface.HOME;
+    }
+
+    public String getIconSource() {
+        return IconDatabase.getPack(mContext, getSurface())
+                + "," + LauncherPrefs.get(mContext).get(ThemeManager.PREF_RESHAPE_PACK_ICONS)
+                + "," + getSurface().needsThemedBitmaps(mContext, mThemeManager);
     }
 
     private Map<String, ThemeData> getThemedIconMap() {
@@ -175,6 +187,8 @@ public class LauncherIconProvider extends IconProvider {
                 if (mThemeManager.isMonoThemeEnabled()) {
                     mThemeManager.setMonoThemeEnabled(false);
                     mThemeManager.setMonoThemeEnabled(true);
+                } else if (mThemeManager.isAnyIconThemeEnabled()) {
+                    AppReloader.get(mContext).reload();
                 } else {
                     AppReloader appReloader = AppReloader.get(mContext);
                     appReloader.reload(appReloader.withIconStyle(IconDatabase.VALUE_THEMED));

@@ -275,6 +275,20 @@ public class LauncherDragController extends DragController<Launcher> {
         mFlingToDeleteHelper.releaseVelocityTracker();
     }
 
+    public boolean isInPreDrag() {
+        return mDragDriver != null && mIsInPreDrag && mDragObject != null
+                && mDragObject.dragView != null;
+    }
+
+    public void abortPreDrag() {
+        if (!isInPreDrag()) return;
+        mDragObject.deferDragViewCleanupPostAnimation = false;
+        mDragObject.cancelled = true;
+        mDragObject.dragComplete = true;
+        mDragObject.dragSource.onDropCompleted(null, mDragObject, false);
+        endDrag();
+    }
+
     @Override
     protected DropTarget getDefaultDropTarget(int[] dropCoordinates) {
         mActivity.getDragLayer().mapCoordInSelfToDescendant(mActivity.getWorkspace(),

@@ -156,7 +156,7 @@ public class WorkspaceItemInfo extends ItemInfoWithIcon {
                 .put(Favorites.RESTORED, status);
 
         if (!getMatchingLookupFlag().useLowRes()) {
-            writer.putIcon(bitmap, user);
+            writer.putIcon(this);
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.android.launcher3.R;
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.icons.pack.IconPackManager;
 import com.android.launcher3.util.ComponentKey;
 
@@ -16,14 +17,16 @@ import java.util.Map;
 public class IconPackPrefSetter implements ReloadingListPreference.OnReloadListener {
     private final Context mContext;
     private final ComponentKey mKey;
+    private final IconSurface mSurface;
 
     public IconPackPrefSetter(Context context) {
-        this(context, null);
+        this(context, null, IconSurface.HOME);
     }
 
-    public IconPackPrefSetter(Context context, ComponentKey key) {
+    public IconPackPrefSetter(Context context, ComponentKey key, IconSurface surface) {
         mContext = context;
         mKey = key;
+        mSurface = surface;
     }
 
     @Override
@@ -31,7 +34,7 @@ public class IconPackPrefSetter implements ReloadingListPreference.OnReloadListe
         IconPackManager ipm = IconPackManager.get(mContext);
         Map<String, CharSequence> packList = ipm.getProviderNames();
         if (mKey != null) {
-            String selectedPack = IconDatabase.getSelectionForComponent(mContext, mKey);
+            String selectedPack = IconDatabase.getSelectionForComponent(mContext, mKey, mSurface);
             for (String pkg : new HashSet<>(packList.keySet())) {
                 if (!pkg.equals(selectedPack)
                         && !ipm.packContainsActivity(pkg, mKey.componentName)) {

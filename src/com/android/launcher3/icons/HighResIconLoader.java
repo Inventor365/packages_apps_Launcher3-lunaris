@@ -32,6 +32,7 @@ import androidx.annotation.WorkerThread;
 
 import com.android.launcher3.Flags;
 import com.android.launcher3.LauncherAppState;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.graphics.ShapeDelegate;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.icons.BaseIconFactory.IconOptions;
@@ -112,7 +113,7 @@ public final class HighResIconLoader {
         UserCache userCache = UserCache.INSTANCE.get(context);
         BaseIconFactory factory = new BaseIconFactory(context, iconDpi, size,
                 Flags.enableLauncherIconShapes(),
-                new PerAppIconThemeController(context, themeManager)) {
+                new PerAppIconThemeController(context, themeManager, IconSurface.HOME)) {
             @Override
             protected UserIconInfo getUserInfo(UserHandle user) {
                 return userCache.getUserInfo(user);

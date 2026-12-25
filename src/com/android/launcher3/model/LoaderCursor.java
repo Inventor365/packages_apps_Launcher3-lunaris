@@ -53,6 +53,7 @@ import com.android.launcher3.Utilities;
 import com.android.launcher3.Workspace;
 import com.android.launcher3.backuprestore.LauncherRestoreEventLogger;
 import com.android.launcher3.backuprestore.LauncherRestoreEventLogger.RestoreError;
+import com.android.launcher3.celllayout.FreeformPlacement;
 import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.icons.IconCache;
 import com.android.launcher3.logging.FileLog;
@@ -126,6 +127,7 @@ public class LoaderCursor extends CursorWrapper {
     private final int mRankIndex;
     private final int mOptionsIndex;
     private final int mIconSizeDpIndex;
+    private final int mFreeformIndex;
     private final int mAppWidgetSourceIndex;
 
     @Nullable
@@ -181,6 +183,7 @@ public class LoaderCursor extends CursorWrapper {
         mOptionsIndex = getColumnIndexOrThrow(Favorites.OPTIONS);
         // Legacy schemas are also read while upgrading the database.
         mIconSizeDpIndex = getColumnIndex(Favorites.ICON_SIZE_DP);
+        mFreeformIndex = getColumnIndex(Favorites.FREEFORM);
         mAppWidgetSourceIndex = getColumnIndexOrThrow(Favorites.APPWIDGET_SOURCE);
     }
 
@@ -537,6 +540,8 @@ public class LoaderCursor extends CursorWrapper {
         info.screenId = getInt(mScreenIndex);
         info.cellX = getInt(mCellXIndex);
         info.cellY = getInt(mCellYIndex);
+        info.freeform = container == CONTAINER_DESKTOP && mFreeformIndex >= 0
+                ? FreeformPlacement.parse(getString(mFreeformIndex)) : null;
     }
 
     /**

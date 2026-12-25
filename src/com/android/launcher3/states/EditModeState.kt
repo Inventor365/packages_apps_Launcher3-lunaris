@@ -56,4 +56,23 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
     override fun getWorkspaceBackgroundAlpha(launcher: Launcher): Float {
         return 0.2f
     }
+
+    override fun onBackStarted(launcher: Launcher) {
+        if (!launcher.workspace.batchEditor.isFullscreen) super.onBackStarted(launcher)
+    }
+
+    override fun onBackProgressed(launcher: Launcher, backProgress: Float) {
+        if (!launcher.workspace.batchEditor.isFullscreen) {
+            super.onBackProgressed(launcher, backProgress)
+        }
+    }
+
+    override fun onBackCancelled(launcher: Launcher) {
+        if (!launcher.workspace.batchEditor.isFullscreen) super.onBackCancelled(launcher)
+    }
+
+    override fun onBackInvoked(launcher: Launcher) {
+        val editor = launcher.workspace.batchEditor
+        if (editor.isFullscreen) editor.setFullscreen(false) else super.onBackInvoked(launcher)
+    }
 }

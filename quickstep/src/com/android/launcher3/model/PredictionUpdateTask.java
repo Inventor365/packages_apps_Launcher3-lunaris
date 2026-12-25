@@ -88,6 +88,7 @@ public class PredictionUpdateTask implements ModelUpdateTask {
             if (si != null) {
                 usersForChangedShortcuts.add(si.getUserHandle());
                 itemInfo = new WorkspaceItemInfo(si, context);
+                itemInfo.container = mPredictorState.containerId;
                 iconCache.getShortcutIcon(itemInfo, si);
             } else {
                 String className = target.getClassName();
@@ -121,6 +122,7 @@ public class PredictionUpdateTask implements ModelUpdateTask {
             }
 
             itemInfo.container = mPredictorState.containerId;
+            iconCache.ensureSurfaceIcon(itemInfo, mPredictorState.lookupFlag);
             items.add(new PredictedItemInfo(itemInfo));
         }
 

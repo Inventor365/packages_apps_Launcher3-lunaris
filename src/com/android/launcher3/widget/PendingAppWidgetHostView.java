@@ -362,6 +362,7 @@ public class PendingAppWidgetHostView extends LauncherAppWidgetHostView
         // AppWidgetHostView blocks all click events on the root view. Instead handle click events
         // on the content and pass it along.
         if (mClickListener != null) {
+            playClickJelly();
             mClickListener.onClick(this);
         }
     }

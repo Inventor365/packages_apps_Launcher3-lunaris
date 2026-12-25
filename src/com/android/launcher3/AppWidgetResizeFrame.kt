@@ -108,12 +108,17 @@ private class WidgetResizeTarget(
         updateFrameAppearance()
     }
 
+    private val freeResize = LauncherPrefs.FREE_WIDGET_RESIZE.get(launcher)
+    private val idp = launcher.deviceProfile.inv
+
     override val view: View = widgetView
     override val itemInfo: ItemInfo = widgetView.tag as LauncherAppWidgetInfo
-    override val minSpanX: Int = providerInfo.minSpanX
-    override val minSpanY: Int = providerInfo.minSpanY
-    override val maxSpanX: Int = providerInfo.maxSpanX
-    override val maxSpanY: Int = providerInfo.maxSpanY
+    override val minSpanX: Int = if (freeResize) 1 else providerInfo.minSpanX
+    override val minSpanY: Int = if (freeResize) 1 else providerInfo.minSpanY
+    override val maxSpanX: Int =
+        if (freeResize) max(idp.numColumns, itemInfo.spanX) else providerInfo.maxSpanX
+    override val maxSpanY: Int =
+        if (freeResize) max(idp.numRows, itemInfo.spanY) else providerInfo.maxSpanY
     override val visualScale: Float
         get() = widgetView.scaleToFit
 
@@ -1661,6 +1666,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // If widget is not added to view hierarchy, we cannot show resize frame at correct
             // location
             if (widget == null || widget.parent == null) return
+            if (FreeformResizeFrame.show(widget, cellLayout)) return
 
             val activityContext = cellLayout.mActivity
             val dragLayer = activityContext.dragLayer as DragLayer
@@ -1702,6 +1708,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         fun showForWidgetStack(stackView: WidgetStackView?, cellLayout: CellLayout) {
             if (stackView == null || stackView.parent == null) return
             val stackInfo = stackView.tag as? WidgetStackInfo ?: return
+            if (FreeformResizeFrame.show(stackView, cellLayout)) return
 
             val activityContext = cellLayout.mActivity
             val dragLayer = activityContext.dragLayer as DragLayer
@@ -1740,6 +1747,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             if (folderIcon == null || folderIcon.parent == null) return
             val folderInfo = folderIcon.tag as? FolderInfo ?: return
             if (folderInfo.container != LauncherSettings.Favorites.CONTAINER_DESKTOP) return
+            if (FreeformResizeFrame.show(folderIcon, cellLayout)) return
 
             val activityContext = cellLayout.mActivity
             val dragLayer = activityContext.dragLayer as DragLayer
@@ -1777,6 +1785,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             if (icon == null || icon.parent == null) return
             val itemInfo = icon.tag as? WorkspaceItemInfo ?: return
             if (itemInfo.container != LauncherSettings.Favorites.CONTAINER_DESKTOP) return
+            if (FreeformResizeFrame.show(icon, cellLayout)) return
 
             icon.loadSuperIconDrawableIfNecessary()
             val activityContext = cellLayout.mActivity

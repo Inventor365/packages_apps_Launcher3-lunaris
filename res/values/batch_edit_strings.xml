@@ -2,7 +2,9 @@
 <!-- Copyright (C) 2026 Lunaris AOSP. SPDX-License-Identifier: Apache-2.0 -->
 <resources>
     <string name="batch_edit_done">Done</string>
-    <string name="batch_edit_hint">Tap apps to select. Drag them to another page, or choose Move here or Folders.</string>
+    <string name="batch_edit_hint">Tap apps to select. Drag them to another page, or choose Move here or Folders. Touch and hold a widget or folder to move it.</string>
+    <string name="batch_edit_fullscreen">Full screen</string>
+    <string name="batch_edit_fullscreen_exit">Exit full screen</string>
     <string name="batch_edit_move_here">Move here</string>
     <string name="batch_edit_new_page">New page</string>
     <string name="batch_edit_remove">Remove</string>

@@ -84,9 +84,10 @@ constructor(
                         pmHelper,
                     )
                 info.container = predictorState.containerId
-                iconCache.getTitleAndIcon(info, lai, predictorState.lookupFlag)
+                val wii = info.makeWorkspaceItem(context)
+                iconCache.getTitleAndIcon(wii, lai, predictorState.lookupFlag)
                 readCount++
-                return PredictedItemInfo(info.makeWorkspaceItem(context))
+                return PredictedItemInfo(wii)
             }
 
             Favorites.ITEM_TYPE_DEEP_SHORTCUT -> {

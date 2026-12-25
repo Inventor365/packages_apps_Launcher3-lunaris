@@ -631,11 +631,16 @@ class WorkspaceItemProcessor(
                 iconCache.getTitleAndIconForApp(appWidgetInfo.pendingItemInfo, iconLookupFlag)
             }
             WidgetInflater.TYPE_REAL ->
-                widgetSizeHandler.updateSizeRangesAsync(
-                    appWidgetInfo.appWidgetId,
-                    appWidgetInfo.spanX,
-                    appWidgetInfo.spanY,
-                )
+                if (
+                    appWidgetInfo.freeform?.hasSize() != true ||
+                        !LauncherPrefs.FREEFORM_LAYOUT.get(context)
+                ) {
+                    widgetSizeHandler.updateSizeRangesAsync(
+                        appWidgetInfo.appWidgetId,
+                        appWidgetInfo.spanX,
+                        appWidgetInfo.spanY,
+                    )
+                }
         }
 
         if (shouldUpdate) {

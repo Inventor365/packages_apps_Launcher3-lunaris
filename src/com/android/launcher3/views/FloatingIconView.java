@@ -19,6 +19,7 @@ import static android.view.Gravity.LEFT;
 
 import static com.android.app.animation.Interpolators.LINEAR;
 import static com.android.launcher3.Utilities.getFullDrawable;
+import static com.android.launcher3.Utilities.mapBoundToRange;
 import static com.android.launcher3.Utilities.mapToRange;
 import static com.android.launcher3.graphics.PreloadIconDelegate.newPendingIcon;
 import static com.android.launcher3.icons.BitmapInfo.FLAG_CUSTOM_SHAPE;
@@ -60,7 +61,9 @@ import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.InsettableFrameLayout;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
+import com.android.launcher3.ShortcutAndWidgetContainer;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.graphics.PreloadIconDelegate;
@@ -89,6 +92,8 @@ public class FloatingIconView extends FrameLayout implements
     private static long sRecycledFetchIconId = sFetchIconId;
 
     public static final float SHAPE_PROGRESS_DURATION = 0.10f;
+    private static final float ROTATION_OPEN_END_PROGRESS = 0.3f;
+    private static final float ROTATION_CLOSE_START_PROGRESS = 0.5f;
     private static final RectF sTmpRectF = new RectF();
 
     private Runnable mEndRunnable;
@@ -184,6 +189,7 @@ public class FloatingIconView extends FrameLayout implements
         setAlpha(isLaidOut() || taskViewDrawAlpha < 255 ? alpha : 0f);
         mClipIconView.update(rect, progress, shapeProgressStart, cornerRadius, isOpening, this,
                 mLauncher.getDeviceProfile(), taskViewDrawAlpha);
+        updateRotation(rect, progress);
 
         // The alpha goes from 1 to 0 when progress is 0 and 0.15 respectively.
         // This value minimizes view display time while still allowing the view to fade out.
@@ -191,6 +197,24 @@ public class FloatingIconView extends FrameLayout implements
             mFadeOutView.postAlpha(
                     1 - Math.min(1f, mapToRange(progress, 0, 0.15f, 0, 1, LINEAR)));
         }
+    }
+
+    private void updateRotation(RectF rect, float progress) {
+        float rotation = mOriginalIcon != null
+                && mOriginalIcon.getParent() instanceof ShortcutAndWidgetContainer
+                ? mOriginalIcon.getRotation() : 0f;
+        if (rotation == 0f) return;
+        rotation *= mIsOpening
+                ? mapBoundToRange(progress, 0f, ROTATION_OPEN_END_PROGRESS, 1f, 0f, LINEAR)
+                : mapBoundToRange(progress, ROTATION_CLOSE_START_PROGRESS, 1f, 0f, 1f, LINEAR);
+        double radians = Math.toRadians(rotation);
+        float cos = (float) Math.cos(radians);
+        float sin = (float) Math.sin(radians);
+        float halfWidth = rect.width() / 2f;
+        float halfHeight = rect.height() / 2f;
+        setTranslationX(getTranslationX() + halfWidth - (halfWidth * cos - halfHeight * sin));
+        setTranslationY(getTranslationY() + halfHeight - (halfWidth * sin + halfHeight * cos));
+        setRotation(rotation);
     }
 
     /**
@@ -335,7 +359,8 @@ public class FloatingIconView extends FrameLayout implements
                         && fbd.isCreatedForTheme();
                 fullIcon = getFullDrawable(l, info, width, height, shouldThemeIcon);
             } else if (!(originalView instanceof BubbleTextView)) {
-                fullIcon = getFullDrawable(l, info, width, height, true /* shouldThemeIcon */);
+                fullIcon = getFullDrawable(l, info, width, height,
+                        IconSurface.forView(originalView).isThemed(l));
             }
 
             if (fullIcon != null) {
@@ -822,6 +847,7 @@ public class FloatingIconView extends FrameLayout implements
     }
 
     private void recycle() {
+        setRotation(0);
         setTranslationX(0);
         setTranslationY(0);
         setScaleX(1);

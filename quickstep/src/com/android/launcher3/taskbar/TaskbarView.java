@@ -350,7 +350,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
      */
     private int addStaticViews() {
         int numStaticViews = 1;
-        addView(mAllAppsButtonContainer);
+        addView(mAllAppsButtonContainer,
+                new TaskbarLayoutParams(mIconTouchSize, mIconTouchSize));
 
         if (mHotseatIconsContainer != null) {
             addView(mHotseatIconsContainer, mIsRtl ? 0 : numStaticViews);
@@ -539,7 +540,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
             }
             removeView(mTaskbarDividerContainer);
 
-            addView(mTaskbarDividerContainer, mNextViewIndex);
+            addView(mTaskbarDividerContainer, mNextViewIndex,
+                    new TaskbarLayoutParams(mIconTouchSize, mIconTouchSize));
         } else if (!hasRecents && mAddedDividerForRecents) {
             mAddedDividerForRecents = false;
             removeViewAt(mNextViewIndex);
@@ -563,7 +565,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
             // icon that is at the expected index.
             addView(
                     mTaskbarDividerContainer,
-                    mIsRtl ? expectedAllAppsDividerIndex + 1 : expectedAllAppsDividerIndex);
+                    mIsRtl ? expectedAllAppsDividerIndex + 1 : expectedAllAppsDividerIndex,
+                    new TaskbarLayoutParams(mIconTouchSize, mIconTouchSize));
         }
     }
 

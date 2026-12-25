@@ -54,14 +54,20 @@ public class Scrim {
     }
 
     public void draw(Canvas canvas) {
+        if (mScrimAlpha == 0) {
+            return;
+        }
         canvas.drawColor(setColorAlphaBound(mScrimColor, mScrimAlpha));
     }
 
     private void setScrimProgress(float progress) {
         if (mScrimProgress != progress) {
             mScrimProgress = progress;
-            mScrimAlpha = Math.round(255 * mScrimProgress);
-            mRoot.invalidate();
+            int alpha = Math.round(255 * mScrimProgress);
+            if (mScrimAlpha != alpha) {
+                mScrimAlpha = alpha;
+                mRoot.invalidate();
+            }
         }
     }
 }

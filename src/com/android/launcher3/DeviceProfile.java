@@ -140,6 +140,9 @@ public class DeviceProfile {
     // Hotseat
     private final HotseatProfile hotseatProfile;
     public int numShownHotseatIcons;
+    private int mHotseatIconSizePx;
+    private int mHotseatFolderIconSizePx;
+    private int mHotseatFolderIconOffsetYPx;
     public int hotseatCellHeightPx;
     private int mHotseatColumnSpan;
     private int mHotseatWidthPx; // not used in vertical bar layout
@@ -566,6 +569,9 @@ public class DeviceProfile {
         if (mIsResponsiveGrid && isVerticalBarLayout()) {
             hotseatBorderSpace = getWorkspaceIconProfile().getCellLayoutBorderSpacePx().y;
         }
+        if (inv.isCustomDockIconCount && isVerticalBarLayout()) {
+            fitCustomVerticalDockIconCount();
+        }
 
         if (shouldShowAllAppsOnSheet(context)) {
             allAppsPadding.top = allAppsTopPadding;
@@ -708,6 +714,26 @@ public class DeviceProfile {
                 : res.getDimensionPixelSize(R.dimen.dynamic_grid_left_right_margin);
     }
 
+    public int getHotseatIconSizePx() {
+        return mHotseatIconSizePx > 0
+                ? mHotseatIconSizePx
+                : getWorkspaceIconProfile().getIconSizePx();
+    }
+
+    public int getHotseatFolderIconSizePx() {
+        return mHotseatFolderIconSizePx > 0 ? mHotseatFolderIconSizePx : folderIconSizePx;
+    }
+
+    public int getHotseatFolderIconOffsetYPx() {
+        return mHotseatFolderIconSizePx > 0 ? mHotseatFolderIconOffsetYPx : folderIconOffsetYPx;
+    }
+
+    private void setHotseatIconSize(int iconSizePx) {
+        mHotseatIconSizePx = iconSizePx;
+        mHotseatFolderIconSizePx = Math.round(iconSizePx * ICON_VISIBLE_AREA_FACTOR);
+        mHotseatFolderIconOffsetYPx = (iconSizePx - mHotseatFolderIconSizePx) / 2;
+    }
+
     /** Updates hotseatCellHeightPx and hotseatBarSizePx */
     private void updateHotseatSizes(int hotseatIconSizePx) {
         // Ensure there is enough space for folder icons, which have a slightly larger radius.
@@ -734,6 +760,7 @@ public class DeviceProfile {
     public void recalculateHotseatWidthAndBorderSpace() {
         if (!mIsScalableGrid) return;
 
+        setHotseatIconSize(getWorkspaceIconProfile().getIconSizePx());
         updateHotseatWidthAndBorderSpace(inv.numColumns);
         int numWorkspaceColumns = getPanelCount() * inv.numColumns;
         if (mDeviceProperties.isTwoPanels()) {
@@ -814,17 +841,43 @@ public class DeviceProfile {
         if (hotseatBorderSpace >= minIconSpacePx) {
             return;
         }
-        int requiredWidthPx = getWorkspaceIconProfile().getIconSizePx() * numShownHotseatIcons
+        int baseIconSizePx = getWorkspaceIconProfile().getIconSizePx();
+        int requiredWidthPx = baseIconSizePx * numShownHotseatIcons
                 + minIconSpacePx * (numShownHotseatIcons - 1);
-        int maxWidthPx = mDeviceProperties.getAvailableWidthPx()
-                - 2 * mWorkspaceProfile.getEdgeMarginPx();
+        int minSideMarginPx = Math.max(
+                mWorkspaceProfile.getEdgeMarginPx()
+                        + pxFromDp(Hotseat.BACKGROUND_END_PADDING_DP, mMetrics),
+                mWorkspaceProfile.getDesiredWorkspaceHorizontalMarginPx());
+        int maxWidthPx = Math.max(mHotseatWidthPx,
+                mDeviceProperties.getAvailableWidthPx() - 2 * minSideMarginPx);
         int widthPx = Math.min(requiredWidthPx, maxWidthPx);
         if (widthPx > mHotseatWidthPx) {
             mHotseatExtraWidthPx = widthPx - mHotseatWidthPx;
             mHotseatWidthPx = widthPx;
-            hotseatBorderSpace = calculateHotseatBorderSpace(widthPx, 0);
         }
-        hotseatBorderSpace = max(0, hotseatBorderSpace);
+        if (requiredWidthPx > mHotseatWidthPx && mHotseatWidthPx > 0) {
+            float scale = (float) mHotseatWidthPx / requiredWidthPx;
+            setHotseatIconSize(Math.max(1, Math.round(baseIconSizePx * scale)));
+        }
+        hotseatBorderSpace = max(0, calculateHotseatBorderSpace(mHotseatWidthPx, 0));
+    }
+
+    private void fitCustomVerticalDockIconCount() {
+        if (numShownHotseatIcons <= 0) {
+            return;
+        }
+        int baseIconSizePx = getWorkspaceIconProfile().getIconSizePx();
+        int minIconSpacePx = Math.max(hotseatBorderSpace, getHotseatProfile().getMinIconSpacePx());
+        int requiredHeightPx = baseIconSizePx * numShownHotseatIcons
+                + minIconSpacePx * Math.max(0, numShownHotseatIcons - 1);
+        int availableHeightPx = mDeviceProperties.getAvailableHeightPx()
+                - mWorkspaceProfile.getCellLayoutPaddingPx().top
+                - mWorkspaceProfile.getCellLayoutPaddingPx().bottom
+                - 2 * pxFromDp(Hotseat.BACKGROUND_END_PADDING_DP, mMetrics);
+        if (requiredHeightPx > availableHeightPx && availableHeightPx > 0) {
+            float scale = (float) availableHeightPx / requiredHeightPx;
+            setHotseatIconSize(Math.max(1, Math.round(baseIconSizePx * scale)));
+        }
     }
 
     private void updateHotseatWidthAndBorderSpace(int columns) {
@@ -953,7 +1006,8 @@ public class DeviceProfile {
             );
         }
 
-        updateHotseatSizes(getWorkspaceIconProfile().getIconSizePx());
+        setHotseatIconSize(getWorkspaceIconProfile().getIconSizePx());
+        updateHotseatSizes(mHotseatIconSizePx);
 
         // Folder icon
         folderIconSizePx = Math.round(
@@ -982,8 +1036,7 @@ public class DeviceProfile {
         int numBorders = (numShownHotseatIcons - 1 + numExtraBorder);
         if (numBorders <= 0) return 0;
 
-        float hotseatIconsTotalPx =
-                getWorkspaceIconProfile().getIconSizePx() * numShownHotseatIcons;
+        float hotseatIconsTotalPx = getHotseatIconSizePx() * numShownHotseatIcons;
         int hotseatBorderSpacePx = (int) (hotseatWidthPx - hotseatIconsTotalPx) / numBorders;
         return Math.min(hotseatBorderSpacePx, getHotseatProfile().getMaxIconSpacePx());
     }
@@ -1124,7 +1177,7 @@ public class DeviceProfile {
                 mDeviceProperties.getHeightPx() - hotseatBarPadding.top - hotseatBarPadding.bottom,
                 hotseatBorderSpace,
                 numShownHotseatIcons);
-        int extraIconEndSpacing = (cellHeight - getWorkspaceIconProfile().getIconSizePx()) / 2;
+        int extraIconEndSpacing = (cellHeight - getHotseatIconSizePx()) / 2;
         return extraIconEndSpacing + hotseatBarPadding.bottom;
     }
 
@@ -1203,12 +1256,13 @@ public class DeviceProfile {
             return 0;
         }
         // The adjustment is shrinking the hotseat's width by 1 icon on either side.
+        int hotseatIconSize = getHotseatIconSizePx();
         int iconsWidth =
-                getWorkspaceIconProfile().getIconSizePx() * numShownHotseatIcons
+                hotseatIconSize * numShownHotseatIcons
                         + hotseatBorderSpace * (numShownHotseatIcons - 1);
-        int newWidth = iconsWidth - 2 * getWorkspaceIconProfile().getIconSizePx();
+        int newWidth = iconsWidth - 2 * hotseatIconSize;
         // Evenly space the icons within the boundaries of the new width.
-        return (float) (newWidth - getWorkspaceIconProfile().getIconSizePx() * numShownHotseatIcons)
+        return (float) (newWidth - hotseatIconSize * numShownHotseatIcons)
                 / (numShownHotseatIcons - 1);
     }
 
@@ -1226,7 +1280,7 @@ public class DeviceProfile {
         float borderSpace = getHotseatAdjustedBorderSpaceForBubbleBar(context);
         if (borderSpace == 0) return borderSpace;
         float borderSpaceDelta = borderSpace - hotseatBorderSpace;
-        return getWorkspaceIconProfile().getIconSizePx() + cellX * borderSpaceDelta;
+        return getHotseatIconSizePx() + cellX * borderSpaceDelta;
     }
 
     /** Returns whether hotseat or QSB should be adjusted for the bubble bar. */
@@ -1410,7 +1464,7 @@ public class DeviceProfile {
      */
     private int getHotseatRequiredWidth() {
         int additionalQsbSpace = getAdditionalQsbSpace();
-        return getWorkspaceIconProfile().getIconSizePx() * numShownHotseatIcons
+        return getHotseatIconSizePx() * numShownHotseatIcons
                 + hotseatBorderSpace * (numShownHotseatIcons
                 - (getHotseatProfile().getAreNavButtonsInline() ? 0 : 1))
                 + additionalQsbSpace;
@@ -1437,7 +1491,7 @@ public class DeviceProfile {
     private int getHotseatBarBottomPadding() {
         if (isTaskbarPresent || isQsbInline) { // QSB on top or inline
             return hotseatBarBottomSpacePx - (Math.abs(
-                    hotseatCellHeightPx - getWorkspaceIconProfile().getIconSizePx()) / 2);
+                    hotseatCellHeightPx - getHotseatIconSizePx()) / 2);
         } else {
             return hotseatBarSizePx - hotseatCellHeightPx;
         }
@@ -1453,7 +1507,7 @@ public class DeviceProfile {
                     - (isQsbInline ? 0 : hotseatQsbVisualHeight)
                     - hotseatQsbSpace
                     - (hotseatCellHeightPx / 2)
-                    + ((hotseatCellHeightPx - getWorkspaceIconProfile().getIconSizePx()) / 2);
+                    + ((hotseatCellHeightPx - getHotseatIconSizePx()) / 2);
         } else {
             return hotseatBarSizePx - (hotseatQsbVisualHeight / 2);
         }
@@ -1473,10 +1527,11 @@ public class DeviceProfile {
      * Returns the number of pixels the taskbar is translated from the bottom of the screen.
      */
     public int getTaskbarOffsetY() {
+        int hotseatIconSize = getHotseatIconSizePx();
         int taskbarIconBottomSpace =
-                (getTaskbarProfile().getHeight() - getWorkspaceIconProfile().getIconSizePx()) / 2;
+                (getTaskbarProfile().getHeight() - hotseatIconSize) / 2;
         int launcherIconBottomSpace =
-                Math.min((hotseatCellHeightPx - getWorkspaceIconProfile().getIconSizePx()) / 2,
+                Math.min((hotseatCellHeightPx - hotseatIconSize) / 2,
                         mWorkspaceProfile.getGridVisualizationPaddingY());
         return getHotseatBarBottomPadding() + launcherIconBottomSpace - taskbarIconBottomSpace;
     }
@@ -1578,7 +1633,7 @@ public class DeviceProfile {
             case CellLayout.HOTSEAT:
                 // The hotseat is the only container where the cell height is going to be
                 // different from the content within that cell.
-                return getWorkspaceIconProfile().getIconSizePx();
+                return getHotseatIconSizePx();
             default:
                 // ??
                 return 0;
@@ -1734,6 +1789,7 @@ public class DeviceProfile {
         writer.println(prefix + "\tmHotseatColumnSpan: " + mHotseatColumnSpan);
         writer.println(prefix + pxToDpStr("mHotseatWidthPx", mHotseatWidthPx));
         writer.println(prefix + pxToDpStr("mHotseatExtraWidthPx", mHotseatExtraWidthPx));
+        writer.println(prefix + pxToDpStr("hotseatIconSizePx", getHotseatIconSizePx()));
         writer.println(prefix + pxToDpStr("hotseatCellHeightPx", hotseatCellHeightPx));
         writer.println(prefix + pxToDpStr("hotseatBarBottomSpacePx", hotseatBarBottomSpacePx));
         writer.println(prefix + pxToDpStr("mHotseatBarEdgePaddingPx",

@@ -16,6 +16,8 @@
 package com.android.quickstep.util;
 
 
+import static com.android.app.animation.Interpolators.ACCELERATE;
+
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
 import android.animation.Animator;
@@ -91,6 +93,9 @@ public class RectFSpringAnim extends ReleaseCheck {
                 }
             };
 
+    private static final float LANDING_START_PROGRESS = 0.9f;
+    private static final float LANDING_END_PROGRESS = 0.995f;
+
     // Cached spring constants to avoid per-start resource lookups
     private static volatile boolean sConstantsLoaded;
     private static long sCachedMinVelocityXPxPerS;
@@ -119,6 +124,9 @@ public class RectFSpringAnim extends ReleaseCheck {
     private SpringAnimation mRectYSpring;
     private SpringAnimation mRectScaleAnim;
     private boolean mAnimsStarted;
+    @Nullable private OnSettledListener mOnSettled;
+    private float mStartSpeed;
+    private boolean mLanding;
     private boolean mRectXAnimEnded;
     private boolean mRectYAnimEnded;
     private boolean mRectScaleAnimEnded;
@@ -182,7 +190,7 @@ public class RectFSpringAnim extends ReleaseCheck {
     }
 
     public void onTargetPositionChanged() {
-        if (isEnded()) {
+        if (isEnded() || mLanding) {
             return;
         }
 
@@ -215,6 +223,18 @@ public class RectFSpringAnim extends ReleaseCheck {
         mAnimatorListeners.add(animatorListener);
     }
 
+    public interface OnSettledListener {
+        void onSettled(float travelX, float travelY, float speedPxPerMs);
+    }
+
+    public void setOnSettledListener(OnSettledListener listener) {
+        mOnSettled = listener;
+    }
+
+    public boolean hasOnSettledListener() {
+        return mOnSettled != null;
+    }
+
     private static synchronized void ensureConstantsLoaded(Context context) {
         if (sConstantsLoaded) return;
         ResourceProvider rp = DynamicResource.provider(context);
@@ -239,13 +259,16 @@ public class RectFSpringAnim extends ReleaseCheck {
      */
     public void start(Context context, @Nullable DeviceProfile profile, PointF velocityPxPerMs) {
         ensureConstantsLoaded(context);
+        if (mOnSettled != null) mStartSpeed = velocityPxPerMs.length();
 
         // Only tell caller that we ended if both x and y animations have ended.
         OnAnimationEndListener onXEndListener = ((animation, canceled, centerX, velocityX) -> {
+            if (canceled) mOnSettled = null;
             mRectXAnimEnded = true;
             maybeOnEnd();
         });
         OnAnimationEndListener onYEndListener = ((animation, canceled, centerY, velocityY) -> {
+            if (canceled) mOnSettled = null;
             mRectYAnimEnded = true;
             maybeOnEnd();
         });
@@ -305,6 +328,7 @@ public class RectFSpringAnim extends ReleaseCheck {
                         .setMaxValue(1f)
                         .setMinimumVisibleChange(minVisibleChange)
                         .addEndListener((animation, canceled, value, velocity) -> {
+                            if (canceled) mOnSettled = null;
                             mRectScaleAnimEnded = true;
                             maybeOnEnd();
                         });
@@ -322,6 +346,7 @@ public class RectFSpringAnim extends ReleaseCheck {
     }
 
     public void end() {
+        mOnSettled = null;
         if (mAnimsStarted) {
             if (mRectXSpring.canSkipToEnd()) {
                 mRectXSpring.skipToEnd();
@@ -364,39 +389,62 @@ public class RectFSpringAnim extends ReleaseCheck {
             float currentWidth = startWidth + mCurrentScaleProgress * (mTargetRect.width() - startWidth);
             float currentHeight = startHeight + mCurrentScaleProgress * (mTargetRect.height() - startHeight);
             float halfWidth = currentWidth / 2;
+            float centerX = mCurrentCenterX;
+            float y = mCurrentY;
+            if (mOnSettled != null && mCurrentScaleProgress > LANDING_START_PROGRESS) {
+                float pull = Utilities.mapToRange(
+                        Math.min(mCurrentScaleProgress, LANDING_END_PROGRESS),
+                        LANDING_START_PROGRESS, LANDING_END_PROGRESS, 0f, 1f, ACCELERATE);
+                centerX += pull * (mTargetRect.centerX() - centerX);
+                y += pull * (getTrackedYFromRect(mTargetRect) - y);
+            }
             switch (mTracking) {
                 case TRACKING_TOP:
-                    mCurrentRect.set(mCurrentCenterX - halfWidth,
-                            mCurrentY,
-                            mCurrentCenterX + halfWidth,
-                            mCurrentY + currentHeight);
+                    mCurrentRect.set(centerX - halfWidth,
+                            y,
+                            centerX + halfWidth,
+                            y + currentHeight);
                     break;
                 case TRACKING_BOTTOM:
-                    mCurrentRect.set(mCurrentCenterX - halfWidth,
-                            mCurrentY - currentHeight,
-                            mCurrentCenterX + halfWidth,
-                            mCurrentY);
+                    mCurrentRect.set(centerX - halfWidth,
+                            y - currentHeight,
+                            centerX + halfWidth,
+                            y);
                     break;
                 case TRACKING_CENTER:
-                    mCurrentRect.set(mCurrentCenterX - halfWidth,
-                            mCurrentY - currentHeight / 2,
-                            mCurrentCenterX + halfWidth,
-                            mCurrentY + currentHeight / 2);
+                    mCurrentRect.set(centerX - halfWidth,
+                            y - currentHeight / 2,
+                            centerX + halfWidth,
+                            y + currentHeight / 2);
                     break;
             }
             for (OnUpdateListener onUpdateListener : mOnUpdateListeners) {
                 onUpdateListener.onUpdate(mCurrentRect, mCurrentScaleProgress);
             }
         }
+        maybeLand();
+    }
+
+    private void maybeLand() {
+        if (mOnSettled == null || mLanding || mCurrentScaleProgress < LANDING_END_PROGRESS) return;
+        mLanding = true;
+        mRectXSpring.skipToEnd();
+        mRectYSpring.skipToEnd();
+        mRectScaleAnim.skipToEnd();
     }
 
     private void maybeOnEnd() {
         if (mAnimsStarted && isEnded()) {
             mAnimsStarted = false;
             setCanRelease(true);
+            OnSettledListener settled = mOnSettled;
+            mOnSettled = null;
+            float dx = mTargetRect.centerX() - mStartRect.centerX();
+            float dy = mTargetRect.centerY() - mStartRect.centerY();
             for (Animator.AnimatorListener animatorListener : mAnimatorListeners) {
                 animatorListener.onAnimationEnd(null);
             }
+            if (settled != null) settled.onSettled(dx, dy, mStartSpeed);
         }
     }
 

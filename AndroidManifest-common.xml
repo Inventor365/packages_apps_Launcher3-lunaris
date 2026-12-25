@@ -58,6 +58,7 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_SEARCH_INDEXABLES" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.DEVICE_POWER" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
@@ -223,6 +224,13 @@
         <activity
             android:name="com.android.launcher3.settings.PinnedAppsActivity"
             android:label="@string/pref_pinned_apps_list_title"
+            android:theme="@style/HomeSettings.Theme"
+            android:exported="false"
+            android:autoRemoveFromRecents="true" />
+
+        <activity
+            android:name="com.android.launcher3.settings.NotificationDotBlocklistActivity"
+            android:label="@string/notification_dot_block_list_apps_title"
             android:theme="@style/HomeSettings.Theme"
             android:exported="false"
             android:autoRemoveFromRecents="true" />
@@ -419,5 +427,196 @@
             android:taskAffinity=""
             android:theme="@style/ReminderInputDialogTheme"
             android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <receiver
+            android:name=".widgets.cards.AnalogClockWidgetProvider"
+            android:label="@string/card_analog_clock_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_analog_clock_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.DigitalClockWidgetProvider"
+            android:label="@string/card_digital_clock_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_digital_clock_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.WorldClockWidgetProvider"
+            android:label="@string/card_world_clock_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_world_clock_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.YearProgressWidgetProvider"
+            android:label="@string/card_year_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_year_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.CountdownWidgetProvider"
+            android:label="@string/card_countdown_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_countdown_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.DateWidgetProvider"
+            android:label="@string/card_date_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_date_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.ScreenTimeWidgetProvider"
+            android:label="@string/card_screen_time_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_screen_time_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.MediaWidgetProvider"
+            android:label="@string/card_media_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_media_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.RpsWidgetProvider"
+            android:label="@string/card_rps_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_rps_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.BottleWidgetProvider"
+            android:label="@string/card_bottle_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_bottle_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.PedometerWidgetProvider"
+            android:label="@string/card_pedometer_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_pedometer_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.RingerWidgetProvider"
+            android:label="@string/card_ringer_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_ringer_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.cards.ToggleTileWidgetProvider"
+            android:label="@string/card_toggle_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_toggle_info" />
+        </receiver>
+
+        <activity
+            android:name=".widgets.cards.WorldClockConfigActivity"
+            android:exported="true"
+            android:theme="@style/TileWidgetConfigTheme"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".widgets.cards.CountdownConfigActivity"
+            android:exported="true"
+            android:theme="@style/TileWidgetConfigTheme"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".widgets.cards.PedometerConfigActivity"
+            android:exported="true"
+            android:theme="@style/TileWidgetConfigTheme"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".widgets.cards.ToggleTileConfigActivity"
+            android:exported="true"
+            android:theme="@style/TileWidgetConfigTheme"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".widgets.cards.CardPermissionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <receiver
+            android:name=".widgets.cards.CardActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

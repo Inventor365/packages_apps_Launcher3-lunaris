@@ -23,7 +23,13 @@ import com.android.launcher3.R
 import com.android.launcher3.util.Themes
 import com.android.launcher3.views.ActivityContext
 
-class AppPairIconDrawingParams(val context: Context, container: Int) {
+class AppPairIconDrawingParams
+@JvmOverloads
+constructor(
+    val context: Context,
+    container: Int,
+    isInHotseat: Boolean = false,
+) {
     companion object {
         // Design specs -- the below ratios are in relation to the size of a standard app icon.
         // Note: The standard app icon has two sizes. One is the full size of the drawable (returned
@@ -73,6 +79,7 @@ class AppPairIconDrawingParams(val context: Context, container: Int) {
         val dp = activity.deviceProfile
         iconSize =
             if (container == DISPLAY_FOLDER) dp.folderProfile.childIconSizePx
+            else if (isInHotseat) dp.getHotseatIconSizePx()
             else dp.workspaceIconProfile.iconSizePx
         standardIconPadding = iconSize * STANDARD_ICON_PADDING
         outerPadding = iconSize * OUTER_PADDING_SCALE

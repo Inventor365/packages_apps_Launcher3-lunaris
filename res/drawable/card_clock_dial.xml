@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M100,12m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M144,22m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M178,56m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M188,100m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M178,144m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M144,178m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M100,188m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M56,178m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M22,144m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M12,100m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M22,56m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M56,22m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="@color/battery_device_primary_color"
+        android:pathData="M100,100m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+</vector>

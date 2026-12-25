@@ -23,9 +23,11 @@ import android.os.UserHandle;
 
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherSettings;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.icons.BitmapInfo;
 import com.android.launcher3.icons.GraphicsUtils;
 import com.android.launcher3.model.ModelDbController;
+import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.pm.UserCache;
 
 /**
@@ -83,6 +85,12 @@ public class ContentWriter {
         mIcon = value;
         mUser = user;
         return this;
+    }
+
+    public ContentWriter putIcon(WorkspaceItemInfo info) {
+        return putIcon(info.iconSurface == IconSurface.HOME ? info.bitmap
+                : LauncherAppState.getInstance(mContext).getIconCache().getHomeIcon(info),
+                info.user);
     }
 
     public ContentWriter put(String key, UserHandle user) {

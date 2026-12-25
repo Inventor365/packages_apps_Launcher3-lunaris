@@ -329,6 +329,8 @@ public class LauncherSettings {
         /** Individual workspace icon size in dp; zero follows the global icon size setting. */
         public static final String ICON_SIZE_DP = "iconSizeDp";
 
+        public static final String FREEFORM = "freeform";
+
         /**
          * Stores the source container that the widget was added from.
          * <p>Type: INTEGER</p>
@@ -369,6 +371,7 @@ public class LauncherSettings {
             columnsToTypes.put(OPTIONS, "INTEGER NOT NULL DEFAULT 0");
             columnsToTypes.put(APPWIDGET_SOURCE, "INTEGER NOT NULL DEFAULT -1");
             columnsToTypes.put(ICON_SIZE_DP, "INTEGER NOT NULL DEFAULT 0");
+            columnsToTypes.put(FREEFORM, "TEXT");
             return columnsToTypes;
         }
 

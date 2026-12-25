@@ -329,6 +329,7 @@ private constructor(
             outPos.top = viewTop + Math.round(bgBounds.top * scale)
             outPos.right = viewLeft + Math.round(bgBounds.right * scale)
             outPos.bottom = viewTop + Math.round(bgBounds.bottom * scale)
+            expandForRotation(outPos)
             return
         }
         super.getTargetObjectLocation(outPos)

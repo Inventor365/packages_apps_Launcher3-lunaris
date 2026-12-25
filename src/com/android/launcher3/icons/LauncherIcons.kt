@@ -19,6 +19,7 @@ import android.content.Context
 import android.os.UserHandle
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
+import com.android.launcher3.customization.IconSurface
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.dagger.LauncherComponentProvider.appComponent
@@ -43,13 +44,14 @@ internal constructor(
     themeManager: ThemeManager,
     private var userCache: UserCache,
     @Assisted private val pool: ConcurrentLinkedQueue<LauncherIcons>,
+    @Assisted surface: IconSurface,
 ) :
     BaseIconFactory(
         context,
         idp.fillResIconDpi,
         idp.iconBitmapSize,
         /* drawFullBleedIcons */ Flags.enableLauncherIconShapes(),
-        PerAppIconThemeController(context, themeManager),
+        PerAppIconThemeController(context, themeManager, surface),
     ),
     AutoCloseable {
 
@@ -69,17 +71,26 @@ internal constructor(
 
     @AssistedFactory
     internal interface LauncherIconsFactory {
-        fun create(pool: ConcurrentLinkedQueue<LauncherIcons>): LauncherIcons
+        fun create(
+            pool: ConcurrentLinkedQueue<LauncherIcons>,
+            surface: IconSurface,
+        ): LauncherIcons
     }
 
     @LauncherAppSingleton
     class IconPool @Inject internal constructor(private val factory: LauncherIconsFactory) {
         private var pool = ConcurrentLinkedQueue<LauncherIcons>()
+        private var drawerPool = ConcurrentLinkedQueue<LauncherIcons>()
 
-        fun obtain(): LauncherIcons = pool.let { it.poll() ?: factory.create(it) }
+        @JvmOverloads
+        fun obtain(surface: IconSurface = IconSurface.HOME): LauncherIcons =
+            (if (surface == IconSurface.DRAWER) drawerPool else pool).let {
+                it.poll() ?: factory.create(it, surface)
+            }
 
         fun clear() {
             pool = ConcurrentLinkedQueue()
+            drawerPool = ConcurrentLinkedQueue()
         }
     }
 
@@ -90,7 +101,9 @@ internal constructor(
          * new objects in many cases.
          */
         @JvmStatic
-        fun obtain(context: Context): LauncherIcons = context.appComponent.iconPool.obtain()
+        @JvmOverloads
+        fun obtain(context: Context, surface: IconSurface = IconSurface.HOME): LauncherIcons =
+            context.appComponent.iconPool.obtain(surface)
 
         @JvmStatic fun clearPool(context: Context) = context.appComponent.iconPool.clear()
     }

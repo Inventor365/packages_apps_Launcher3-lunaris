@@ -104,4 +104,8 @@
     <item type="id" name="launcher_spring_scroll_observer" />
     <item type="id" name="launcher_spring_vertical" />
     <item type="id" name="launcher_spring_horizontal" />
+
+    <item type="id" name="widget_bg_original_alpha" />
+    <item type="id" name="widget_bg_original_image_alpha" />
+    <item type="id" name="widget_bg_cleared" />
 </resources>

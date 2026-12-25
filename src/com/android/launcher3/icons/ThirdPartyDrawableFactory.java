@@ -3,6 +3,7 @@ package com.android.launcher3.icons;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.graphics.DrawableFactory;
 import com.android.launcher3.icons.FastBitmapDrawable;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
@@ -36,7 +37,7 @@ public class ThirdPartyDrawableFactory extends DrawableFactory {
                 && info.itemType == ITEM_TYPE_APPLICATION) {
             ComponentKey key = new ComponentKey(info.getTargetComponent(), info.user);
 
-            IconResolver resolver = mManager.resolve(key);
+            IconResolver resolver = mManager.resolve(key, IconSurface.HOME);
             mCalendars.setIsDynamic(key, (resolver != null && resolver.isCalendar())
                 || info.getTargetComponent().getPackageName().equals(DynamicCalendar.CALENDAR));
 

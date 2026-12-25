@@ -208,6 +208,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     private AnimatorSet mCurrentAnimator;
     private boolean mIsAnimatingClosed = false;
+    @Nullable
+    private FolderJellyAnimator mJellyAnimator;
+    private float mLastAnimationTravelX;
+    private float mLastAnimationTravelY;
 
     // Folder can be displayed in Launcher's activity or a separate window (e.g. Taskbar).
     // Anything specific to Launcher should use mLauncherDelegate, otherwise should
@@ -584,6 +588,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected void onDetachedFromWindow() {
+        resetJellyAnimator();
         CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
         if (mBackdropBlur != null) {
             mBackdropBlur.setEnabled(false);
@@ -612,7 +617,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             mBackdropBlur.setEnabled(isAttachedToWindow() && isHardwareAccelerated()
                     && getWindowVisibility() == VISIBLE && crossWindowBlurEnabled
                     && (mBackdropBlur.resolveBlurRadiusPx(mFolderBlurRadius) > 0
-                            || mBackdropBlur.isTintOverrideEnabled()));
+                            || mBackdropBlur.isTintOverrideEnabled()
+                            || mBackdropBlur.isLiquidGlassActive()));
         }
     }
 
@@ -799,6 +805,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         if (!shouldAnimateOpen(items)) {
             return;
         }
+        resetJellyAnimator();
+        if (mFolderIcon != null) {
+            mFolderIcon.cancelJellyAndResetIfRunning();
+        }
         Folder openFolder = getOpen(mActivityContext);
         closeOpenFolder(openFolder);
 
@@ -837,8 +847,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         // dropping. One resulting issue is that replaceFolderWithFinalItem() can be called twice.
         mDeleteFolderOnDropCompleted = false;
 
-        AnimatorSet animatorSet = getFolderAnimationManager()
-                .createAnimatorSet(/* isOpening */ true);
+        AnimatorSet animatorSet = createFolderAnimator(true);
 
         animatorSet.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -899,6 +908,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         // {@link AnimatorListener} before it so that {@link AnimatorListener#onAnimationStart} can
         // be called to register mCurrentAnimator, which will be used to cancel animator
         addAnimationStartListeners(animatorSet);
+        if (!isInAppDrawer()) {
+            mLauncherDelegate.setFolderBackdropVisible(true, true);
+        }
         // Because t=0 has the folder match the folder icon, we can skip the
         // first frame and have the same movement one frame earlier.
         Log.d("b/311077782", "Folder.animateOpen");
@@ -925,6 +937,13 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         return true;
     }
 
+    private AnimatorSet createFolderAnimator(boolean isOpening) {
+        mLauncherDelegate.setFolderScaleSuspended(true);
+        AnimatorSet animatorSet = getFolderAnimationManager().createAnimatorSet(isOpening);
+        mLauncherDelegate.setFolderScaleSuspended(false);
+        return animatorSet;
+    }
+
     private FolderAnimationCreator getFolderAnimationManager() {
         boolean shouldUseSpringMotion = Flags.enableLauncherIconShapes()
                 && Flags.enableExpressiveFolderExpansion()
@@ -933,9 +952,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         if (shouldUseSpringMotion) {
             ShapeDelegate shapeDelegate =
                     ThemeManager.INSTANCE.get(mActivityContext.asContext()).getFolderShape();
-            return new FolderAnimationSpringBuilderManager(
-                    this, shapeDelegate, mLauncherDelegate
-            );
+            return new FolderAnimationSpringBuilderManager(this, shapeDelegate);
         } else {
             return new FolderAnimationManager(this);
         }
@@ -962,6 +979,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     @Override
     protected void handleClose(boolean animate) {
         mIsOpen = false;
+        if (getOpen(mActivityContext) == null) {
+            mLauncherDelegate.setFolderBackdropVisible(false, animate);
+        }
         mContent.setCanAnnouncePageDescriptionForFolder(false);
 
         if (!animate && mCurrentAnimator != null && mCurrentAnimator.isRunning()) {
@@ -990,9 +1010,36 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private void cancelRunningAnimations() {
+        resetJellyAnimator();
         if (mCurrentAnimator != null && mCurrentAnimator.isRunning()) {
             mCurrentAnimator.cancel();
         }
+    }
+
+    private FolderJellyAnimator getOrCreateJellyAnimator() {
+        if (mJellyAnimator == null) {
+            mJellyAnimator = new FolderJellyAnimator(this);
+        }
+        return mJellyAnimator;
+    }
+
+    private void resetJellyAnimator() {
+        if (mJellyAnimator != null) {
+            mJellyAnimator.reset();
+        }
+    }
+
+    void setLastAnimationTravel(float travelDx, float travelDy) {
+        mLastAnimationTravelX = travelDx;
+        mLastAnimationTravelY = travelDy;
+    }
+
+    void playOpenJelly(float travelDx, float travelDy) {
+        getOrCreateJellyAnimator().playOpenJelly(travelDx, travelDy);
+    }
+
+    void playCloseImpactJelly(float travelDx, float travelDy, float pivotX, float pivotY) {
+        getOrCreateJellyAnimator().playCloseJelly(travelDx, travelDy, pivotX, pivotY);
     }
 
     private void animateClosed() {
@@ -1012,10 +1059,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mContent.completePendingPageChanges();
         mContent.snapToPageImmediately(mContent.getDestinationPage());
 
-        AnimatorSet animatorSet = getFolderAnimationManager()
-                .createAnimatorSet(/* isOpening */ false);
+        AnimatorSet animatorSet = createFolderAnimator(false);
 
         animatorSet.addListener(new AnimatorListenerAdapter() {
+            private boolean mWasCancelled;
+
             @Override
             public void onAnimationStart(Animator animation) {
                 setWindowInsetsAnimationCallback(null);
@@ -1023,11 +1071,16 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             }
 
             @Override
+            public void onAnimationCancel(Animator animation) {
+                mWasCancelled = true;
+            }
+
+            @Override
             public void onAnimationEnd(Animator animation) {
                 if (mKeyboardInsetAnimationCallback != null) {
                     setWindowInsetsAnimationCallback(mKeyboardInsetAnimationCallback);
                 }
-                closeComplete(true);
+                closeComplete(true, !mWasCancelled);
                 announceAccessibilityChanges();
                 mIsAnimatingClosed = false;
             }
@@ -1049,6 +1102,17 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private void closeComplete(boolean wasAnimated) {
+        closeComplete(wasAnimated, wasAnimated);
+    }
+
+    private void closeComplete(boolean wasAnimated, boolean playCloseJelly) {
+        FolderJellyAnimator.HandoffState jellyHandoff =
+                playCloseJelly && mJellyAnimator != null
+                        ? mJellyAnimator.consumeHandoffState()
+                        : null;
+        if (jellyHandoff == null) {
+            resetJellyAnimator();
+        }
         BaseDragLayer parent = (BaseDragLayer) getParent();
         if (parent != null) {
             parent.removeView(this);
@@ -1056,6 +1120,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         setAlpha(1f);
         mActivityContext.getDragController().removeDropTarget(this);
         clearFocus();
+        boolean willDeleteFolder = getItemCount() <= 1
+                && !mIsDragInProgress && !mSuppressFolderDeletion && !isInAppDrawer();
         if (mFolderIcon != null) {
             mFolderIcon.setFolderOpen(false);
             mFolderIcon.setVisibility(View.VISIBLE);
@@ -1067,6 +1133,13 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                     mFolderIcon.animateDotScale(0f, 1f);
                 }
                 mFolderIcon.requestFocus();
+                if (playCloseJelly && !willDeleteFolder) {
+                    if (jellyHandoff != null) {
+                        mFolderIcon.continueCloseJelly(jellyHandoff);
+                    } else {
+                        mFolderIcon.playCloseJelly(mLastAnimationTravelX, mLastAnimationTravelY);
+                    }
+                }
             }
         }
 
@@ -1333,7 +1406,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         int width = getFolderWidth();
         int height = getFolderHeight();
 
+        mLauncherDelegate.setFolderScaleSuspended(true);
         parent.getDescendantRectRelativeToSelf(mFolderIcon, sTempRect);
+        mLauncherDelegate.setFolderScaleSuspended(false);
         int centerX = sTempRect.centerX();
         int centerY = sTempRect.centerY();
         int centeredLeft = centerX - width / 2;

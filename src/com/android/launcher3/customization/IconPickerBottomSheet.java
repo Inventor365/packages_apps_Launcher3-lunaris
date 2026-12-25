@@ -66,6 +66,7 @@ public class IconPickerBottomSheet extends AbstractSlideInView<BaseActivity> {
     private EditText mSearchField;
     private final IconPackManager mManager;
     private ComponentKey mKey;
+    private IconSurface mSurface = IconSurface.HOME;
     private OnIconChosen mCallback;
 
     private final Handler mDebounceHandler = new Handler(Looper.getMainLooper());
@@ -120,8 +121,9 @@ public class IconPickerBottomSheet extends AbstractSlideInView<BaseActivity> {
         return true;
     }
 
-    public void show(ComponentKey key, OnIconChosen callback) {
+    public void show(ComponentKey key, IconSurface surface, OnIconChosen callback) {
         mKey = key;
+        mSurface = surface;
         mCallback = callback;
         mTitle.setText(R.string.app_info_custom_icon_title);
         showPackList();
@@ -199,7 +201,8 @@ public class IconPickerBottomSheet extends AbstractSlideInView<BaseActivity> {
 
     private void onIconPicked(String packPackage, IconPack.IconEntry entry) {
         hideKeyboard();
-        IconDatabase.setExplicitIconForComponent(getContext(), mKey, packPackage, entry.drawableName);
+        IconDatabase.setExplicitIconForComponent(
+                getContext(), mKey, mSurface, packPackage, entry.drawableName);
         if (mCallback != null) {
             mCallback.onIconChosen();
         }

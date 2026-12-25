@@ -103,6 +103,7 @@ public class InfoBottomSheet extends WidgetsBottomSheet {
 
         private ComponentName mComponent;
         private ComponentKey mKey;
+        private IconSurface mSurface = IconSurface.HOME;
         private QuickstepLauncher mLauncher;
 
         @Override
@@ -129,10 +130,11 @@ public class InfoBottomSheet extends WidgetsBottomSheet {
             mComponent = itemInfo.getTargetComponent();
             mItemInfo = itemInfo;
             mKey = new ComponentKey(mComponent, itemInfo.user);
+            mSurface = IconSurface.forItem(itemInfo);
 
             ReloadingListPreference icons = (ReloadingListPreference) findPreference(KEY_ICON_PACK);
-            icons.setValue(IconDatabase.getSelectionForComponent(mContext, mKey));
-            icons.setOnReloadListener(ctx -> new IconPackPrefSetter(ctx, mKey));
+            icons.setValue(IconDatabase.getSelectionForComponent(mContext, mKey, mSurface));
+            icons.setOnReloadListener(ctx -> new IconPackPrefSetter(ctx, mKey, mSurface));
             icons.setOnPreferenceChangeListener(this);
 
             Preference customIcon = findPreference(KEY_CUSTOM_ICON);
@@ -142,8 +144,9 @@ public class InfoBottomSheet extends WidgetsBottomSheet {
                             (IconPickerBottomSheet) mLauncher.getLayoutInflater().inflate(
                                     R.layout.icon_picker_bottom_sheet,
                                     mLauncher.getDragLayer(), false);
-                    picker.show(mKey, () -> {
-                        icons.setValue(IconDatabase.getSelectionForComponent(mContext, mKey));
+                    picker.show(mKey, mSurface, () -> {
+                        icons.setValue(IconDatabase.getSelectionForComponent(
+                                mContext, mKey, mSurface));
                         icons.onResume();
                         AppReloader.get(mContext).reload(mKey);
                     });
@@ -194,7 +197,7 @@ public class InfoBottomSheet extends WidgetsBottomSheet {
 
         @Override
         public boolean onPreferenceChange(Preference preference, Object newValue) {
-            IconDatabase.setForComponent(mContext, mKey, (String) newValue);
+            IconDatabase.setForComponent(mContext, mKey, mSurface, (String) newValue);
             AppReloader.get(mContext).reload(mKey);
             return true;
         }

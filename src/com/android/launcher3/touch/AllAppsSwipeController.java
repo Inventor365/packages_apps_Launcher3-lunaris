@@ -138,6 +138,14 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
                     ALL_APPS_STATE_TRANSITION_ATOMIC, 1f);
     public static final Interpolator ALL_APPS_VERTICAL_PROGRESS_MANUAL = LINEAR;
 
+    public static final Interpolator HOME_CLOCK_FADE_OUT_ATOMIC =
+            Interpolators.clampToProgress(LINEAR, 0f, ALL_APPS_STATE_TRANSITION_ATOMIC);
+    public static final Interpolator HOME_CLOCK_FADE_OUT_MANUAL = LINEAR_EARLY_MANUAL;
+    public static final Interpolator HOME_CLOCK_FADE_IN_ATOMIC =
+            Interpolators.clampToProgress(LINEAR, 1 - ALL_APPS_STAGGERED_FADE_THRESHOLD, 1f);
+    public static final Interpolator HOME_CLOCK_FADE_IN_MANUAL =
+            Interpolators.reverse(HOME_CLOCK_FADE_OUT_MANUAL);
+
     // --------
 
     public AllAppsSwipeController(Launcher l) {

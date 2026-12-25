@@ -28,6 +28,7 @@ import android.widget.LinearLayout;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.dragndrop.DragOptions;
+import com.android.launcher3.dragndrop.DraggableView;
 import com.android.launcher3.util.Themes;
 
 public class PagePreviewStrip extends HorizontalScrollView implements DropTarget {
@@ -295,6 +296,7 @@ public class PagePreviewStrip extends HorizontalScrollView implements DropTarget
         private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF mRect = new RectF();
         private final RectF mCellRect = new RectF();
+        private final float[] mCenter = new float[2];
         private final float mRadius = dp(8);
         private final float mStrokeWidth = dp(2);
         private final float mCellRadius = dp(1);
@@ -409,13 +411,40 @@ public class PagePreviewStrip extends HorizontalScrollView implements DropTarget
                     mPaint.setColor(cellColor);
                     mPaint.setAlpha(mCurrent ? CELL_FOCUSED_ALPHA : CELL_NORMAL_ALPHA);
                 }
-                drawCell(canvas, lp.getCellX(), lp.getCellY(), lp.cellHSpan, lp.cellVSpan);
+                if (lp.isFreeform) {
+                    drawFreeform(canvas, children, child, lp);
+                } else {
+                    drawCell(canvas, lp.getCellX(), lp.getCellY(), lp.cellHSpan, lp.cellVSpan);
+                }
             }
             if (mPreview != null) {
                 mPaint.setColor(mAccentColor);
                 mPaint.setAlpha(DROP_PREVIEW_ALPHA);
                 for (int[] cell : mPreview) drawCell(canvas, cell[0], cell[1], cell[2], cell[3]);
             }
+        }
+
+        private void drawFreeform(Canvas canvas, ShortcutAndWidgetContainer container,
+                View child, CellLayoutLayoutParams lp) {
+            container.getVisualCenter(child, mCenter);
+            float scaleX = (getWidth() - 2 * mPadX) / container.getGridWidth();
+            float scaleY = (getHeight() - 2 * mPadY) / container.getGridHeight();
+            boolean large = lp.cellHSpan > 1 || lp.cellVSpan > 1
+                    || child instanceof DraggableView view
+                            && view.getViewType() == DraggableView.DRAGGABLE_WIDGET;
+            float halfWidth = (large ? Math.max(mCellSize, lp.width * lp.freeformScale * scaleX)
+                    : mCellSize) / 2f;
+            float halfHeight = (large ? Math.max(mCellSize, lp.height * lp.freeformScale * scaleY)
+                    : mCellSize) / 2f;
+            float centerX = mPadX + mCenter[0] * scaleX;
+            float centerY = mPadY + mCenter[1] * scaleY;
+            mCellRect.set(centerX - halfWidth, centerY - halfHeight,
+                    centerX + halfWidth, centerY + halfHeight);
+            float radius = large ? mWidgetRadius : mCellRadius;
+            canvas.save();
+            canvas.rotate(lp.freeformRotation, centerX, centerY);
+            canvas.drawRoundRect(mCellRect, radius, radius, mPaint);
+            canvas.restore();
         }
 
         private void drawCell(Canvas canvas, int x, int y, int spanX, int spanY) {

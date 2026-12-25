@@ -93,11 +93,21 @@
             settings:units="dp"
             settings:defaultValueText="@string/recents_task_corner_radius_default" />
 
-        <SwitchPreferenceCompat
-            android:key="pref_recents_new_overview_style"
+        <ListPreference
+            android:key="pref_recents_overview_style"
             android:title="@string/recents_overview_style_title"
-            android:summary="@string/recents_overview_style_summary"
-            android:defaultValue="true"
+            android:entries="@array/recents_overview_style_entries"
+            android:entryValues="@array/recents_overview_style_values"
+            android:defaultValue="new"
+            android:persistent="true"
+            android:summary="%s"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_recents_actions_blur"
+            android:title="@string/recents_actions_blur_title"
+            android:summary="@string/recents_actions_blur_summary"
+            android:defaultValue="false"
             android:persistent="true"
             launcher:iconSpaceReserved="false" />
 

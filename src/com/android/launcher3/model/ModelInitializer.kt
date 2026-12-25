@@ -166,15 +166,15 @@ constructor(
     }
 
     fun initializeDisplayEvents(model: LauncherModel) {
-        fun refreshAndReloadLauncher() {
+        fun refreshAndReloadLauncher(themeChanged: Boolean) {
             iconPool.clear()
-            iconCache.updateIconParams(idp.fillResIconDpi, idp.iconBitmapSize)
+            iconCache.refreshIcons(themeChanged)
             model.forceReload()
         }
 
         // IDP changes
         val idpChangeListener = OnIDPChangeListener { modelChanged ->
-            if (modelChanged) refreshAndReloadLauncher()
+            if (modelChanged) refreshAndReloadLauncher(themeChanged = false)
         }
         idp.addOnChangeListener(idpChangeListener)
         lifeCycle.addCloseable { idp.removeOnChangeListener(idpChangeListener) }
@@ -185,7 +185,9 @@ constructor(
         )
 
         // Theme changes
-        val themeChangeListener = ThemeChangeListener { refreshAndReloadLauncher() }
+        val themeChangeListener = ThemeChangeListener {
+            refreshAndReloadLauncher(themeChanged = true)
+        }
         themeManager.addChangeListener(themeChangeListener)
         lifeCycle.addCloseable { themeManager.removeChangeListener(themeChangeListener) }
 

@@ -133,7 +133,14 @@ public class UninstallDissolveView extends View {
         DragLayer dragLayer = launcher.getDragLayer();
         Rect bounds = new Rect();
         float scale = dragLayer.getDescendantRectRelativeToSelf(icon, bounds);
-        return new UninstallDissolveView(launcher, state, snapshot, iconSource, bounds, scale);
+        UninstallDissolveView view =
+                new UninstallDissolveView(launcher, state, snapshot, iconSource, bounds, scale);
+        if (icon.getRotation() != 0f) {
+            view.setPivotX(view.mIconBounds.centerX());
+            view.setPivotY(view.mIconBounds.centerY());
+            view.setRotation(icon.getRotation());
+        }
+        return view;
     }
 
     private UninstallDissolveView(Launcher launcher, LauncherState state, Bitmap snapshot,

@@ -25,7 +25,7 @@ import android.widget.FrameLayout
 import androidx.annotation.OpenForTesting
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener
-import com.android.launcher3.icons.BitmapInfo
+import com.android.launcher3.customization.IconSurface
 import com.android.launcher3.model.data.AppPairInfo
 import com.android.launcher3.views.ActivityContext
 
@@ -48,8 +48,9 @@ constructor(context: Context, attrs: AttributeSet? = null) :
             p: AppPairIconDrawingParams,
         ): AppPairIconDrawable {
             // Generate new icons, using themed flag since the icon is drawn on homescreen
-            val appIcon1 = appPairInfo.getFirstApp().newIcon(p.context, BitmapInfo.FLAG_THEMED)
-            val appIcon2 = appPairInfo.getSecondApp().newIcon(p.context, BitmapInfo.FLAG_THEMED)
+            val themeFlag = IconSurface.HOME.getThemeFlag(p.context)
+            val appIcon1 = appPairInfo.getFirstApp().newIcon(p.context, themeFlag)
+            val appIcon2 = appPairInfo.getSecondApp().newIcon(p.context, themeFlag)
             appIcon1.setBounds(0, 0, p.memberIconSize.toInt(), p.memberIconSize.toInt())
             appIcon2.setBounds(0, 0, p.memberIconSize.toInt(), p.memberIconSize.toInt())
 
@@ -73,7 +74,7 @@ constructor(context: Context, attrs: AttributeSet? = null) :
 
     fun init(icon: AppPairIcon, container: Int) {
         parentIcon = icon
-        drawParams = AppPairIconDrawingParams(context, container)
+        drawParams = AppPairIconDrawingParams(context, container, icon.info.isInHotseat())
         drawable = composeDrawable(icon.info, drawParams)
 
         // Center the drawable area in the larger icon canvas
@@ -125,6 +126,10 @@ constructor(context: Context, attrs: AttributeSet? = null) :
             (parentIcon.paddingTop + drawParams.standardIconPadding + drawParams.outerPadding)
                 .toInt(),
         )
+    }
+
+    fun getIconSize(): Int {
+        return if (::drawParams.isInitialized) drawParams.iconSize else 0
     }
 
     /** Updates the icon drawable and redraws it */

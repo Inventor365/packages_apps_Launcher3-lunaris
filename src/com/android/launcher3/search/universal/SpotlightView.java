@@ -5,8 +5,10 @@
 
 package com.android.launcher3.search.universal;
 
-import static com.android.app.animation.Interpolators.EMPHASIZED_ACCELERATE;
 import static com.android.app.animation.Interpolators.EMPHASIZED_DECELERATE;
+import static com.android.app.animation.Interpolators.FAST_OUT_SLOW_IN;
+import static com.android.app.animation.Interpolators.STANDARD;
+import static com.android.app.animation.Interpolators.scrollInterpolatorForVelocity;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -23,7 +25,10 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.media.MediaMetadata;
@@ -71,6 +76,7 @@ import com.android.launcher3.allapps.BaseAllAppsAdapter;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.search.SearchCallback;
+import com.android.launcher3.touch.SingleAxisSwipeDetector;
 import com.android.launcher3.views.BaseDragLayer;
 
 import java.util.ArrayList;
@@ -89,9 +95,18 @@ public class SpotlightView extends AbstractFloatingView
     private static final int APPS_PER_ROW = 4;
     private static final int APP_CELL_WIDTH_DP = 104;
     private static final Interpolator OPEN_INTERPOLATOR = EMPHASIZED_DECELERATE;
-    private static final Interpolator CLOSE_INTERPOLATOR = EMPHASIZED_ACCELERATE;
+    private static final Interpolator CLOSE_INTERPOLATOR = STANDARD;
     private static final int OPEN_DURATION_MS = 380;
-    private static final int CLOSE_DURATION_MS = 260;
+    private static final int CLOSE_DURATION_MS = 220;
+    private static final int MORPH_CLOSE_DURATION_MS = 340;
+    private static final float PILL_HANDOFF = 0.06f;
+    private static final int SWIPE_DISTANCE_DP = 160;
+    private static final int REFRESH_BLUR_DP = 6;
+    private static final float REFRESH_ALPHA = 0.7f;
+    private static final int REFRESH_IN_DURATION_MS = 140;
+    private static final int REFRESH_OUT_DURATION_MS = 260;
+    private static final int REFRESH_TIMEOUT_MS = 1000;
+    private static final int RESIZE_DURATION_MS = 280;
 
     private Launcher mHost;
     private UniversalSearchAlgorithm mSearch;
@@ -114,6 +129,25 @@ public class SpotlightView extends AbstractFloatingView
     private int mHandledKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private ValueAnimator mRevealAnimator;
     private float mRevealProgress;
+    private final Rect mPillBounds = new Rect();
+    private View mPill;
+    private float mPillAlpha;
+    private float mSwipeProgress;
+    private SingleAxisSwipeDetector mSwipeDetector;
+    private boolean mTrackSwipe;
+    private boolean mSwipeCancelled;
+    private float mReleaseVelocity;
+    private ValueAnimator mRefreshAnimator;
+    private float mRefreshProgress;
+    private float mRefreshTarget;
+    private final Runnable mRefreshTimeout = () -> {
+        showHeldItems();
+        animateRefresh(false);
+    };
+    private ArrayList<AdapterItem> mHeldItems;
+    private ValueAnimator mCardAnimator;
+    private int mCardHeight;
+    private int mCardTarget;
     private boolean mScreenReceiverRegistered;
     private final Consumer<Boolean> mBlurListener = enabled -> {
         mPanel.invalidate();
@@ -144,6 +178,7 @@ public class SpotlightView extends AbstractFloatingView
         if (mIsOpen && mSearch != null) mSearch.cancel(true);
         mIsOpen = false;
         CrossWindowBlurListeners.getInstance().removeListener(mBlurListener);
+        setPillVisibility(1f);
         mPanelGlass.release();
         mFieldGlass.release();
         mCardGlass.release();
@@ -152,19 +187,108 @@ public class SpotlightView extends AbstractFloatingView
             mScreenReceiverRegistered = false;
         }
         if (mRevealAnimator != null) mRevealAnimator.cancel();
+        stopResultAnimations();
         super.onDetachedFromWindow();
+    }
+
+    private void stopResultAnimations() {
+        removeCallbacks(mRefreshTimeout);
+        if (mRefreshAnimator != null) mRefreshAnimator.cancel();
+        if (mCardAnimator != null) mCardAnimator.cancel();
+    }
+
+    private void animateRefresh(boolean refreshing) {
+        removeCallbacks(mRefreshTimeout);
+        if (refreshing) {
+            if (!ValueAnimator.areAnimatorsEnabled()) return;
+            postDelayed(mRefreshTimeout, REFRESH_TIMEOUT_MS);
+        }
+        float target = refreshing ? 1f : 0f;
+        if (mRefreshTarget == target && (mRefreshProgress == target
+                || (mRefreshAnimator != null && mRefreshAnimator.isRunning()))) return;
+        mRefreshTarget = target;
+        if (mRefreshAnimator != null) mRefreshAnimator.cancel();
+        mRefreshAnimator = ValueAnimator.ofFloat(mRefreshProgress, target);
+        mRefreshAnimator.setDuration(
+                refreshing ? REFRESH_IN_DURATION_MS : REFRESH_OUT_DURATION_MS);
+        mRefreshAnimator.setInterpolator(OPEN_INTERPOLATOR);
+        mRefreshAnimator.addUpdateListener(a -> {
+            mRefreshProgress = (float) a.getAnimatedValue();
+            float radius = dp(REFRESH_BLUR_DP) * mRefreshProgress;
+            mResults.setRenderEffect(radius < 0.5f ? null
+                    : RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL));
+            applyResultsAlpha();
+        });
+        mRefreshAnimator.start();
+    }
+
+    private void updateCardHeight(boolean animate) {
+        int target = mCard.getVisibility() == GONE ? 0 : mCard.getMeasuredHeight();
+        if (target != mCardTarget || (mIsOpen && mCardHeight != target
+                && mCardAnimator != null && !mCardAnimator.isRunning())) {
+            mCardTarget = target;
+            if (mCardAnimator != null) mCardAnimator.cancel();
+            if (animate && target > 0 && ValueAnimator.areAnimatorsEnabled()) {
+                mCardAnimator = ValueAnimator.ofInt(mCardHeight, target);
+                mCardAnimator.setDuration(RESIZE_DURATION_MS);
+                mCardAnimator.setInterpolator(OPEN_INTERPOLATOR);
+                mCardAnimator.addUpdateListener(a -> {
+                    mCardHeight = (int) a.getAnimatedValue();
+                    applyCardHeight();
+                });
+                mCardAnimator.start();
+            } else {
+                mCardHeight = target;
+            }
+        }
+        applyCardHeight();
+    }
+
+    private void applyCardHeight() {
+        if (mCardTarget == 0) return;
+        int delta = mCardHeight - mCardTarget;
+        View view = mCard;
+        while (true) {
+            int bottom = view.getTop() + view.getMeasuredHeight() + delta;
+            if (view.getBottom() != bottom) {
+                view.setBottom(bottom);
+                view.invalidate();
+            }
+            if (view == mPanel) return;
+            view = (View) view.getParent();
+        }
     }
 
     /** A single reversible clock keeps the field and unfolding results together. */
     private void revealPanel(boolean open) {
         if (mRevealAnimator != null) mRevealAnimator.cancel();
-        ValueAnimator animator = ValueAnimator.ofFloat(mRevealProgress, open ? 1f : 0f);
+        float start = mRevealProgress;
+        float swipe = mSwipeProgress;
+        boolean swipeExit = !open && swipe > 0f;
+        float end = swipeExit ? start : (open ? 1f : 0f);
+        float endSwipe = swipeExit ? 1f : 0f;
+        float distance = Math.max(Math.abs(end - start), Math.abs(endSwipe - swipe));
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         mRevealAnimator = animator;
-        animator.setDuration(Math.round((open ? OPEN_DURATION_MS : CLOSE_DURATION_MS)
-                * Math.abs((open ? 1f : 0f) - mRevealProgress)));
-        animator.setInterpolator(open ? OPEN_INTERPOLATOR : CLOSE_INTERPOLATOR);
+        boolean morph = !mPillBounds.isEmpty() && swipe == 0f;
+        int closeDuration = morph ? MORPH_CLOSE_DURATION_MS : CLOSE_DURATION_MS;
+        long duration = Math.round((open ? OPEN_DURATION_MS : closeDuration) * distance);
+        if (mReleaseVelocity != 0f) {
+            float pixels = morph ? pillTravelDistance() / (1f - PILL_HANDOFF)
+                    : dp(SWIPE_DISTANCE_DP);
+            long travelTime = Math.round(pixels * distance / Math.abs(mReleaseVelocity));
+            duration = Math.min(duration, Math.max(80L, travelTime));
+            animator.setInterpolator(scrollInterpolatorForVelocity(mReleaseVelocity));
+        } else {
+            animator.setInterpolator(morph ? FAST_OUT_SLOW_IN
+                    : (open ? OPEN_INTERPOLATOR : CLOSE_INTERPOLATOR));
+        }
+        mReleaseVelocity = 0f;
+        animator.setDuration(duration);
         animator.addUpdateListener(a -> {
-            mRevealProgress = (float) a.getAnimatedValue();
+            float fraction = a.getAnimatedFraction();
+            mRevealProgress = Utilities.mapRange(fraction, start, end);
+            mSwipeProgress = Utilities.mapRange(fraction, swipe, endSwipe);
             applyRevealProgress();
         });
         animator.addListener(new AnimatorListenerAdapter() {
@@ -175,8 +299,8 @@ public class SpotlightView extends AbstractFloatingView
             public void onAnimationEnd(Animator animation) {
                 if (mRevealAnimator == animation) mRevealAnimator = null;
                 if (!cancelled) {
-                    if (open) announceAccessibilityChanges();
-                    else removeFromHost();
+                    if (!open) removeFromHost();
+                    else if (start < 1f || swipe == 1f) announceAccessibilityChanges();
                 }
             }
         });
@@ -185,47 +309,69 @@ public class SpotlightView extends AbstractFloatingView
 
     private void applyRevealProgress() {
         float t = mRevealProgress;
-        // Anchor the scale and translation to the top center of the panel
-        float width = mPanel.getWidth();
-        mPanel.setPivotX(width * 0.5f);
+        mPanel.setPivotX(mPanel.getWidth() * 0.5f);
         mPanel.setPivotY(0f);
 
-        // Top-anchored scale: expands downward and slightly outward on open,
-        // collapses back up toward the top anchor on close.
-        float scaleX = Utilities.mapRange(t, 0.94f, 1f);
-        float scaleY = Utilities.mapRange(t, 0.86f, 1f);
-        mPanel.setScaleX(scaleX);
-        mPanel.setScaleY(scaleY);
-        mPanel.setAlpha(1f);
+        boolean morph = !mPillBounds.isEmpty();
+        float travel = morph ? Math.max(0f, (t - PILL_HANDOFF) / (1f - PILL_HANDOFF)) : t;
+        float stretch = 4f * travel * (1f - travel);
+        float startX = 0.94f;
+        float startY = 0.86f;
+        float dx = 0f;
+        float dy = -Math.min(dp(28), mPanel.getTop());
+        if (morph) {
+            int height = mSplitState == 1 ? mField.getHeight() : mPanel.getHeight();
+            startX = (float) mPillBounds.width() / Math.max(1, mPanel.getWidth());
+            startY = (float) mPillBounds.height() / Math.max(1, height);
+            dx = mPillBounds.exactCenterX() - mPanel.getLeft() - mPanel.getWidth() * 0.5f;
+            dy = mPillBounds.top - mPanel.getTop();
+        }
+        mPanel.setScaleX(Utilities.mapRange(travel, startX, 1f) + 0.027f * stretch);
+        mPanel.setScaleY(Utilities.mapRange(travel, startY, 1f) - 0.02f * stretch);
+        mPanel.setTranslationX(dx * (1f - travel));
+        mPanel.setTranslationY(dy * (1f - travel)
+                - dp(SWIPE_DISTANCE_DP) * mSwipeProgress);
 
-        // Top-anchored translation: drops down into resting position from above
-        float maxTravel = dp(28);
-        float topOffset = mPanel.getTop() > 0 ? Math.min(maxTravel, mPanel.getTop()) : maxTravel;
-        mPanel.setTranslationY(-topOffset * (1f - t));
+        float visible = 1f - mSwipeProgress;
+        float glass = Math.min(1f, morph ? t / PILL_HANDOFF : t * 1.2f) * visible;
+        setPillVisibility(morph ? 1f - glass : 1f);
+        setGlassAlpha(mPanel, Math.round(255 * glass));
+        setGlassAlpha(mField, Math.round(255 * glass));
+        setGlassAlpha(mCard, Math.round(255 * (morph ? resultsAlpha() : glass)));
 
-        mField.setAlpha(1f);
-        mCard.setAlpha(1f);
-        mCard.setTranslationY(0f);
-        mCard.setClipBounds(null);
-
-        // Compositor glass does not follow an offscreen View-alpha layer's rectangular crop.
-        // Fade the drawables and child elements directly instead.
-        int alpha = Math.max(0, Math.min(255, Math.round(255 * Math.min(1f, t * 1.2f))));
-        setGlassAlpha(mPanel, alpha);
-        setGlassAlpha(mField, alpha);
-        setGlassAlpha(mCard, alpha);
-
-        float contentAlpha = Math.max(0f, Math.min(1f, (t - 0.05f) / 0.95f));
+        float contentAlpha = contentAlpha();
         ViewGroup field = (ViewGroup) mField;
         for (int i = 0; i < field.getChildCount(); i++) {
             field.getChildAt(i).setAlpha(contentAlpha);
         }
-        mResults.setAlpha(contentAlpha);
+        applyResultsAlpha();
         if (mDivider != null && mDivider.getVisibility() == VISIBLE) {
-            mDivider.setAlpha(contentAlpha);
+            mDivider.setAlpha(resultsAlpha());
         }
-        mScrim.setAlpha(t);
+        mScrim.setAlpha(t * visible);
     }
+
+    private void setPillVisibility(float fraction) {
+        if (mPill == null || mPill.getAlpha() == mPillAlpha * fraction) return;
+        mPill.setAlpha(mPillAlpha * fraction);
+        if (mPill.getParent() instanceof View parent) parent.invalidate();
+    }
+
+    private float contentAlpha() {
+        float delay = mPillBounds.isEmpty() ? 0.05f : 0.45f;
+        return Math.max(0f, (mRevealProgress - delay) / (1f - delay)) * (1f - mSwipeProgress);
+    }
+
+    private float resultsAlpha() {
+        if (mPillBounds.isEmpty()) return contentAlpha();
+        return Math.max(0f, (mRevealProgress - 0.8f) * 5f) * (1f - mSwipeProgress);
+    }
+
+    private void applyResultsAlpha() {
+        mResults.setAlpha(resultsAlpha()
+                * Utilities.mapRange(mRefreshProgress, 1f, REFRESH_ALPHA));
+    }
+
     private static void setGlassAlpha(View view, int alpha) {
         if (view.getBackground() != null) view.getBackground().setAlpha(alpha);
     }
@@ -245,15 +391,15 @@ public class SpotlightView extends AbstractFloatingView
         BaseDragLayer<?> layer = launcher.getDragLayer();
         for (int i = layer.getChildCount() - 1; i >= 0; i--) {
             if (layer.getChildAt(i) instanceof SpotlightView old) {
-                if (old.isOpen()) return;
-                old.removeFromHost();
+                if (!old.isOpen()) old.reopen();
+                return;
             }
         }
         SpotlightView view = (SpotlightView) LayoutInflater.from(launcher)
                 .inflate(R.layout.spotlight_view, layer, false);
         view.setup(launcher);
-        layer.addView(view);
         view.mIsOpen = true;
+        layer.addView(view);
         view.requestApplyInsets();
         view.post(view::animateOpen);
     }
@@ -308,6 +454,12 @@ public class SpotlightView extends AbstractFloatingView
 
     private void setup(Launcher launcher) {
         mHost = launcher;
+        if (launcher.getHotseat().isCompactSearchBarEnabled()) {
+            mPill = launcher.getHotseat().getQsbForAppClose();
+            if (mPill != null) mPillAlpha = mPill.getAlpha();
+        }
+        mSwipeDetector = new SingleAxisSwipeDetector(launcher, new DismissSwipe(),
+                SingleAxisSwipeDetector.VERTICAL);
         mHadWindowFocus = launcher.hasWindowFocus();
         mScrim = findViewById(R.id.spotlight_scrim);
         mField = findViewById(R.id.spotlight_field);
@@ -364,10 +516,12 @@ public class SpotlightView extends AbstractFloatingView
 
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        mBarInsets = insets.getInsets(
-                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-        mImeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
-        mPanel.requestLayout();
+        if (mIsOpen) {
+            mBarInsets = insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            mImeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
+            mPanel.requestLayout();
+        }
         return super.onApplyWindowInsets(insets);
     }
 
@@ -439,7 +593,16 @@ public class SpotlightView extends AbstractFloatingView
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (mPanel != null) applyRevealProgress();
+        if (mPanel != null) {
+            if (mPill != null && mPill.isShown() && mPillAlpha > 0f) {
+                mHost.getDragLayer().getDescendantRectRelativeToSelf(mPill, mPillBounds);
+                mPillBounds.offset(-getLeft(), -getTop());
+            } else {
+                mPillBounds.setEmpty();
+            }
+            updateCardHeight(!changed && mIsOpen && mRevealProgress == 1f);
+            applyRevealProgress();
+        }
     }
 
     private void forcePanelMeasure() {
@@ -460,6 +623,15 @@ public class SpotlightView extends AbstractFloatingView
         });
     }
 
+    private void reopen() {
+        mIsOpen = true;
+        requestApplyInsets();
+        mHeldItems = null;
+        animateRefresh(false);
+        mSearch.doSearch(mInput.getText().toString(), this);
+        animateOpen();
+    }
+
     private void animateOpen() {
         if (!mIsOpen || !isAttachedToWindow()) return;
         applyRevealProgress();
@@ -470,7 +642,10 @@ public class SpotlightView extends AbstractFloatingView
 
     @Override
     protected void handleClose(boolean animate) {
+        if (!mIsOpen && animate) return;
+        mTrackSwipe = false;
         mIsOpen = false;
+        stopResultAnimations();
         mSearch.cancel(true);
         InputMethodManager input = getContext().getSystemService(InputMethodManager.class);
         if (input != null) input.hideSoftInputFromWindow(getWindowToken(), 0);
@@ -539,8 +714,99 @@ public class SpotlightView extends AbstractFloatingView
     }
 
     @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (mIsOpen) return super.onInterceptTouchEvent(ev);
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            int x = (int) ev.getX();
+            int y = (int) ev.getY();
+            boolean overRestingField = x >= mPanel.getLeft() && x < mPanel.getRight()
+                    && y >= mPanel.getTop() && y < mPanel.getTop() + mField.getHeight();
+            if (overRestingField || mPillBounds.contains(x, y)
+                    || mHost.getDragLayer().isEventOverView(mField, ev, this)) {
+                reopen();
+                trackSwipe(ev, !mPillBounds.isEmpty() && mSwipeProgress == 0f);
+            }
+        }
+        return true;
+    }
+
+    private void trackSwipe(MotionEvent down, boolean canPull) {
+        mTrackSwipe = true;
+        mSwipeDetector.setDetectableScrollConditions(canPull
+                ? SingleAxisSwipeDetector.DIRECTION_BOTH
+                : SingleAxisSwipeDetector.DIRECTION_POSITIVE, false);
+        mSwipeDetector.onTouchEvent(down);
+    }
+
+    @Override
     public boolean onControllerInterceptTouchEvent(MotionEvent ev) {
-        return false;
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            BaseDragLayer<?> layer = mHost.getDragLayer();
+            mTrackSwipe = false;
+            if (mCard.getVisibility() != VISIBLE || !layer.isEventOverView(mCard, ev)) {
+                trackSwipe(ev, !mPillBounds.isEmpty() && mSwipeProgress == 0f
+                        && layer.isEventOverView(mField, ev));
+            }
+            return false;
+        }
+        if (!mTrackSwipe) return false;
+        mSwipeDetector.onTouchEvent(ev);
+        return mSwipeDetector.isDraggingState();
+    }
+
+    @Override
+    public boolean onControllerTouchEvent(MotionEvent ev) {
+        mSwipeCancelled = ev.getActionMasked() == MotionEvent.ACTION_CANCEL;
+        mSwipeDetector.onTouchEvent(ev);
+        return true;
+    }
+
+    private float pillTravelDistance() {
+        return Math.max(dp(SWIPE_DISTANCE_DP), mPillBounds.top - mPanel.getTop());
+    }
+
+    private final class DismissSwipe implements SingleAxisSwipeDetector.Listener {
+        private float mStart;
+        private boolean mPullToPill;
+        private float mPullDistance;
+
+        @Override
+        public void onDragStart(boolean start, float displacement) {
+            if (mRevealAnimator != null) mRevealAnimator.cancel();
+            mPullToPill = displacement > 0f;
+            mStart = mPullToPill ? mRevealProgress : mSwipeProgress;
+            mPullDistance = pillTravelDistance();
+        }
+
+        @Override
+        public boolean onDrag(float displacement) {
+            if (!mIsOpen) return false;
+            if (mPullToPill) {
+                float delta = displacement * (1f - PILL_HANDOFF) / mPullDistance;
+                mRevealProgress = Utilities.boundToRange(mStart - delta, 0f, 1f);
+            } else {
+                float delta = displacement / dp(SWIPE_DISTANCE_DP);
+                mSwipeProgress = Utilities.boundToRange(mStart - delta, 0f, 1f);
+            }
+            applyRevealProgress();
+            return true;
+        }
+
+        @Override
+        public void onDragEnd(float velocity) {
+            mSwipeDetector.finishedScrolling();
+            if (!mIsOpen) return;
+            boolean fling = !mSwipeCancelled && mSwipeDetector.isFling(velocity);
+            mReleaseVelocity = fling ? velocity : 0f;
+            float progress = mPullToPill ? 1f - mRevealProgress : mSwipeProgress;
+            boolean towardExit = mPullToPill ? velocity > 0f : velocity < 0f;
+            boolean dismiss = fling ? towardExit : progress >= 0.4f;
+            if (!mSwipeCancelled && dismiss && progress > 0f) {
+                close(true);
+            } else {
+                revealPanel(true);
+            }
+        }
     }
 
     @Override
@@ -565,7 +831,14 @@ public class SpotlightView extends AbstractFloatingView
         return super.dispatchKeyEvent(event);
     }
 
+    private void showHeldItems() {
+        if (mHeldItems != null && !mHeldItems.isEmpty()) {
+            onSearchResult(mInput.getText().toString(), mHeldItems);
+        }
+    }
+
     private boolean launchFirst() {
+        showHeldItems();
         List<Integer> rows = mAdapter.selectable();
         return !rows.isEmpty() && mAdapter.launchSelected(rows);
     }
@@ -581,8 +854,19 @@ public class SpotlightView extends AbstractFloatingView
         findViewById(R.id.spotlight_clear).setVisibility(mInput.length() == 0 ? GONE : VISIBLE);
         findViewById(R.id.spotlight_mic).setVisibility(
                 mInput.length() == 0 && mCanDictate ? VISIBLE : GONE);
+        mHeldItems = null;
+        animateRefresh(true);
         mSearch.cancel(false);
         mSearch.doSearch(s.toString(), this);
+    }
+
+    @Override
+    public void onSearchResult(String query, ArrayList<AdapterItem> items, int searchResultCode) {
+        if (searchResultCode != INTERMEDIATE) {
+            onSearchResult(query, items);
+        } else if (query.equals(mInput.getText().toString())) {
+            mHeldItems = items;
+        }
     }
 
     @Override
@@ -590,12 +874,16 @@ public class SpotlightView extends AbstractFloatingView
         if (!query.equals(mInput.getText().toString()) || !mIsOpen) {
             return;
         }
+        mHeldItems = null;
         mAdapter.setRows(query, query.trim().isEmpty() ? suggestions(items) : rows(items));
+        animateRefresh(false);
     }
 
     @Override
     public void clearSearchResult() {
+        mHeldItems = null;
         mAdapter.setRows("", new ArrayList<>());
+        animateRefresh(false);
     }
 
     /**
@@ -990,6 +1278,10 @@ public class SpotlightView extends AbstractFloatingView
          */
         boolean handleKey(KeyEvent event) {
             int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                    || code == KeyEvent.KEYCODE_DPAD_CENTER) {
+                showHeldItems();
+            }
             List<Integer> rows = selectable();
             if (rows.isEmpty()) {
                 return false;

@@ -1,0 +1,91 @@
+/*
+ * Copyright (C) 2025-2026 AxionOS Project
+ * Copyright (C) 2026 Lunaris AOSP
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.launcher3.widgets.cards
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract.Instances
+import android.util.Log
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.JulianFields
+
+object CalendarEvents {
+
+    data class Event(val title: String, val begin: Long, val allDay: Boolean)
+
+    private const val TAG = "CardCalendarEvents"
+
+    private val PROJECTION =
+        arrayOf(
+            Instances.TITLE,
+            Instances.BEGIN,
+            Instances.ALL_DAY,
+            Instances.START_DAY,
+            Instances.END_DAY,
+        )
+
+    fun hasPermission(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.READ_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED
+
+    fun queryNext(context: Context): Event? {
+        val today = LocalDate.now()
+        val julianDay = today.getLong(JulianFields.JULIAN_DAY)
+        val now = System.currentTimeMillis()
+        val endOfDay =
+            today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
+        val uri =
+            Instances.CONTENT_URI.buildUpon()
+                .also { ContentUris.appendId(it, now) }
+                .also { ContentUris.appendId(it, endOfDay) }
+                .build()
+        var allDayEvent: Event? = null
+        try {
+            context.contentResolver
+                .query(
+                    uri,
+                    PROJECTION,
+                    "${Instances.VISIBLE}=1",
+                    null,
+                    "${Instances.BEGIN} ASC",
+                )
+                ?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val event =
+                            Event(
+                                cursor.getString(0).orEmpty(),
+                                cursor.getLong(1),
+                                cursor.getInt(2) != 0,
+                            )
+                        if (!event.allDay) return event
+                        if (
+                            allDayEvent == null &&
+                                julianDay in cursor.getLong(3)..cursor.getLong(4)
+                        ) {
+                            allDayEvent = event
+                        }
+                    }
+                }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Cannot read calendar events", e)
+        }
+        return allDayEvent
+    }
+}

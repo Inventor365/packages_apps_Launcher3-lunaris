@@ -134,7 +134,8 @@ public class UniversalSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
                 publish(token, query, withEmptyMessage(appMatches.items, query), callback);
                 return;
             }
-            publish(token, query, new ArrayList<>(appMatches.items), callback);
+            publish(token, query, new ArrayList<>(appMatches.items), callback,
+                    SearchCallback.INTERMEDIATE);
             mWorker.postDelayed(() -> startProviders(token, query, appMatches, callback),
                     DEBOUNCE_MS);
         });
@@ -581,12 +582,17 @@ public class UniversalSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
 
     private void publish(int token, String query, ArrayList<AdapterItem> items,
             SearchCallback<AdapterItem> callback) {
+        publish(token, query, items, callback, SearchCallback.FINAL);
+    }
+
+    private void publish(int token, String query, ArrayList<AdapterItem> items,
+            SearchCallback<AdapterItem> callback, int resultCode) {
         if (token != mRequest.get()) {
             return;
         }
         mResultHandler.post(() -> {
             if (token == mRequest.get()) {
-                callback.onSearchResult(query, items);
+                callback.onSearchResult(query, items, resultCode);
             }
         });
     }

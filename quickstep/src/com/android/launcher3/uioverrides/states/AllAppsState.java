@@ -182,7 +182,9 @@ public class AllAppsState extends LauncherState {
     private static boolean isWorkspaceVisible(Context context, DeviceProfile deviceProfile) {
         if (context != null) {
             String style = AppDrawerStyle.get(context);
-            return !AppDrawerStyle.isFullscreen(style) && !AppDrawerStyle.isVerticalPaged(style);
+            if (AppDrawerStyle.isFullscreen(style) || AppDrawerStyle.isVerticalPaged(style)) {
+                return false;
+            }
         }
         return deviceProfile.getDeviceProperties().isTablet();
     }

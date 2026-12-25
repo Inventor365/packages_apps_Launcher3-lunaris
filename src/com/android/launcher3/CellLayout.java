@@ -61,6 +61,7 @@ import com.android.launcher3.accessibility.DragAndDropAccessibilityDelegate;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.celllayout.CellPosMapper.CellPos;
 import com.android.launcher3.celllayout.DelegatedCellDrawing;
+import com.android.launcher3.celllayout.FreeformPlacement;
 import com.android.launcher3.celllayout.ItemConfiguration;
 import com.android.launcher3.celllayout.ReorderAlgorithm;
 import com.android.launcher3.celllayout.ReorderParameters;
@@ -95,6 +96,8 @@ public class CellLayout extends ViewGroup {
 
     /** The color of the "leave-behind" shape when a folder is opened from Hotseat. */
     private static final int FOLDER_LEAVE_BEHIND_COLOR = Color.argb(160, 245, 245, 245);
+    private static final int FREEFORM_CHANGE_DURATION = 350;
+    private static final float FREEFORM_WIDGET_DROP_FACTOR = 0.25f;
 
     protected final ActivityContext mActivity;
     @ViewDebug.ExportedProperty(category = "launcher")
@@ -117,6 +120,7 @@ public class CellLayout extends ViewGroup {
     // return an (x, y) value from helper functions. Do NOT use them to maintain other state.
     @Thunk final int[] mTmpPoint = new int[2];
     @Thunk final int[] mTempLocation = new int[2];
+    private final float[] mTmpFreeformCenter = new float[2];
 
     @Thunk final Rect mTempOnDrawCellToRect = new Rect();
 
@@ -274,8 +278,10 @@ public class CellLayout extends ViewGroup {
         mGridColor = Themes.getAttrColor(getContext(), R.attr.workspaceAccentColor);
         mGridVisualizationRoundingRadius =
                 res.getDimensionPixelSize(R.dimen.grid_visualization_rounding_radius);
-        mReorderPreviewAnimationMagnitude = (REORDER_PREVIEW_MAGNITUDE
-                * deviceProfile.getWorkspaceIconProfile().getIconSizePx());
+        int iconSizePx = mContainerType == HOTSEAT
+                ? deviceProfile.getHotseatIconSizePx()
+                : deviceProfile.getWorkspaceIconProfile().getIconSizePx();
+        mReorderPreviewAnimationMagnitude = REORDER_PREVIEW_MAGNITUDE * iconSizePx;
 
         // Initialize the data structures used for the drag visualization.
         mEaseOutInterpolator = Interpolators.DECELERATE_QUINT; // Quint ease out
@@ -535,8 +541,7 @@ public class CellLayout extends ViewGroup {
             DelegatedCellDrawing cellDrawing = mDelegatedCellDrawings.get(i);
             canvas.save();
             if (cellDrawing.mDelegateCellX >= 0 && cellDrawing.mDelegateCellY >= 0) {
-                cellToPoint(cellDrawing.mDelegateCellX, cellDrawing.mDelegateCellY, mTempLocation);
-                canvas.translate(mTempLocation[0], mTempLocation[1]);
+                translateToCell(canvas, cellDrawing.mDelegateCellX, cellDrawing.mDelegateCellY);
             }
             cellDrawing.drawUnderItem(canvas);
             canvas.restore();
@@ -615,9 +620,12 @@ public class CellLayout extends ViewGroup {
 
     protected void visualizeGrid(Canvas canvas) {
         DeviceProfile dp = mActivity.getDeviceProfile();
-        int paddingX = Math.min((mCellWidth - dp.getWorkspaceIconProfile().getIconSizePx()) / 2,
+        int iconSizePx = mContainerType == HOTSEAT
+                ? dp.getHotseatIconSizePx()
+                : dp.getWorkspaceIconProfile().getIconSizePx();
+        int paddingX = Math.min((mCellWidth - iconSizePx) / 2,
                 dp.mWorkspaceProfile.getGridVisualizationPaddingX());
-        int paddingY = Math.min((mCellHeight - dp.getWorkspaceIconProfile().getIconSizePx()) / 2,
+        int paddingY = Math.min((mCellHeight - iconSizePx) / 2,
                 dp.mWorkspaceProfile.getGridVisualizationPaddingY());
 
         mVisualizeGridPaint.setStrokeWidth(8);
@@ -674,12 +682,189 @@ public class CellLayout extends ViewGroup {
             DelegatedCellDrawing bg = mDelegatedCellDrawings.get(i);
             canvas.save();
             if (bg.mDelegateCellX >= 0 && bg.mDelegateCellY >= 0) {
-                cellToPoint(bg.mDelegateCellX, bg.mDelegateCellY, mTempLocation);
-                canvas.translate(mTempLocation[0], mTempLocation[1]);
+                translateToCell(canvas, bg.mDelegateCellX, bg.mDelegateCellY);
             }
             bg.drawOverItem(canvas);
             canvas.restore();
         }
+    }
+
+    private void translateToCell(Canvas canvas, int cellX, int cellY) {
+        View child = getChildAt(cellX, cellY);
+        if (child != null && child.getLayoutParams() instanceof CellLayoutLayoutParams lp
+                && lp.isFreeform) {
+            canvas.translate(mShortcutsAndWidgets.getLeft() + lp.x,
+                    mShortcutsAndWidgets.getTop() + lp.y);
+            boolean rotated = lp.freeformRotation != 0f;
+            float pivotX = rotated ? child.getPivotX() : lp.width / 2f;
+            float pivotY = rotated ? child.getPivotY() : lp.height / 2f;
+            canvas.rotate(lp.freeformRotation, pivotX, pivotY);
+            canvas.scale(lp.freeformScale, lp.freeformScale, pivotX, pivotY);
+            return;
+        }
+        cellToPoint(cellX, cellY, mTempLocation);
+        canvas.translate(mTempLocation[0], mTempLocation[1]);
+    }
+
+    public boolean isFreeformEnabled() {
+        return mShortcutsAndWidgets.isFreeformEnabled();
+    }
+
+    void setFreeformEnabled(boolean enabled, boolean animate) {
+        if (!animate || !isLaidOut()) {
+            mShortcutsAndWidgets.setFreeformEnabled(enabled);
+            return;
+        }
+        animateFreeformChange(() -> mShortcutsAndWidgets.setFreeformEnabled(enabled));
+    }
+
+    void animateFreeformChange(Runnable change) {
+        int count = mShortcutsAndWidgets.getChildCount();
+        View[] children = new View[count];
+        float[][] centers = new float[count][2];
+        float[] sizes = new float[count];
+        float[] rotations = new float[count];
+        for (int i = 0; i < count; i++) {
+            View child = mShortcutsAndWidgets.getChildAt(i);
+            if (!(child instanceof Reorderable item) || child.getVisibility() != VISIBLE) continue;
+            children[i] = child;
+            rotations[i] = child.getRotation();
+            mShortcutsAndWidgets.getVisualCenter(child, centers[i]);
+            MultiTranslateDelegate translate = item.getTranslateDelegate();
+            centers[i][0] += translate.getTranslationX(INDEX_REORDER_PREVIEW_OFFSET).getValue();
+            centers[i][1] += translate.getTranslationY(INDEX_REORDER_PREVIEW_OFFSET).getValue();
+            CellLayoutLayoutParams lp = (CellLayoutLayoutParams) child.getLayoutParams();
+            sizes[i] = mShortcutsAndWidgets.getVisualSize(child)
+                    * item.getReorderBounceScale() / lp.freeformScale;
+        }
+        change.run();
+        for (int i = 0; i < count; i++) {
+            if (children[i] != null) {
+                animateFreeformFrom(children[i], centers[i][0], centers[i][1], sizes[i],
+                        rotations[i]);
+            }
+        }
+    }
+
+    void animateFreeformFrom(View child, float centerX, float centerY, float visualSize,
+            float startRotation) {
+        if (!(child instanceof Reorderable item)
+                || child.getParent() != mShortcutsAndWidgets) return;
+        CellLayoutLayoutParams lp = (CellLayoutLayoutParams) child.getLayoutParams();
+        Animator running = mReorderAnimators.remove(lp);
+        if (running != null) running.cancel();
+        lp.isLockedToGrid = true;
+        mShortcutsAndWidgets.measureChild(child);
+        mShortcutsAndWidgets.layoutChild(child);
+        float[] center = new float[2];
+        mShortcutsAndWidgets.getVisualCenter(child, center);
+        float dx = centerX - center[0];
+        float dy = centerY - center[1];
+        float newSize = mShortcutsAndWidgets.getVisualSize(child);
+        float startScale = newSize > 0 && visualSize > 0 ? visualSize / newSize : 1f;
+        boolean scales = Math.abs(startScale - 1f) > 0.01f;
+        float rotationDelta =
+                FreeformPlacement.normalizeRotation(startRotation - lp.freeformRotation);
+        boolean rotates = Math.abs(rotationDelta) > 0.5f;
+        MultiTranslateDelegate translate = item.getTranslateDelegate();
+        translate.setTranslation(INDEX_REORDER_PREVIEW_OFFSET, dx, dy);
+        if (Math.abs(dx) < 1f && Math.abs(dy) < 1f && !scales && !rotates) {
+            translate.setTranslation(INDEX_REORDER_PREVIEW_OFFSET, 0, 0);
+            return;
+        }
+        if (scales) item.setReorderBounceScale(lp.freeformScale * startScale);
+        if (rotates) {
+            child.setRotation(lp.freeformRotation + rotationDelta);
+            mShortcutsAndWidgets.updateRotationPivot(child);
+        }
+        ValueAnimator animator = ValueAnimator.ofFloat(1f, 0f);
+        animator.setDuration(FREEFORM_CHANGE_DURATION);
+        animator.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
+        animator.addUpdateListener(a -> {
+            float progress = (float) a.getAnimatedValue();
+            translate.setTranslation(INDEX_REORDER_PREVIEW_OFFSET, dx * progress, dy * progress);
+            if (scales) {
+                item.setReorderBounceScale(
+                        lp.freeformScale * (1f + (startScale - 1f) * progress));
+            }
+            if (rotates) child.setRotation(lp.freeformRotation + rotationDelta * progress);
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (scales) item.setReorderBounceScale(lp.freeformScale);
+                if (rotates) {
+                    child.setRotation(lp.freeformRotation);
+                    if (lp.freeformRotation == 0f) child.resetPivot();
+                }
+                mReorderAnimators.remove(lp, animator);
+            }
+        });
+        mReorderAnimators.put(lp, animator);
+        animator.start();
+    }
+
+    @Nullable
+    View getChildAtPoint(float x, float y) {
+        if (isFreeformEnabled()) {
+            return mShortcutsAndWidgets.getFreeformChildAt(
+                    x - mShortcutsAndWidgets.getLeft(), y - mShortcutsAndWidgets.getTop());
+        }
+        pointToCellExact((int) x, (int) y, mTmpPoint);
+        return getChildAt(mTmpPoint[0], mTmpPoint[1]);
+    }
+
+    private float getFreeformDropRadius(View child) {
+        Rect bounds = mTempRect;
+        bounds.set(0, 0, child.getWidth(), child.getHeight());
+        float factor = FREEFORM_WIDGET_DROP_FACTOR;
+        float scale = 1f;
+        if (child instanceof DraggableView draggable
+                && draggable.getViewType() == DRAGGABLE_ICON) {
+            draggable.getWorkspaceVisualDragBounds(bounds);
+            factor = ICON_VISIBLE_AREA_FACTOR / 2;
+            scale = ((CellLayoutLayoutParams) child.getLayoutParams()).freeformScale;
+        }
+        return factor * scale * Math.min(bounds.width(), bounds.height());
+    }
+
+    void findFreeformDropCell(float x, float y, @Nullable View ignore, int[] result) {
+        result[0] = result[1] = -1;
+        float best = Float.MAX_VALUE;
+        float relativeX = x - mShortcutsAndWidgets.getLeft();
+        float relativeY = y - mShortcutsAndWidgets.getTop();
+        for (int i = 0; i < mShortcutsAndWidgets.getChildCount(); i++) {
+            View child = mShortcutsAndWidgets.getChildAt(i);
+            if (child == ignore || !(child.getTag() instanceof ItemInfo)) continue;
+            mShortcutsAndWidgets.getVisualCenter(child, mTmpFreeformCenter);
+            float distance = (float) Math.hypot(
+                    relativeX - mTmpFreeformCenter[0], relativeY - mTmpFreeformCenter[1]);
+            if (distance < best && distance <= getFreeformDropRadius(child)) {
+                CellLayoutLayoutParams lp = (CellLayoutLayoutParams) child.getLayoutParams();
+                best = distance;
+                result[0] = lp.getCellX();
+                result[1] = lp.getCellY();
+            }
+        }
+    }
+
+    void getFreeformBounds(FreeformPlacement placement, Rect bounds) {
+        int gridWidth = mShortcutsAndWidgets.getGridWidth();
+        int gridHeight = mShortcutsAndWidgets.getGridHeight();
+        int width = placement.hasSize()
+                ? Math.round(placement.getWidth() * gridWidth) : bounds.width();
+        int height = placement.hasSize()
+                ? Math.round(placement.getHeight() * gridHeight) : bounds.height();
+        int boundingWidth = Math.round(placement.boundingWidth(width, height));
+        int boundingHeight = Math.round(placement.boundingHeight(width, height));
+        int left = Utilities.boundToRange(
+                Math.round(placement.getCenterX() * gridWidth - boundingWidth / 2f),
+                0, Math.max(0, gridWidth - boundingWidth)) + (boundingWidth - width) / 2;
+        int top = Utilities.boundToRange(
+                Math.round(placement.getCenterY() * gridHeight - boundingHeight / 2f),
+                0, Math.max(0, gridHeight - boundingHeight)) + (boundingHeight - height) / 2;
+        bounds.set(left, top, left + width, top + height);
+        bounds.offset(mShortcutsAndWidgets.getLeft(), mShortcutsAndWidgets.getTop());
     }
 
     /**
@@ -707,7 +892,8 @@ public class CellLayout extends ViewGroup {
             child.getMeasuredHeight(),
             child.getPaddingTop(),
             1,
-            1);
+            1,
+            mContainerType == HOTSEAT);
 
         mFolderLeaveBehind.mDelegateCellX = x;
         mFolderLeaveBehind.mDelegateCellY = y;
@@ -936,6 +1122,12 @@ public class CellLayout extends ViewGroup {
 
     private void getWorkspaceCellVisualCenter(int cellX, int cellY, int[] outPoint) {
         View child = getChildAt(cellX, cellY);
+        if (child != null && isFreeformEnabled()) {
+            mShortcutsAndWidgets.getVisualCenter(child, mTmpFreeformCenter);
+            outPoint[0] = Math.round(mTmpFreeformCenter[0]) + mShortcutsAndWidgets.getLeft();
+            outPoint[1] = Math.round(mTmpFreeformCenter[1]) + mShortcutsAndWidgets.getTop();
+            return;
+        }
         if (child instanceof DraggableView) {
             DraggableView draggableChild = (DraggableView) child;
             if (draggableChild.getViewType() == DRAGGABLE_ICON) {
@@ -954,9 +1146,15 @@ public class CellLayout extends ViewGroup {
      * Returns the max distance from the center of a cell that can accept a drop to create a folder.
      */
     public float getFolderCreationRadius(int[] targetCell) {
+        if (isFreeformEnabled()) {
+            View child = getChildAt(targetCell[0], targetCell[1]);
+            return child == null ? -1f : getFreeformDropRadius(child);
+        }
         DeviceProfile grid = mActivity.getDeviceProfile();
-        float iconVisibleRadius = ICON_VISIBLE_AREA_FACTOR
-                * grid.getWorkspaceIconProfile().getIconSizePx() / 2;
+        int iconSizePx = mContainerType == HOTSEAT
+                ? grid.getHotseatIconSizePx()
+                : grid.getWorkspaceIconProfile().getIconSizePx();
+        float iconVisibleRadius = ICON_VISIBLE_AREA_FACTOR * iconSizePx / 2;
         // Halfway between reorder radius and icon.
         return (getReorderRadius(targetCell, 1, 1) + iconVisibleRadius) / 2;
     }

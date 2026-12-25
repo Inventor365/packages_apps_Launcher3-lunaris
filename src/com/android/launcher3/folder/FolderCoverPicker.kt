@@ -502,7 +502,8 @@ private class FolderCoverPreviewView(context: Context, folderId: Int) : View(con
         canvas.clipPath(clip)
         val blurred =
             cover.useFolderBackground && blur.isEnabled() && windowManager?.isCrossWindowBlurEnabled == true &&
-                (blur.resolveBlurRadiusPx(baseBlurRadius) > 0f || blur.isTintOverrideEnabled()) &&
+                (blur.resolveBlurRadiusPx(baseBlurRadius) > 0f || blur.isTintOverrideEnabled() ||
+                    blur.isLiquidGlassActive()) &&
                 blur.draw(canvas, bounds, clip, cornerRadius)
         if (cover.useFolderBackground && !blurred) canvas.drawColor(folderColor)
         cover.draw(canvas, bounds, colors, if (blurred) FolderIcon.getFolderBlurTint(context) else folderColor)

@@ -43,10 +43,10 @@ class SessionFailureTask(val packageName: String, val user: UserHandle) : ModelU
             if (isAppArchived) {
                 // Remove package icon cache entry for archived app in case of a session
                 // failure.
-                iconCache.remove(
-                    ComponentName(packageName, packageName + BaseIconCache.EMPTY_CLASS_NAME),
-                    user,
-                )
+                val packageComponent =
+                    ComponentName(packageName, packageName + BaseIconCache.EMPTY_CLASS_NAME)
+                iconCache.remove(packageComponent, user)
+                iconCache.drawerCache?.remove(packageComponent, user)
                 val updatedItems =
                     dataModel.updateAndCollectWorkspaceItemInfos(
                         user,

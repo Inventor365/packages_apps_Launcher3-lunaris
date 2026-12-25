@@ -17,6 +17,8 @@
 package com.android.launcher3.model.data
 
 import android.content.Context
+import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS
+import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS_PREDICTION
 
 /**
  * Represents predictive icons, used for example in Hotseat prediction icons and in AllApps
@@ -25,5 +27,8 @@ import android.content.Context
  */
 class PredictedItemInfo(src: WorkspaceItemInfo) : WorkspaceItemInfo(src), WorkspaceItemFactory {
 
-    override fun makeWorkspaceItem(context: Context) = WorkspaceItemInfo(this)
+    override fun makeWorkspaceItem(context: Context) =
+        WorkspaceItemInfo(this).also {
+            if (it.container == CONTAINER_ALL_APPS_PREDICTION) it.container = CONTAINER_ALL_APPS
+        }
 }

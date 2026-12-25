@@ -49,14 +49,16 @@ public class ThirdPartyIconProvider extends LauncherIconProvider {
             usedFallback[0] = true;
             return super.getIcon(info, iconDpi);
         };
-        Drawable icon = ThirdPartyIconUtils.getByKey(mContext, key, iconDpi, fallback);
+        Drawable icon = ThirdPartyIconUtils.getByKey(
+                mContext, key, getSurface(), iconDpi, fallback);
 
         if (icon == null) {
             return fallback.get();
         }
         if (!(icon instanceof AdaptiveIconDrawable)) {
             if (!usedFallback[0]
-                    && !IconDatabase.VALUE_DEFAULT.equals(IconDatabase.getByComponent(mContext, key))
+                    && !IconDatabase.VALUE_DEFAULT.equals(
+                            IconDatabase.getByComponent(mContext, key, getSurface()))
                     && LauncherPrefs.get(mContext).get(ThemeManager.PREF_RESHAPE_PACK_ICONS)) {
                 return PackIconWrapper.wrap(icon);
             }

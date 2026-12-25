@@ -15,7 +15,10 @@
  */
 package com.android.launcher3.folder;
 
+import android.graphics.Matrix;
 import android.graphics.drawable.Drawable;
+
+import androidx.annotation.Nullable;
 
 import com.android.launcher3.model.data.ItemInfo;
 
@@ -31,6 +34,7 @@ class PreviewItemDrawingParams {
     public boolean hidden;
     public Drawable drawable;
     public ItemInfo item;
+    @Nullable Matrix landingMatrix;
 
     PreviewItemDrawingParams(float transX, float transY, float scale) {
         this.transX = transX;

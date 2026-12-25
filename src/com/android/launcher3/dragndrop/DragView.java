@@ -63,6 +63,8 @@ import com.android.app.animation.Interpolators;
 import com.android.launcher3.Flags;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.anim.PendingAnimation;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.icons.FastBitmapDrawable;
 import com.android.launcher3.icons.IconNormalizer;
@@ -70,6 +72,8 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.BaseDragLayer;
+
+import java.util.function.Supplier;
 
 /** A custom view for rendering an icon, folder, shortcut or widget during drag-n-drop. */
 public abstract class DragView<T extends Context & ActivityContext> extends FrameLayout {
@@ -99,6 +103,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     protected final T mActivity;
     private final BaseDragLayer<T> mDragLayer;
     private boolean mHasDrawn = false;
+    private float mDropRotation;
 
     final ValueAnimator mScaleAnim;
     final ValueAnimator mShiftAnim;
@@ -120,6 +125,13 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     private Path mScaledMaskPath;
     private Drawable mBadge;
     private int mItemType;
+
+    private IconSurface mIconSurface = IconSurface.HOME;
+    private boolean mHasSeparateIcons;
+    @Nullable private Supplier<FastBitmapDrawable> mDropIconSupplier;
+    @Nullable private Drawable mDropIcon;
+    private float mDropIconFadeStart;
+    private float mDropIconProgress;
 
     public DragView(T launcher, Drawable drawable, int registrationX,
             int registrationY, final float initialScale, final float scaleOnDrop,
@@ -164,7 +176,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
         addView(content, new LayoutParams(width, height));
 
         // If there is already a scale set on the content, we don't want to clip the children.
-        if (content.getScaleX() != 1 || content.getScaleY() != 1) {
+        if (content.getScaleX() != 1 || content.getScaleY() != 1 || content.getRotation() != 0) {
             setClipChildren(false);
             setClipToPadding(false);
         }
@@ -232,6 +244,46 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
         setWillNotDraw(false);
     }
 
+    public void setSourceRotation(float rotation) {
+        mDropRotation = rotation;
+        setRotation(rotation);
+    }
+
+    public void setDropTarget(@Nullable View target) {
+        mDropRotation = target == null || target == mContent ? 0f : target.getRotation();
+    }
+
+    public float getDropRotation() {
+        return mDropRotation;
+    }
+
+    public void setDropIcon(IconSurface surface, Supplier<FastBitmapDrawable> iconSupplier) {
+        mDropIconSupplier = mHasSeparateIcons && mIconSurface != surface ? iconSupplier : null;
+    }
+
+    public void addDropIconFade(PendingAnimation anim) {
+        if (mDropIconSupplier != null) {
+            anim.addOnFrameListener(a -> updateDropIcon(a.getAnimatedFraction()));
+        }
+    }
+
+    private void updateDropIcon(float fraction) {
+        if (mDropIcon == null) {
+            FastBitmapDrawable icon =
+                    mDropIconSupplier == null ? null : mDropIconSupplier.get();
+            if (icon == null) {
+                return;
+            }
+            int inset = mBlurSizeOutline / 2;
+            mDropIcon = icon.getConstantState().newDrawable();
+            mDropIcon.setBounds(inset, inset, mWidth - inset, mHeight - inset);
+            mDropIconFadeStart = fraction;
+        }
+        mDropIconProgress = mDropIconFadeStart >= 1 ? 1 : Utilities.boundToRange(
+                (fraction - mDropIconFadeStart) / (1 - mDropIconFadeStart), 0f, 1f);
+        invalidate();
+    }
+
     /** Callback invoked when the scale animation ends. */
     public void setOnScaleAnimEndCallback(Runnable callback) {
         mOnScaleAnimEndCallback = callback;
@@ -249,6 +301,9 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     @TargetApi(Build.VERSION_CODES.O)
     public void setItemInfo(final ItemInfo info) {
         mItemType = info.itemType;
+        mIconSurface = IconSurface.forItem(info);
+        mHasSeparateIcons = mIconSurface != IconSurface.HOME
+                && IconSurface.hasSeparateIcons(getContext(), info);
         if (info.spanX > 1 || info.spanY > 1) {
             return;
         }
@@ -259,7 +314,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
             int h = mHeight;
             Pair<AdaptiveIconDrawable, Drawable> fullDrawable = Utilities.getFullDrawable(
                     mActivity, info, w, h,
-                    themeManager.isIconThemeEnabled());
+                    mIconSurface.isThemed(getContext()));
             if (fullDrawable != null && fullDrawable.first != null) {
                 AdaptiveIconDrawable adaptiveIcon = fullDrawable.first;
                 int blurMargin = (int) mActivity.getResources()
@@ -360,6 +415,21 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
 
     @Override
     public void draw(Canvas canvas) {
+        if (mDropIcon == null || mDropIconProgress <= 0.5f) {
+            drawDragContent(canvas);
+        } else {
+            int saveCount = canvas.saveLayerAlpha(0, 0, mWidth, mHeight,
+                    Math.round(510 * (1 - mDropIconProgress)));
+            drawDragContent(canvas);
+            canvas.restoreToCount(saveCount);
+        }
+        if (mDropIcon != null) {
+            mDropIcon.setAlpha(Math.round(255 * Math.min(1f, 2 * mDropIconProgress)));
+            mDropIcon.draw(canvas);
+        }
+    }
+
+    private void drawDragContent(Canvas canvas) {
         super.draw(canvas);
 
         // Draw after the content
@@ -386,6 +456,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
         newContent.setScaleType(ImageView.ScaleType.FIT_XY);
         newContent.measure(makeMeasureSpec(mWidth, EXACTLY), makeMeasureSpec(mHeight, EXACTLY));
         newContent.layout(0, 0, mWidth, mHeight);
+        newContent.setRotation(mContent.getRotation());
         addViewInLayout(newContent, 0, new LayoutParams(mWidth, mHeight));
 
         AnimatorSet anim = new AnimatorSet();
@@ -511,8 +582,14 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
             view.measure(makeMeasureSpec(mWidth, EXACTLY), makeMeasureSpec(mHeight, EXACTLY));
             view.layout(mContent.getLeft(), mContent.getTop(),
                     mContent.getRight(), mContent.getBottom());
-            setClipToOutline(mContent.getClipToOutline());
-            setOutlineProvider(mContent.getOutlineProvider());
+            view.setRotation(mContent.getRotation());
+            if (mContent.getRotation() == 0f) {
+                setClipToOutline(mContent.getClipToOutline());
+                setOutlineProvider(mContent.getOutlineProvider());
+            } else {
+                view.setClipToOutline(mContent.getClipToOutline());
+                view.setOutlineProvider(mContent.getOutlineProvider());
+            }
             addViewInLayout(view, indexOfChild(mContent), mContent.getLayoutParams(), true);
 
             removeViewInLayout(mContent);

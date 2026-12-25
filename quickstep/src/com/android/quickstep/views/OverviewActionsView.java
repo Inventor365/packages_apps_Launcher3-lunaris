@@ -21,9 +21,16 @@ import static com.android.launcher3.util.OverviewReleaseFlags.enableGridOnlyOver
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.util.AttributeSet;
+import android.view.CrossWindowBlurListeners;
 import android.view.HapticFeedbackConstants;
 import android.util.Log;
 import android.util.TypedValue;
@@ -44,6 +51,7 @@ import android.widget.TextView;
 import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 
+import com.android.axion.blur.ui.view.AxViewBackdropBlur;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.LauncherPrefs;
@@ -54,6 +62,7 @@ import com.android.launcher3.util.DisplayController;
 import com.android.launcher3.util.MemoryUtils;
 import com.android.launcher3.util.MultiValueAlpha;
 import com.android.launcher3.util.NavigationMode;
+import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.VibratorWrapper;
 import com.android.quickstep.TaskOverlayFactory.OverlayUICallbacks;
 import com.android.quickstep.util.LayoutUtils;
@@ -62,7 +71,9 @@ import com.android.wm.shell.shared.TypefaceUtils.FontFamily;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.function.Consumer;
 
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 
@@ -169,6 +180,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
     private boolean mIsNewStyle;
+    private boolean mHasIconButtons;
     private ImageButton mSplitButton;
     /**
      * The "save app pair" button. Currently this is the only button that is not contained in
@@ -212,9 +224,48 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     private boolean mLockPillAtThreshold = false;
     private boolean mLockPillInitialLocked = false;
 
+    private static final float BLUR_SURFACE_ALPHA = 0.4f;
+
+    private final AxViewBackdropBlur mBackdropBlur = new AxViewBackdropBlur(this, false);
+    private final ArrayList<BlurTarget> mBlurTargets = new ArrayList<>();
+    private final Consumer<Boolean> mCrossWindowBlurListener =
+            this::onCrossWindowBlurEnabledChanged;
+    private boolean mActionsBlur;
+    private int mBlurDepth;
+    private boolean mCrossWindowBlurEnabled;
+    private boolean mBlurBackgroundsApplied;
+
+    private static final class BlurTarget {
+        final View view;
+        final Drawable original;
+        final GradientDrawable shape;
+        GradientDrawable surface;
+
+        BlurTarget(View view, Drawable original, GradientDrawable shape) {
+            this.view = view;
+            this.original = original;
+            this.shape = shape;
+        }
+    }
+
     private static final long LOCK_PILL_FADE_DURATION = 180L;
     private static final PathInterpolator LOCK_PILL_INTERP =
             new PathInterpolator(0.2f, 0f, 0f, 1f);
+
+    public static int getLayoutRes(Context context) {
+        switch (LauncherPrefs.RECENTS_OVERVIEW_STYLE.get(context)) {
+            case "legacy":
+                return R.layout.overview_actions_container_legacy;
+            case "centered":
+                return R.layout.overview_actions_container_centered;
+            case "icons_pill":
+                return R.layout.overview_actions_container_icons_pill;
+            case "icons_round":
+                return R.layout.overview_actions_container_icons_round;
+            default:
+                return R.layout.overview_actions_container;
+        }
+    }
 
     public OverviewActionsView(Context context) {
         this(context, null);
@@ -227,10 +278,14 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     public OverviewActionsView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr, 0);
         mPrefs = LauncherPrefs.getPrefs(context);
-        mIsNewStyle = LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(context);
+        String overviewStyle = LauncherPrefs.RECENTS_OVERVIEW_STYLE.get(context);
+        mIsNewStyle = "new".equals(overviewStyle);
+        mHasIconButtons = mIsNewStyle || "icons_pill".equals(overviewStyle)
+                || "icons_round".equals(overviewStyle);
         mScreenshot = LauncherPrefs.RECENTS_SCREENSHOT.get(context);
         mClearAll = LauncherPrefs.RECENTS_CLEAR_ALL.get(context);
         mLens = LauncherPrefs.RECENTS_LENS.get(context);
+        updateBlurPreferences();
     }
 
     @Override
@@ -240,6 +295,13 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
             mPrefs.registerOnSharedPreferenceChangeListener(this);
             mPrefsRegistered = true;
         }
+        updateBlurPreferences();
+        mBackdropBlur.setOnCustomizationChangedListener(this::updateBlurState);
+        mBackdropBlur.onAttachedToWindow();
+        mCrossWindowBlurEnabled = CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled();
+        CrossWindowBlurListeners.getInstance().addListener(
+                getContext().getMainExecutor(), mCrossWindowBlurListener);
+        updateBlurState();
     }
 
     @Override
@@ -250,7 +312,126 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
             mPrefs.unregisterOnSharedPreferenceChangeListener(this);
             mPrefsRegistered = false;
         }
+        CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
+        mBackdropBlur.setOnCustomizationChangedListener(null);
+        mBackdropBlur.onDetachedFromWindow();
         super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        mBackdropBlur.onVisibilityAggregated(isVisible);
+    }
+
+    @Override
+    protected boolean verifyDrawable(Drawable who) {
+        return super.verifyDrawable(who) || mBackdropBlur.verifyDrawable(who);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mBlurBackgroundsApplied) {
+            for (BlurTarget target : mBlurTargets) {
+                updateBlurCornerRadius(target);
+            }
+        }
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (mBlurBackgroundsApplied && canvas.isHardwareAccelerated()) {
+            for (BlurTarget target : mBlurTargets) {
+                mBackdropBlur.draw(canvas, target.view);
+            }
+        }
+        super.dispatchDraw(canvas);
+    }
+
+    private void onCrossWindowBlurEnabledChanged(boolean enabled) {
+        mCrossWindowBlurEnabled = enabled;
+        updateBlurState();
+    }
+
+    private void updateBlurPreferences() {
+        mActionsBlur = LauncherPrefs.RECENTS_ACTIONS_BLUR.get(getContext());
+        mBlurDepth = Math.max(0, LauncherPrefs.BLUR_DEPTH.get(getContext()));
+        mBackdropBlur.setBlurRadiusPx(mBlurDepth);
+    }
+
+    private boolean isBlurAvailable() {
+        return mActionsBlur && mCrossWindowBlurEnabled && isAttachedToWindow()
+                && isHardwareAccelerated() && !mBlurTargets.isEmpty()
+                && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
+                        || mBackdropBlur.isTintOverrideEnabled()
+                        || mBackdropBlur.isLiquidGlassActive());
+    }
+
+    private void updateBlurState() {
+        boolean available = isBlurAvailable();
+        mBackdropBlur.setEnabled(available);
+        applyBlurBackgrounds(available);
+        invalidate();
+    }
+
+    private void collectBlurTargets() {
+        mBlurTargets.clear();
+        int[] ids = {R.id.action_screenshot, R.id.action_split, R.id.action_lens,
+                R.id.action_clear_all, R.id.action_save_app_pair};
+        for (int id : ids) {
+            View view = findViewById(id);
+            if (view == null) continue;
+            Drawable background = view.getBackground();
+            Drawable base = background instanceof RippleDrawable ripple
+                    && ripple.getNumberOfLayers() > 0 ? ripple.getDrawable(0) : background;
+            if (base instanceof GradientDrawable shape && shape.getConstantState() != null) {
+                mBlurTargets.add(new BlurTarget(view, background, shape));
+            }
+        }
+    }
+
+    private void applyBlurBackgrounds(boolean blur) {
+        if (!blur && !mBlurBackgroundsApplied) return;
+        for (BlurTarget target : mBlurTargets) {
+            if (blur) {
+                GradientDrawable surface = (GradientDrawable) target.shape.getConstantState()
+                        .newDrawable(getResources(), target.view.getContext().getTheme())
+                        .mutate();
+                surface.setAlpha(mBackdropBlur.isTintOverrideEnabled()
+                        ? 0 : Math.round(255 * BLUR_SURFACE_ALPHA));
+                target.surface = surface;
+                updateBlurCornerRadius(target);
+                GradientDrawable mask = new GradientDrawable();
+                mask.setColor(Color.WHITE);
+                mask.setCornerRadius(surface.getCornerRadius());
+                target.view.setBackground(surface);
+                target.view.setForeground(new RippleDrawable(ColorStateList.valueOf(
+                        Themes.getAttrColor(target.view.getContext(),
+                                android.R.attr.colorControlHighlight)), null, mask));
+            } else {
+                target.surface = null;
+                target.view.setBackground(target.original);
+                target.view.setForeground(null);
+            }
+        }
+        mBlurBackgroundsApplied = blur;
+    }
+
+    private void updateBlurCornerRadius(BlurTarget target) {
+        if (target.surface == null) return;
+        float radius = target.shape.getCornerRadius();
+        int width = target.view.getWidth();
+        int height = target.view.getHeight();
+        if (width > 0 && height > 0) {
+            radius = Math.min(radius, Math.min(width, height) / 2f);
+        }
+        target.surface.setCornerRadius(radius);
+        if (target.view.getForeground() instanceof RippleDrawable ripple
+                && ripple.findDrawableByLayerId(android.R.id.mask)
+                        instanceof GradientDrawable mask) {
+            mask.setCornerRadius(radius);
+        }
     }
 
     private void clearChildClickListeners() {
@@ -276,7 +457,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // These will take up the same space on the screen and alternate visibility as needed.
         // Currently, the only grouped task action is "save app pairs".
         mActionButtons = findViewById(R.id.action_buttons);
-        if (mIsNewStyle) {
+        if (mHasIconButtons) {
             mSaveAppPairButton = findViewById(R.id.action_save_app_pair);
             mMultiValueAlphas[ACTIONS_ALPHAS] = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
             mMultiValueAlphas[GROUP_ACTIONS_ALPHAS] =
@@ -302,6 +483,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         mLockPillContainer = findViewById(R.id.lock_pill_container);
         mLockPillText = findViewById(R.id.lock_pill_text);
         mLockPillIcon = findViewById(R.id.lock_pill_icon);
+        collectBlurTargets();
         updateVisibilities();
     }
 
@@ -362,12 +544,12 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // an ImageButton in go launcher (does not share a common class with Button). Take care when
         // casting this.
         View screenshotButton = findViewById(R.id.action_screenshot);
-        View screenshotButtonSpace = mIsNewStyle ? findViewById(R.id.action_screenshot_space) : null;
+        View screenshotButtonSpace = mHasIconButtons ? findViewById(R.id.action_screenshot_space) : null;
         screenshotButton.setOnClickListener(this);
         screenshotButton.setVisibility(mScreenshot ? VISIBLE : GONE);
         if (screenshotButtonSpace != null) screenshotButtonSpace.setVisibility(mScreenshot ? VISIBLE : GONE);
 
-        if (mIsNewStyle) {
+        if (mHasIconButtons) {
             mSplitButton = findViewById(R.id.action_split);
             mSplitButton.setOnClickListener(this);
             mSaveAppPairButton.setOnClickListener(this);
@@ -378,18 +560,18 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
 
         View clearallButton = findViewById(R.id.action_clear_all);
-        View clearallButtonSpace = mIsNewStyle ? findViewById(R.id.clear_all_container) : null;
+        View clearallButtonSpace = mHasIconButtons ? findViewById(R.id.clear_all_container) : null;
         clearallButton.setOnClickListener(this);
         clearallButton.setVisibility(mClearAll ? VISIBLE : GONE);
         if (clearallButtonSpace != null) clearallButtonSpace.setVisibility(mClearAll ? VISIBLE : GONE);
 
         View lensButton = findViewById(R.id.action_lens);
-        View lensButtonSpace = mIsNewStyle ? findViewById(R.id.action_lens_space) : null;
+        View lensButtonSpace = mHasIconButtons ? findViewById(R.id.action_lens_space) : null;
         lensButton.setOnClickListener(this);
         lensButton.setVisibility(mLens && Utilities.isGSAEnabled(getContext()) ? VISIBLE : GONE);
         if (lensButtonSpace != null) lensButtonSpace.setVisibility(mLens && Utilities.isGSAEnabled(getContext()) ? VISIBLE : GONE);
 
-        if (mIsNewStyle) {
+        if (mHasIconButtons) {
             updateSecondActionsRowVisibility();
         }
     }
@@ -524,6 +706,11 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
             mClearAll = prefs.getBoolean(key, true);
         } else if (LauncherPrefs.RECENTS_LENS.getSharedPrefKey().equals(key)) {
             mLens = prefs.getBoolean(key, false);
+        } else if (LauncherPrefs.RECENTS_ACTIONS_BLUR.getSharedPrefKey().equals(key)
+                || LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key)) {
+            updateBlurPreferences();
+            updateBlurState();
+            return;
         }
         updateVisibilities();
     }
@@ -623,7 +810,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
      * @param enable Whether to enable the hidden flag: True will cause view to be hidden.
      */
     void updateSplitButtonHiddenFlags(@SplitButtonHiddenFlags int flag, boolean enable) {
-        View splitButton = mIsNewStyle ? mSplitButton : mSplitButtonLegacy;
+        View splitButton = mHasIconButtons ? mSplitButton : mSplitButtonLegacy;
         if (splitButton == null) return;
         if (enable) {
             mSplitButtonHiddenFlags |= flag;
@@ -633,13 +820,13 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         int desiredVisibility = mSplitButtonHiddenFlags == 0 ? VISIBLE : GONE;
         if (splitButton.getVisibility() != desiredVisibility) {
             splitButton.setVisibility(desiredVisibility);
-            if (mIsNewStyle) {
+            if (mHasIconButtons) {
                 View splitButtonSpace = findViewById(R.id.action_split_space);
                 if (splitButtonSpace != null) splitButtonSpace.setVisibility(desiredVisibility);
             }
             mActionButtons.requestLayout();
 
-            if (mIsNewStyle) {
+            if (mHasIconButtons) {
                 updateSecondActionsRowVisibility();
             }
         }
@@ -670,7 +857,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
      */
     public boolean areActionsButtonsVisible() {
         return mActionButtons.getVisibility() == View.VISIBLE
-                || (mIsNewStyle ? mSaveAppPairButton : mSaveAppPairButtonLegacy).getVisibility() == View.VISIBLE;
+                || (mHasIconButtons ? mSaveAppPairButton : mSaveAppPairButtonLegacy).getVisibility() == View.VISIBLE;
     }
 
     /**
@@ -684,7 +871,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     /** Updates vertical margins for different navigation mode or configuration changes. */
     public void updateVerticalMargin(NavigationMode mode) {
         updateActionBarPosition(mActionButtons);
-        updateActionBarPosition(mIsNewStyle ? mSaveAppPairButton : mSaveAppPairButtonLegacy);
+        updateActionBarPosition(mHasIconButtons ? mSaveAppPairButton : mSaveAppPairButtonLegacy);
     }
 
     /** Positions actions buttons according to device settings and insets. */
@@ -734,7 +921,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
         requestLayout();
 
-        if (mIsNewStyle) {
+        if (mHasIconButtons) {
             int splitIconRes = dp.isLeftRightSplit
                     ? R.drawable.ic_split_horizontal
                     : R.drawable.ic_split_vertical;

@@ -30,6 +30,7 @@ import android.graphics.drawable.LayerDrawable
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import com.android.internal.R as InternalR
+import com.android.internal.graphics.drawable.AxBlurCustomization
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.launcher3.R
 import com.android.launcher3.dagger.ActivityContextSingleton
@@ -108,7 +109,7 @@ constructor(
         val blurDrawable =
             viewRoot.createBackgroundBlurDrawable()?.apply {
                 setVisible(false, false)
-                setBlurRadius(folderBlurRadius.toInt())
+                applyCustomizationToBlurDrawable(this, folderBlurRadius)
                 radii.applyTo(this)
             } ?: return null
 
@@ -121,8 +122,18 @@ constructor(
             backdrop.endRecording()
         }
         backdrop.setPosition(0, 0, dragLayer.width, dragLayer.height)
+        val resolvedBackdropRadius =
+            AxBlurCustomization.getInstance(context).state.resolveRadius(context, folderBlurRadius)
         backdrop.setRenderEffect(
-            RenderEffect.createBlurEffect(folderBlurRadius, folderBlurRadius, Shader.TileMode.CLAMP)
+            if (resolvedBackdropRadius > 0.5f) {
+                RenderEffect.createBlurEffect(
+                    resolvedBackdropRadius,
+                    resolvedBackdropRadius,
+                    Shader.TileMode.CLAMP,
+                )
+            } else {
+                null
+            }
         )
         surface.setColor(getBlurSurfaceColor())
 
@@ -205,7 +216,7 @@ constructor(
         val surface = surfaceDrawable.mutate()
         val blurDrawable =
             viewRoot.createBackgroundBlurDrawable()?.apply {
-                setBlurRadius(popupBlurRadius)
+                applyCustomizationToBlurDrawable(this, popupBlurRadius.toFloat())
                 getBlurCornerRadii(surface, view).applyTo(this)
                 setVisible(true, false)
             } ?: return
@@ -259,6 +270,26 @@ constructor(
             return fallbackColor
         }
         return getBlurSurfaceColor()
+    }
+
+    private fun applyCustomizationToBlurDrawable(
+        blurDrawable: BackgroundBlurDrawable,
+        defaultRadiusPx: Float,
+    ) {
+        val state = AxBlurCustomization.getInstance(context).state
+        blurDrawable.setBlurRadius(state.resolveRadius(context, defaultRadiusPx).toInt())
+        val rim = state.rim
+        if (rim != null && rim.isLiquidGlass()) {
+            val density = context.resources.displayMetrics.density
+            blurDrawable.setLiquidGlass(
+                rim.resolveLiquidRefractionPx(density),
+                rim.resolveLiquidBevelWidthPx(density),
+                rim.resolveLiquidChroma(),
+                rim.resolveLiquidEdgePower(),
+            )
+        } else {
+            blurDrawable.setLiquidGlass(0f, 0f, 0f, 0f)
+        }
     }
 
     private fun getBlurSurfaceColor(): Int {

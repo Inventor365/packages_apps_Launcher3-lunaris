@@ -32,6 +32,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import com.android.launcher3.BaseActivity
 import com.android.launcher3.Launcher
 import com.android.launcher3.R
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
@@ -188,6 +189,11 @@ object WidgetStackEditDialog {
         }
 
         rebuildList()
+        val dismissOnDestroy = Runnable { dialog.dismiss() }
+        launcher.addEventCallback(BaseActivity.EVENT_DESTROYED, dismissOnDestroy)
+        dialog.setOnDismissListener {
+            launcher.removeEventCallback(BaseActivity.EVENT_DESTROYED, dismissOnDestroy)
+        }
         dialog.show()
     }
 

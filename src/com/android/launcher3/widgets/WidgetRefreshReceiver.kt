@@ -29,8 +29,14 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 
 import androidx.core.content.ContextCompat
+
+import com.android.launcher3.LauncherPrefChangeListener
+import com.android.launcher3.LauncherPrefs
+import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
+import com.android.launcher3.widgets.cards.CardWidgetMonitor
 
 /**
  * Keeps the Rising widgets in sync with the system state they display.
@@ -62,6 +68,14 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
 
     private var appContext: Context? = null
 
+    private var glassContext: Context? = null
+
+    private val glassListener = LauncherPrefChangeListener { key ->
+        if (key == LauncherPrefs.WIDGET_BLUR.sharedPrefKey) {
+            glassContext?.let { UI_HELPER_EXECUTOR.execute { refreshTiles(it) } }
+        }
+    }
+
     @Synchronized
     fun register(context: Context) {
         if (registered) return
@@ -72,11 +86,18 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
             addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(ConnectivityManager.CONNECTIVITY_ACTION)
+            addAction(TelephonyManager.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED)
         }
         ContextCompat.registerReceiver(
-            appContext, this, filter, ContextCompat.RECEIVER_NOT_EXPORTED
+            appContext, this, filter, ContextCompat.RECEIVER_EXPORTED
         )
+        observeMobileData(appContext)
+        registered = true
+    }
+
+    private fun observeMobileData(appContext: Context) {
         val resolver = appContext.contentResolver
+        resolver.unregisterContentObserver(mobileDataObserver)
         resolver.registerContentObserver(
             Settings.Global.getUriFor(MOBILE_DATA_SETTING), false, mobileDataObserver
         )
@@ -88,10 +109,24 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
                 mobileDataObserver
             )
         }
-        registered = true
+    }
+
+    @Synchronized
+    private fun onDataSimChanged(appContext: Context) {
+        if (registered) observeMobileData(appContext)
+    }
+
+    @Synchronized
+    private fun observeGlass(context: Context) {
+        if (glassContext != null) return
+        val appContext = context.applicationContext
+        glassContext = appContext
+        LauncherPrefs.get(appContext).addListener(glassListener, LauncherPrefs.WIDGET_BLUR)
     }
 
     fun registerIfInUse(context: Context) {
+        observeGlass(context)
+        CardWidgetMonitor.sync(context, refresh = true)
         if (isInUse(context.applicationContext)) {
             register(context)
             refreshAll(context)
@@ -118,11 +153,16 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val appContext = context.applicationContext
         when (intent.action) {
-            Intent.ACTION_BATTERY_CHANGED -> BatteryWidgetProvider.refresh(appContext)
+            Intent.ACTION_BATTERY_CHANGED ->
+                UI_HELPER_EXECUTOR.execute { BatteryWidgetProvider.refresh(appContext) }
             WifiManager.WIFI_STATE_CHANGED_ACTION -> WifiWidgetProvider.refresh(appContext)
             BluetoothAdapter.ACTION_STATE_CHANGED ->
                 BluetoothToggleWidgetProvider.refresh(appContext)
             ConnectivityManager.CONNECTIVITY_ACTION -> DataToggleWidgetProvider.refresh(appContext)
+            TelephonyManager.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED -> {
+                onDataSimChanged(appContext)
+                DataToggleWidgetProvider.refresh(appContext)
+            }
         }
     }
 
@@ -131,8 +171,13 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         BatteryWidgetProvider.refresh(appContext)
         PhotoWidgetProvider.refresh(appContext)
+        refreshTiles(appContext)
+    }
+
+    private fun refreshTiles(appContext: Context) {
         WifiWidgetProvider.refresh(appContext)
         BluetoothToggleWidgetProvider.refresh(appContext)
         DataToggleWidgetProvider.refresh(appContext)
+        CardWidgetMonitor.refreshTiles(appContext)
     }
 }

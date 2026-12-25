@@ -17,8 +17,11 @@
 
 package com.android.launcher3.icons.pack;
 
+import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import androidx.preference.PreferenceFragmentCompat;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.settings.ComposeSettingsActivity;
 import com.android.launcher3.settings.compose.SettingsAppScreens;
 
@@ -26,10 +29,19 @@ public final class IconPackSettingsActivity extends ComposeSettingsActivity {
     public static final String EXTRA_FRAGMENT_ARGS = ":settings:fragment_args";
     public static final String EXTRA_FRAGMENT_HIGHLIGHT_KEY = ":settings:fragment_args_key";
     public static final String EXTRA_FRAGMENT_ROOT_KEY = PreferenceFragmentCompat.ARG_PREFERENCE_ROOT;
+    private static final String EXTRA_SURFACE = "icon_surface";
+
+    public static Intent createIntent(Context context, IconSurface surface) {
+        return new Intent(context, IconPackSettingsActivity.class)
+                .putExtra(EXTRA_SURFACE, surface.name());
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        SettingsAppScreens.showIconPacks(this);
+        IconSurface surface =
+                IconSurface.DRAWER.name().equals(getIntent().getStringExtra(EXTRA_SURFACE))
+                        ? IconSurface.DRAWER : IconSurface.HOME;
+        SettingsAppScreens.showIconPacks(this, surface);
     }
 }
