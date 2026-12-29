@@ -1084,19 +1084,12 @@ public abstract class RecentsView<
     }
 
     private void performMemoryBoost() {
+        if (mClearAllButton.isPerformingMemoryBoost()) return;
         mClearAllButton.setMemoryBoostInProgress(true);
         mClearAllButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        
-        UI_HELPER_EXECUTOR.execute(() -> {
-            MemoryUtils.releaseMemory();
-
-            mClearAllButton.postDelayed(() -> {
-                mClearAllButton.setMemoryBoostInProgress(false);
-                Toast.makeText(getContext(), 
-                    R.string.memory_boost_applied, 
-                    Toast.LENGTH_SHORT).show();
-            }, 500);
-        });
+        MemoryUtils.clearMemory(getContext(),
+                LockedTaskManager.getInstance(getContext()).getLockedPackages(),
+                () -> mClearAllButton.setMemoryBoostInProgress(false));
     }
 
     /**

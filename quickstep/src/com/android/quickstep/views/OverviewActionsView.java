@@ -45,7 +45,6 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 import android.widget.TextView;
 
 import androidx.annotation.IntDef;
@@ -64,6 +63,7 @@ import com.android.launcher3.util.MultiValueAlpha;
 import com.android.launcher3.util.NavigationMode;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.VibratorWrapper;
+import com.android.quickstep.LockedTaskManager;
 import com.android.quickstep.TaskOverlayFactory.OverlayUICallbacks;
 import com.android.quickstep.util.LayoutUtils;
 import com.android.wm.shell.shared.TypefaceUtils;
@@ -74,8 +74,6 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.function.Consumer;
-
-import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 
 /**
  * View for showing action buttons in Overview
@@ -626,16 +624,10 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         
         mIsPerformingMemoryBoost = true;
         clearAllButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        animateButtonPress(clearAllButton, () ->
-                UI_HELPER_EXECUTOR.execute(() -> {
-                    MemoryUtils.releaseMemory();
-                    clearAllButton.postDelayed(() -> {
-                        mIsPerformingMemoryBoost = false;
-                        Toast.makeText(getContext(),
-                                R.string.memory_boost_applied,
-                                Toast.LENGTH_SHORT).show();
-                    }, 500);
-                }));
+        animateButtonPress(clearAllButton, null);
+        MemoryUtils.clearMemory(getContext(),
+                LockedTaskManager.getInstance(getContext()).getLockedPackages(),
+                () -> mIsPerformingMemoryBoost = false);
     }
 
     public void setMemoryBoostInProgress(boolean inProgress) {

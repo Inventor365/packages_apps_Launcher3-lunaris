@@ -61,7 +61,9 @@ constructor(
             applyPrimaryTranslation()
         }
 
-    private var isPerformingMemoryBoost = false
+    var isPerformingMemoryBoost = false
+        private set
+
     fun setMemoryBoostInProgress(inProgress: Boolean) {
         if (isPerformingMemoryBoost == inProgress) return
         
@@ -71,7 +73,6 @@ constructor(
         animate()
             .scaleX(if (inProgress) 0.95f else 1f)
             .scaleY(if (inProgress) 0.95f else 1f)
-            .alpha(if (inProgress) 0.8f else 1f)
             .setDuration(100)
             .start()
     }
