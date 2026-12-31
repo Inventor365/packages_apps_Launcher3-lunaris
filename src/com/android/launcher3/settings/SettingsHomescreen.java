@@ -285,7 +285,8 @@ public class SettingsHomescreen extends ComposeSettingsActivity
                     if (LauncherPrefs.DOCK_SEARCH.getSharedPrefKey().equals(key)
                             || LauncherPrefs.DOCK_SEARCH_WIDGET.getSharedPrefKey().equals(key)
                             || LauncherPrefs.QSB_STYLE_GOOGLE.getSharedPrefKey().equals(key)
-                            || LauncherPrefs.COMPACT_SEARCH_BAR.getSharedPrefKey().equals(key)) {
+                            || LauncherPrefs.COMPACT_SEARCH_BAR.getSharedPrefKey().equals(key)
+                            || LauncherPrefs.HOTSEAT_MUSIC_CHIP.getSharedPrefKey().equals(key)) {
                         updateQsbStylePrefs();
                     }
                     if (LauncherPrefs.QUICKSPACE_UI_STYLE.getSharedPrefKey().equals(key)) {
@@ -303,6 +304,8 @@ public class SettingsHomescreen extends ComposeSettingsActivity
                     .get(LauncherPrefs.QSB_STYLE_GOOGLE);
             boolean isCompact = LauncherPrefs.get(getContext())
                     .get(LauncherPrefs.COMPACT_SEARCH_BAR);
+            boolean isMusicChip = LauncherPrefs.get(getContext())
+                    .get(LauncherPrefs.HOTSEAT_MUSIC_CHIP);
             boolean isDockSearch = LauncherPrefs.get(getContext())
                     .get(LauncherPrefs.DOCK_SEARCH);
             boolean customWidget = com.android.launcher3.qsb.DockSearchWidgetHelper
@@ -318,11 +321,11 @@ public class SettingsHomescreen extends ComposeSettingsActivity
             setQsbPrefEnabled(LauncherPrefs.DOCK_UNIVERSAL_SEARCH.getSharedPrefKey(),
                     isDockSearch && !isCompact && !customWidget);
             setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_OPACITY.getSharedPrefKey(),
-                    (!isGoogleStyle || isCompact) && !customWidget);
+                    (!isGoogleStyle || isCompact || isMusicChip) && !customWidget);
             setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_STROKE_WIDTH.getSharedPrefKey(),
-                    (!isGoogleStyle || isCompact) && !customWidget);
+                    (!isGoogleStyle || isCompact || isMusicChip) && !customWidget);
             setQsbPrefEnabled(LauncherPrefs.SEARCH_RADIUS_SIZE.getSharedPrefKey(),
-                    (!isGoogleStyle || isCompact) && !customWidget);
+                    (!isGoogleStyle || isCompact || isMusicChip) && !customWidget);
         }
 
         private void setQsbPrefEnabled(String key, boolean enabled) {

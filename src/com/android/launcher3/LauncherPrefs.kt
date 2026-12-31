@@ -345,6 +345,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val COMPACT_SEARCH_BAR = backedUpItem("pref_compact_search_bar", false)
         @JvmField val SEARCH_BAR_BLUR = backedUpItem("pref_search_bar_blur", true)
         @JvmField val COMPACT_SEARCH_BAR_ACTION = backedUpItem("pref_compact_search_bar_action", "google_search")
+        @JvmField val HOTSEAT_MUSIC_CHIP = backedUpItem("pref_hotseat_music_chip", false)
+        @JvmField val HOTSEAT_MUSIC_CHIP_BLUR = backedUpItem("pref_hotseat_music_chip_blur", true)
         @JvmField val QSB_STYLE_GOOGLE = backedUpItem("pref_qsb_style_google", true)
         @JvmField val DOCK_SEARCH = backedUpItem("pref_dock_search", true)
         @JvmField val DOCK_SEARCH_WIDGET = backedUpItem("pref_dock_search_widget", "")

@@ -211,6 +211,13 @@ public final class IosHomeUnlockReveal
                 candidates.add(new Candidate(
                         qsb, hotseat.getQsbAlpha(Hotseat.ALPHA_CHANNEL_WORKSPACE_UNLOCK), false));
             }
+            View musicChip = hotseat.getMusicChip();
+            if (canAdd(musicChip, seen)) {
+                seen.put(musicChip, Boolean.TRUE);
+                candidates.add(new Candidate(
+                        musicChip, hotseat.getMusicChipAlpha(Hotseat.ALPHA_CHANNEL_WORKSPACE_UNLOCK),
+                        false));
+            }
         }
 
         if (candidates.isEmpty()) {

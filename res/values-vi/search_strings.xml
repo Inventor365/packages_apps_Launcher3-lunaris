@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_section_conversations">Trò chuyện</string>
+    <string name="search_section_shortcuts">Lối tắt</string>
+    <string name="search_section_contacts">Danh bạ</string>
+    <string name="search_section_settings">Cài đặt</string>
+    <string name="search_sources_title">Nguồn tìm kiếm</string>
+    <string name="search_shortcuts_title">Lối tắt ứng dụng</string>
+    <string name="search_shortcuts_summary">Đưa các lối tắt do ứng dụng cung cấp vào kết quả tìm kiếm trong ngăn ứng dụng</string>
+    <string name="search_conversations_title">Trò chuyện</string>
+    <string name="search_conversations_summary">Bao gồm các cuộc trò chuyện gần đây từ ứng dụng nhắn tin</string>
+    <string name="search_contacts_title">Danh bạ</string>
+    <string name="search_contacts_summary">Bao gồm danh bạ. Cần quyền đọc danh bạ.</string>
+    <string name="search_settings_title">Cài đặt</string>
+    <string name="search_settings_summary">Bao gồm các mục Cài đặt để bạn có thể mở nhanh một trang</string>
+    <string name="search_section_qs_tiles">Cài đặt nhanh</string>
+    <string name="search_qs_tiles_title">Ô Cài đặt nhanh</string>
+    <string name="search_qs_tiles_summary">Tìm ô Cài đặt nhanh và bật hoặc tắt chúng ngay từ kết quả tìm kiếm</string>
+    <string name="search_section_calculator">Máy tính</string>
+    <string name="search_section_files">Tệp</string>
+    <string name="search_section_events">Lịch</string>
+    <string name="search_section_actions">Thao tác</string>
+    <string name="search_action_web">Tìm kiếm \"%1$s\" trên web</string>
+    <string name="search_action_in_app">Tìm kiếm trong %1$s</string>
+    <string name="search_calculator_title">Máy tính</string>
+    <string name="search_calculator_summary">Tính toán, chuyển đổi đơn vị và tiền tệ, múi giờ và ngày tháng ngay khi bạn nhập. Tỷ giá tiền tệ được tải từ ECB.</string>
+    <string name="search_files_title">Tệp và nội dung đa phương tiện</string>
+    <string name="search_files_summary">Tìm nội dung đa phương tiện có thể truy cập theo tên, hoặc nhập “ảnh chụp màn hình” hay “tệp đã tải xuống”</string>
+    <string name="search_events_title">Sự kiện trong lịch</string>
+    <string name="search_events_summary">Bao gồm sự kiện trong lịch. Cần quyền đọc lịch.</string>
+    <string name="search_actions_title">Tìm kiếm trên web và trong ứng dụng</string>
+    <string name="search_actions_summary">Đề xuất tìm kiếm trên web, trong ứng dụng hoặc cửa hàng ứng dụng, cũng như tra cứu định nghĩa</string>
+    <string name="search_permission_summary">Nhấn để cấp quyền trong thông tin ứng dụng</string>
+    <string name="search_permission_contacts">Cho phép truy cập danh bạ để tìm kiếm liên hệ</string>
+    <string name="search_permission_calendar">Cho phép truy cập lịch để tìm kiếm sự kiện</string>
+    <string name="search_permission_files">Cho phép truy cập nội dung đa phương tiện để tìm kiếm tệp</string>
+    <string name="search_section_quick_actions">Thao tác nhanh</string>
+    <string name="search_quick_actions_title">Thao tác nhanh</string>
+    <string name="search_quick_actions_summary">Nhận diện các cụm như \"hẹn giờ 5 phút\", \"báo thức 7:30\", \"nhắn tin cho Sam\", số điện thoại và địa chỉ web</string>
+    <string name="search_action_timer">Đặt hẹn giờ trong %1$s</string>
+    <string name="search_action_alarm">Đặt báo thức lúc %1$s</string>
+    <string name="search_action_call">Gọi %1$s</string>
+    <string name="search_action_text">Nhắn tin cho %1$s</string>
+    <string name="search_action_email">Gửi email cho %1$s</string>
+    <string name="search_action_add_contact">Thêm vào danh bạ</string>
+    <string name="search_action_open">Mở %1$s</string>
+    <string name="search_action_reminder">Thêm \"%1$s\" vào lịch</string>
+    <plurals name="search_duration_seconds">
+        <item quantity="one">%d giây</item>
+        <item quantity="other">%d giây</item>
+    </plurals>
+    <plurals name="search_duration_minutes">
+        <item quantity="one">%d phút</item>
+        <item quantity="other">%d phút</item>
+    </plurals>
+    <plurals name="search_duration_hours">
+        <item quantity="one">%d giờ</item>
+        <item quantity="other">%d giờ</item>
+    </plurals>
+    <string name="search_section_apps">Ứng dụng</string>
+    <string name="search_section_app_content">Từ ứng dụng</string>
+    <string name="search_section_web_suggestions">Đề xuất trên web</string>
+    <string name="search_section_history">Tìm kiếm gần đây</string>
+    <string name="search_filter_all">Tất cả</string>
+    <string name="search_show_more">Hiển thị thêm %1$d mục</string>
+    <string name="search_history_clear">Xoá lịch sử tìm kiếm</string>
+    <string name="search_action_store">Tìm \"%1$s\" trong %2$s</string>
+    <string name="search_action_define">Định nghĩa \"%1$s\"</string>
+    <string name="search_action_define_in">Tra cứu \"%1$s\" trong %2$s</string>
+    <string name="search_time_in">%1$s · %2$s · %3$s</string>
+    <string name="search_menu_copy">Sao chép</string>
+    <string name="search_menu_call">Gọi</string>
+    <string name="search_menu_message">Nhắn tin</string>
+    <string name="search_menu_copy_number">Sao chép số</string>
+    <string name="search_menu_share">Chia sẻ</string>
+    <string name="search_menu_open_with">Mở bằng…</string>
+    <string name="search_menu_open_settings">Mở cài đặt</string>
+    <string name="search_menu_add_to_home">Thêm vào màn hình chính</string>
+    <string name="search_menu_app_info">Thông tin ứng dụng</string>
+    <string name="search_pin_unsupported">Không thể thêm vào màn hình chính</string>
+    <string name="search_app_content_title">Nội dung từ ứng dụng</string>
+    <string name="search_app_content_summary">Bao gồm ghi chú, tin nhắn và các mục khác mà ứng dụng chia sẻ với chỉ mục tìm kiếm của hệ thống</string>
+    <string name="search_web_suggestions_title">Đề xuất trên web</string>
+    <string name="search_web_suggestions_summary">Đề xuất nội dung tìm kiếm khi bạn nhập. Nội dung bạn nhập sẽ được gửi đến công cụ tìm kiếm đã chọn. Chọn công cụ khác Mặc định hệ thống để bật tính năng này.</string>
+    <string name="search_engine_title">Công cụ tìm kiếm</string>
+    <string name="search_behavior_title">Cách hoạt động của tìm kiếm</string>
+    <string name="search_history_title">Lịch sử tìm kiếm</string>
+    <string name="search_history_summary">Hiển thị các tìm kiếm gần đây và ưu tiên kết quả bạn thường mở</string>
+    <string name="search_section_order_title">Thứ tự mục</string>
+    <string name="search_section_order_summary">Chọn loại kết quả được hiển thị trước</string>
+    <string name="search_section_order_reset">Đặt lại</string>
+    <string name="search_section_order_drag">Kéo để sắp xếp lại</string>
+    <string name="search_max_per_section_title">Số kết quả mỗi mục</string>
+    <string-array name="search_engine_entries">
+        <item>Mặc định hệ thống</item>
+        <item>Google</item>
+        <item>DuckDuckGo</item>
+        <item>Bing</item>
+        <item>Brave Search</item>
+    </string-array>
+    <string name="search_section_photos">Ảnh</string>
+    <string name="search_section_screenshots">Ảnh chụp màn hình gần đây</string>
+    <string name="search_photo">Ảnh</string>
+    <string name="search_action_in_google_photos">Tìm \"%1$s\" trong Google Photos</string>
+    <string name="search_photos_title">Tìm ảnh theo nội dung</string>
+    <string name="search_photos_summary">Tìm ảnh theo nội dung bên trong, chẳng hạn như \"mèo\" hoặc \"bãi biển\". Ảnh được gắn nhãn trên thiết bị này, chủ yếu trong lúc sạc.</string>
+    <string name="search_recent_screenshots_title">Ảnh chụp màn hình gần đây</string>
+    <string name="search_recent_screenshots_summary">Hiển thị ảnh chụp màn hình mới nhất trong kết quả tìm kiếm trước khi bạn nhập</string>
+    <string name="search_whatsapp">WhatsApp</string>
+    <string name="search_history_remove">Xoá khỏi các tìm kiếm gần đây</string>
+    <string name="search_currency_source">%1$s · Tỷ giá ECB, %2$s</string>
+    <string name="search_currency_source_stale">%1$s · Tỷ giá ECB ngày %2$s, ngoại tuyến</string>
+    <string name="universal_search_title">Universal Search</string>
+    <string name="universal_search_summary">Nguồn tìm kiếm, lịch sử và tuỳ chọn kết quả</string>
+    <string name="universal_search_hint">Tìm kiếm ứng dụng và nội dung khác</string>
+    <string name="search_toggle_on">Bật</string>
+    <string name="search_toggle_off">Tắt</string>
+    <string name="search_glanceable_title">Thẻ thông tin tổng quan</string>
+    <string name="search_glanceable_summary">Hiển thị sự kiện lịch, báo thức hoặc thông tin pin sắp tới trước khi nhập nội dung tìm kiếm</string>
+    <string name="search_section_recent_downloads">Tệp tải xuống gần đây</string>
+    <string name="search_recent_downloads_title">Tệp tải xuống gần đây</string>
+    <string name="search_recent_downloads_summary">Hiển thị các tệp vừa tải xuống trước khi bạn nhập nội dung tìm kiếm</string>
+    <string name="spotlight_clear_query">Xoá nội dung tìm kiếm</string>
+    <string name="spotlight_top_hit">Kết quả hàng đầu</string>
+    <string name="spotlight_hint">Tìm kiếm</string>
+    <string name="spotlight_closed">Đã đóng tìm kiếm</string>
+    <string name="spotlight_no_results">Không có kết quả cho \"%1$s\"</string>
+    <string name="spotlight_voice">Tìm kiếm bằng giọng nói</string>
+    <string name="spotlight_clipboard_link">Liên kết trong Clipboard</string>
+    <string name="spotlight_open_link">Mở liên kết</string>
+    <string name="spotlight_now_playing">Đang phát</string>
+    <string name="spotlight_suggestions">Đề xuất</string>
+    <string name="spotlight_play">Phát %1$s</string>
+    <string name="search_pref_spotlight_suggestions">Đề xuất Spotlight</string>
+    <string name="search_pref_spotlight_suggestions_summary">Ứng dụng được đề xuất, liên kết đã sao chép và nội dung đang phát khi mở Spotlight</string>
+</resources>

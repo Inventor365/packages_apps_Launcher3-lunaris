@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Lunaris AOSP. SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="freeform_layout_title">Bố cục tự do</string>
+    <string name="freeform_layout_summary">Đặt, đổi kích thước và xoay ứng dụng, thư mục và tiện ích ở bất kỳ đâu trên màn hình chính. Bố cục lưới của bạn sẽ được giữ nguyên khi tắt tính năng này.</string>
+    <string name="batch_edit_freeform">Tự do</string>
+    <string name="freeform_back">Quay lại</string>
+    <string name="freeform_size">Kích thước ứng dụng đã chọn</string>
+    <string name="freeform_size_percent">Kích thước: %1$d%%</string>
+    <string name="freeform_reset">Đặt lại về lưới</string>
+    <string name="freeform_frame_name">Di chuyển, đổi kích thước hoặc xoay %1$s</string>
+    <string name="freeform_increase_size">Tăng kích thước</string>
+    <string name="freeform_decrease_size">Giảm kích thước</string>
+    <string name="freeform_rotate_left">Xoay trái</string>
+    <string name="freeform_rotate_right">Xoay phải</string>
+    <string name="freeform_item_rotated">Đã xoay đến %1$d°</string>
+    <string name="freeform_item_updated">Đã cập nhật vị trí và kích thước</string>
+</resources>

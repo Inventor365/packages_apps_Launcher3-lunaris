@@ -32,7 +32,9 @@ import android.provider.Settings;
 import android.util.AttributeSet;
 import android.util.FloatProperty;
 import android.util.Log;
+import android.view.AttachedSurfaceControl;
 import android.view.MotionEvent;
+import android.view.SurfaceControl;
 import android.view.SurfaceControlViewHost.SurfacePackage;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -129,10 +131,10 @@ public final class HomeClockView extends SurfaceView
     private boolean mStateAlphaAnimating;
     private float mStateAlpha = 1f;
     private ViewTreeObserver mObservedTree;
-    private final ViewTreeObserver.OnPreDrawListener mPreDraw = () -> {
-        if (mEnabled) updateClockAlpha();
-        return true;
-    };
+    private SurfaceControl.Transaction mSurfaceAlphaTransaction;
+    private float mAppliedSurfaceAlpha = Float.NaN;
+    private boolean mInPreDraw;
+    private final ViewTreeObserver.OnPreDrawListener mPreDraw = this::onPreDraw;
     private boolean mContentVisible = true;
     private boolean mUnlockEligible = true;
     private boolean mUnlocking;
@@ -182,6 +184,11 @@ public final class HomeClockView extends SurfaceView
         }
         mObservedTree = null;
         mUnlockDuration = 0;
+        mAppliedSurfaceAlpha = Float.NaN;
+        if (mSurfaceAlphaTransaction != null) {
+            mSurfaceAlphaTransaction.close();
+            mSurfaceAlphaTransaction = null;
+        }
         dropHost();
         resetPageTransform();
         releaseClock();
@@ -375,11 +382,50 @@ public final class HomeClockView extends SurfaceView
         if (Float.compare(getTranslationY(), ty) != 0) setTranslationY(ty);
     }
 
+    private boolean onPreDraw() {
+        if (mEnabled) {
+            mInPreDraw = true;
+            try {
+                Workspace<?> workspace = mLauncher.getWorkspace();
+                if (mMainPageOnly && workspace != null) {
+                    workspace.syncPageTransitionForHomeClock();
+                }
+                updateClockAlpha();
+            } finally {
+                mInPreDraw = false;
+            }
+        }
+        return true;
+    }
+
+    private void applySurfaceAlpha(float alpha) {
+        SurfaceControl sc = getSurfaceControl();
+        if (sc == null || !sc.isValid()) {
+            mAppliedSurfaceAlpha = Float.NaN;
+            return;
+        }
+        if (Float.compare(mAppliedSurfaceAlpha, alpha) == 0) return;
+        mAppliedSurfaceAlpha = alpha;
+        if (mSurfaceAlphaTransaction == null) {
+            mSurfaceAlphaTransaction = new SurfaceControl.Transaction();
+        }
+        mSurfaceAlphaTransaction.setAlpha(sc, alpha);
+        AttachedSurfaceControl root = getRootSurfaceControl();
+        if (root != null) {
+            root.applyTransactionOnDraw(mSurfaceAlphaTransaction);
+            if (!mInPreDraw && mAttached && getWindowVisibility() == VISIBLE) invalidate();
+        } else {
+            mSurfaceAlphaTransaction.apply();
+        }
+    }
+
     private void updateClockAlpha() {
         Workspace<?> workspace = mLauncher.getWorkspace();
         View dragLayer = mLauncher.getDragLayer();
         float pageAlpha = 1f;
         boolean unlockEligible = true;
+        boolean pageTransitioning = false;
+        boolean hasValidTransform = true;
         boolean follows = workspace != null && dragLayer != null
                 && workspace.getParent() == dragLayer && dragLayer.getParent() == getParent();
         mTransform.reset();
@@ -400,24 +446,30 @@ public final class HomeClockView extends SurfaceView
                 View mainPage = workspace.getPageAt(Workspace.DEFAULT_PAGE);
                 float absProgress = Math.abs(workspace.getMainPageScrollProgress());
                 unlockEligible = absProgress < 0.5f;
-                if (mainPage == null || absProgress >= 1f) {
+                pageTransitioning = workspace.isPageInTransition() && absProgress < 1f;
+                if (mainPage == null) {
                     pageAlpha = 0f;
                 } else {
                     float cosY = Math.abs((float) Math.cos(Math.toRadians(mainPage.getRotationY())));
                     float scaleX = mainPage.getScaleX() * cosY;
                     float scaleY = mainPage.getScaleY();
-                    pageAlpha = mainPage.getAlpha();
-                    if (mainPage instanceof CellLayout) {
-                        View shortcuts = ((CellLayout) mainPage).getShortcutsAndWidgets();
-                        if (shortcuts != null) {
-                            pageAlpha *= shortcuts.getAlpha();
+                    if (absProgress >= 1f) {
+                        pageAlpha = 0f;
+                    } else {
+                        pageAlpha = mainPage.getAlpha();
+                        if (mainPage instanceof CellLayout) {
+                            View shortcuts = ((CellLayout) mainPage).getShortcutsAndWidgets();
+                            if (shortcuts != null) {
+                                pageAlpha *= shortcuts.getAlpha();
+                            }
                         }
-                    }
-                    if (workspace.isRollPageTransitionActive()) {
-                        pageAlpha *= Math.max(0f, 1f - absProgress);
+                        if (workspace.isRollPageTransitionActive()) {
+                            pageAlpha *= Math.max(0f, 1f - absProgress);
+                        }
                     }
                     if (scaleX < 0.01f || scaleY < 0.01f) {
                         pageAlpha = 0f;
+                        hasValidTransform = false;
                     } else if (follows) {
                         int mainScroll = workspace.getScrollForPage(Workspace.DEFAULT_PAGE);
                         float pageX = dragLayer.getLeft() + workspace.getLeft()
@@ -435,16 +487,19 @@ public final class HomeClockView extends SurfaceView
                 }
             }
         }
-        applyTransform();
+        if (hasValidTransform) {
+            applyTransform();
+        }
         float contentAlpha = (workspace == null ? 1f : workspace.getAlpha())
                 * (dragLayer == null ? 1f : dragLayer.getAlpha());
         float drawerAlpha = mDrawerOnSheet
                 ? mDrawerProgress * mDrawerProgress * (3f - 2f * mDrawerProgress) : 1f;
-        float alpha = drawerAlpha * mStateAlpha * Math.max(0f, Math.min(1f, pageAlpha))
-                * Math.max(0f, Math.min(1f, contentAlpha));
-        if (Float.compare(getAlpha(), alpha) != 0) setAlpha(alpha);
+        float baseAlpha = drawerAlpha * mStateAlpha * Math.max(0f, Math.min(1f, contentAlpha));
+        float alpha = baseAlpha * Math.max(0f, Math.min(1f, pageAlpha));
+        applySurfaceAlpha(mHostReady ? alpha : 0f);
         boolean visible = mHostReady && (Math.round(alpha * 255f) > 0
-                || (mStateTransitionRunning && pageAlpha > 0f));
+                || (mStateTransitionRunning && pageAlpha > 0f)
+                || (pageTransitioning && Math.round(baseAlpha * 255f) > 0));
         if (mContentVisible != visible || mUnlockEligible != unlockEligible) {
             mContentVisible = visible;
             mUnlockEligible = unlockEligible;
@@ -538,7 +593,9 @@ public final class HomeClockView extends SurfaceView
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
         mSurfaceReady = true;
+        mAppliedSurfaceAlpha = Float.NaN;
         prepareHost();
+        updateClockAlpha();
         requestRender();
     }
 
@@ -550,6 +607,7 @@ public final class HomeClockView extends SurfaceView
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         mSurfaceReady = false;
+        mAppliedSurfaceAlpha = Float.NaN;
         dropHost();
         if (!canKeep()) releaseClock();
         else updateClockAlpha();
@@ -647,6 +705,7 @@ public final class HomeClockView extends SurfaceView
         mConnection = connection;
         try {
             setChildSurfacePackage(surface);
+            updateClockAlpha();
             Runnable attached = () -> {
                 if (mConnection == connection && canRender()) {
                     UI_HELPER_EXECUTOR.execute(() -> {

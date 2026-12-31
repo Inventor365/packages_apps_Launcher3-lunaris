@@ -175,4 +175,7 @@
     <string name="nudge_a11y_title" msgid="2126529303123687912">"Dịch chuyển"</string>
     <string name="nudge_a11y_close" msgid="4513937143817625570">"Đóng"</string>
     <string name="nudge_a11y_image" msgid="117910310515857252">"Dịch chuyển hình ảnh"</string>
+    <string name="memory_clear_freed">Đã giải phóng %1$s bộ nhớ</string>
+    <string name="memory_clear_optimal">Hệ thống đang ở trạng thái tối ưu</string>
+    <string name="memory_clear_usage">Bộ nhớ đang dùng: %1$s / %2$s</string>
 </resources>

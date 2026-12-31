@@ -233,4 +233,16 @@
     <string name="four_sided_cookie_shape_title" msgid="3275212586290522151">"Bánh quy 4 cánh"</string>
     <string name="seven_sided_cookie_shape_title" msgid="4862560582029671668">"Bánh quy 7 cánh"</string>
     <string name="arch_shape_title" msgid="2213843822192871318">"Hình vòng cung"</string>
+    <string name="qsb_search_hint">Tìm trên điện thoại này và hơn thế nữa</string>
+    <string name="create_widget_stack">Tạo ngăn xếp</string>
+    <string name="add_widget_to_stack">Thêm tiện ích</string>
+    <string name="select_widget_to_stack">Chọn tiện ích để xếp chồng</string>
+    <string name="widget_stack_full">Ngăn xếp tiện ích đã đầy</string>
+    <string name="folder_resized">Đã đổi kích thước thư mục thành rộng %1$d cao %2$d</string>
+    <string name="folder_frame_name">Đổi kích thước thư mục %1$s</string>
+    <string name="icon_frame_name">Đổi kích thước biểu tượng %1$s</string>
+    <string name="icon_resized">Đã đổi kích thước biểu tượng</string>
+    <string name="increase_icon_size">Tăng kích thước biểu tượng</string>
+    <string name="decrease_icon_size">Giảm kích thước biểu tượng</string>
+    <string name="reset_icon_size">Đặt lại kích thước biểu tượng</string>
 </resources>

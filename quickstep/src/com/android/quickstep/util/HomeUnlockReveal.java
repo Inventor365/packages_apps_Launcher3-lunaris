@@ -183,6 +183,9 @@ public final class HomeUnlockReveal
                 dockX, dockY);
         addDockView(qsb, hotseat.getQsbAlpha(Hotseat.ALPHA_CHANNEL_WORKSPACE_UNLOCK),
                 null, dockX, dockY);
+        addDockView(hotseat.getMusicChip(),
+                hotseat.getMusicChipAlpha(Hotseat.ALPHA_CHANNEL_WORKSPACE_UNLOCK),
+                null, dockX, dockY);
         addDockView(indicator, null, null, 0f, mDockDistance);
         return true;
     }

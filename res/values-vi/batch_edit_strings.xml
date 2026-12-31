@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Lunaris AOSP. SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="batch_edit_done">Xong</string>
+    <string name="batch_edit_hint">Chạm vào ứng dụng để chọn. Kéo sang trang khác, hoặc chọn Di chuyển vào đây hoặc Thư mục. Chạm và giữ tiện ích hoặc thư mục để di chuyển.</string>
+    <string name="batch_edit_fullscreen">Toàn màn hình</string>
+    <string name="batch_edit_fullscreen_exit">Thoát toàn màn hình</string>
+    <string name="batch_edit_move_here">Di chuyển vào đây</string>
+    <string name="batch_edit_new_page">Trang mới</string>
+    <string name="batch_edit_remove">Gỡ bỏ</string>
+    <string name="batch_edit_select_apps">Chọn ứng dụng</string>
+    <string name="batch_edit_selected">Đã chọn</string>
+    <string name="batch_edit_not_selected">Chưa chọn</string>
+    <string name="batch_edit_no_space">Không đủ chỗ cho tất cả ứng dụng đã chọn. Hãy chọn trang khác.</string>
+    <string name="batch_edit_folders">Thư mục</string>
+    <string name="batch_edit_create_folder">Tạo thư mục</string>
+    <string name="batch_edit_move_to_folder">Di chuyển vào thư mục</string>
+    <string name="batch_edit_ungroup_folder">Tách thư mục</string>
+    <string name="batch_edit_folder_name">Tên thư mục</string>
+    <string name="batch_edit_default_folder_name">Thư mục</string>
+    <string name="batch_edit_folder_on_page">%1$s · Trang %2$d</string>
+    <string name="batch_edit_folder_in_dock">%1$s · Dock</string>
+    <string name="batch_edit_folder_minimum">Chọn ít nhất hai ứng dụng để tạo thư mục.</string>
+    <string name="batch_edit_folder_select_apps">Chọn ứng dụng để di chuyển vào thư mục.</string>
+    <string name="batch_edit_folder_standard_icons">Thư mục chỉ nhận biểu tượng ứng dụng và lối tắt chuẩn 1 × 1. Hãy thu nhỏ các biểu tượng lớn hơn trước khi nhóm.</string>
+    <string name="batch_edit_no_folders">Không có thư mục nào khả dụng.</string>
+    <string name="batch_edit_folder_unavailable">Thư mục hoặc ứng dụng đã chọn đã thay đổi. Vui lòng thử lại.</string>
+    <string name="batch_edit_folder_created">Đã tạo thư mục</string>
+    <string name="batch_edit_apps_grouped">Đã di chuyển ứng dụng đã chọn vào %1$s</string>
+    <string name="batch_edit_folder_ungrouped">Đã di chuyển ứng dụng từ %1$s ra màn hình chính</string>
+    <string name="batch_edit_ungroup_message">Di chuyển tất cả ứng dụng từ %1$s ra màn hình chính? Trang mới sẽ được thêm nếu cần.</string>
+    <plurals name="batch_edit_count">
+        <item quantity="one">Đã chọn %d ứng dụng</item>
+        <item quantity="other">Đã chọn %d ứng dụng</item>
+    </plurals>
+    <plurals name="batch_edit_moved">
+        <item quantity="one">Đã di chuyển %d ứng dụng</item>
+        <item quantity="other">Đã di chuyển %d ứng dụng</item>
+    </plurals>
+</resources>

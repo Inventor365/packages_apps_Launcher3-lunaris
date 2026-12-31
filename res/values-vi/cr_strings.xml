@@ -1,0 +1,736 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_title">Cài đặt màn hình chính</string>
+    <string name="home_category_title">Màn hình chính</string>
+    <string name="home_category_summary">Thiết lập bảng Google và các tuỳ chọn khác</string>
+    <string name="icons_category_title">Biểu tượng</string>
+    <string name="icons_category_summary">Tuỳ chỉnh kích thước biểu tượng và các tuỳ chọn khác</string>
+    <string name="app_drawer_category_title">Ngăn ứng dụng</string>
+    <string name="app_drawer_category_summary">Tuỳ chỉnh ngăn ứng dụng</string>
+    <string name="recents_category_title">Ứng dụng gần đây</string>
+    <string name="recents_category_summary">Tuỳ chỉnh màn hình tổng quan</string>
+    <string name="misc_category_title">Khác</string>
+    <string name="misc_category_summary">Các tuỳ chọn khác</string>
+    <string name="general_category_title">Chung</string>
+    <string name="interface_category_title">Giao diện</string>
+    <string name="quickspace_category_title">Quickspace</string>
+    <string name="search_bar_category_title">Thanh tìm kiếm</string>
+    <string name="actions_category_title">Thao tác nhanh</string>
+    <string name="dev_options_title">Tuỳ chọn nhà phát triển</string>
+    <string name="dev_options_summary">Bật một số tính năng ẩn và tự chịu rủi ro khi sử dụng</string>
+    <string name="settings_lock_layout_title">Khoá bố cục</string>
+    <string name="settings_lock_layout_summary_on">Không thể thêm, xoá hoặc di chuyển biểu tượng và tiện ích trên màn hình chính</string>
+    <string name="settings_lock_layout_summary_off">Có thể thêm, xoá và di chuyển biểu tượng cùng tiện ích trên màn hình chính</string>
+    <string name="settings_edit_widgets_error">Không thể thêm tiện ích vào màn hình chính</string>
+    <string name="desktop_show_labels">Nhãn biểu tượng trên màn hình chính</string>
+    <string name="drawer_show_labels">Nhãn biểu tượng trong ngăn ứng dụng</string>
+    <string name="title_show_google_app">Vuốt để mở ứng dụng Google</string>
+    <string name="msg_minus_one_on_left">Vuốt sang phải từ màn hình chính</string>
+    <string name="msg_minus_one_on_right">Vuốt sang trái từ màn hình chính</string>
+    <string name="pause">Tạm dừng</string>
+    <string name="pause_apps_dialog_title">Tạm dừng %1$s?</string>
+    <string name="pause_apps_dialog_message">Thông báo từ %1$s sẽ bị tạm dừng</string>
+    <string name="paused_apps_dialog_title">Đã tạm dừng ứng dụng</string>
+    <string name="paused_apps_dialog_message">Đã tạm dừng %1$s trực tiếp từ trình chạy</string>
+    <string name="paused_apps_drop_target_label">Tạm dừng ứng dụng</string>
+    <string name="work_apps_paused_title_custom">Ứng dụng công việc đã tắt</string>
+    <string name="work_apps_pause_btn_text_custom">Tắt ứng dụng công việc</string>
+    <string name="work_apps_enable_btn_text_custom">Bật ứng dụng công việc</string>
+    <string name="work_apps_paused_info_body_custom">Ứng dụng công việc không thể gửi thông báo, sử dụng pin hoặc truy cập vị trí của bạn</string>
+    <string name="work_apps_paused_telephony_unavailable_body_custom">Ứng dụng công việc không thể nhận cuộc gọi hoặc tin nhắn, gửi thông báo, sử dụng pin hay truy cập vị trí của bạn</string>
+    <string name="suggestion_pref_screen_title">Đề xuất</string>
+    <string name="suggestion_pref_screen_desc">Đề xuất cho mục Tất cả ứng dụng và Màn hình chính</string>
+    <string name="pref_restart_title">Khởi động lại</string>
+    <string name="pref_restart_summary">Khởi động lại trình chạy theo cách thủ công để áp dụng các thay đổi đang chờ</string>
+    <string name="restarting_launcher">Đang khởi động lại trình chạy...</string>
+    <string name="restarting_launcher_changes">Đang khởi động lại trình chạy để áp dụng thay đổi...</string>
+    <string name="updating_launcher_components">Đang khởi động lại trình chạy để cập nhật các thành phần...</string>
+    <string name="pref_sleep_gesture_title">Chạm đúp để tắt màn hình</string>
+    <string name="pref_sleep_gesture_summary">Chạm đúp vào vùng trống trên màn hình chính để tắt màn hình</string>
+    <string name="pref_sleep_gesture_haptic_title">Rung khi chạm đúp để tắt màn hình</string>
+    <string name="pref_sleep_gesture_haptic_summary">Rung phản hồi khi thực hiện thao tác chạm đúp để tắt màn hình</string>
+    <string name="pref_sleep_gesture_animation_title">Hiệu ứng tắt màn hình</string>
+    <string name="pref_sleep_gesture_animation_summary">Tạo hiệu ứng quanh vị trí chạm trước khi tắt màn hình. Tuỳ chọn này ghi đè hiệu ứng tắt màn hình của hệ thống cho thao tác này</string>
+    <string name="pref_sleep_gesture_animation_style_title">Kiểu hiệu ứng tắt màn hình</string>
+    <string name="sleep_gesture_animation_style_suction">Hút</string>
+    <string name="sleep_gesture_animation_style_burn">Cháy</string>
+    <string name="sleep_gesture_animation_style_pulse">Nhịp đập</string>
+    <string name="sleep_gesture_animation_style_shatter">Vỡ tan</string>
+    <string name="sleep_gesture_animation_style_neon">Neon</string>
+    <string name="sleep_gesture_animation_style_halftone">Nửa tông</string>
+    <string name="sleep_gesture_animation_style_flash">Chớp sáng</string>
+    <string name="sleep_gesture_animation_style_thermal">Nhiệt</string>
+    <string name="sleep_gesture_animation_style_peel">Bóc tách</string>
+    <string name="sleep_gesture_animation_style_ripple">Gợn sóng</string>
+    <string name="drawer_open_keyboard_title">Vuốt để bắt đầu tìm kiếm</string>
+    <string name="drawer_open_keyboard_summary">Tự động mở bàn phím khi ngăn ứng dụng xuất hiện</string>
+    <string name="icon_size_title">Kích thước biểu tượng</string>
+    <string name="font_size_title">Cỡ chữ</string>
+    <string name="notification_badge_count_title">Số lượng thông báo</string>
+    <string name="notification_badge_count_desc">Hiển thị số thông báo chưa đọc trên chấm thông báo</string>
+    <string name="icon_two_lines_title">Hiển thị nhãn ứng dụng trên hai dòng</string>
+    <string name="row_height_title">Chiều cao hàng</string>
+    <string name="hotseat_bg_title">Nền thanh ứng dụng</string>
+    <string name="hotseat_bg_summary">Thêm nền trong suốt cho thanh ứng dụng</string>
+    <string name="hotseat_blur_title">Làm mờ thanh ứng dụng</string>
+    <string name="hotseat_blur_summary">Áp dụng hiệu ứng làm mờ cho nền thanh ứng dụng</string>
+    <string name="folder_preview_blur_title">Làm mờ bản xem trước thư mục</string>
+    <string name="folder_preview_blur_summary">Làm mờ nền khi xem trước thư mục</string>
+    <string name="hotseat_shape_title">Hình dạng nền thanh ứng dụng</string>
+    <string name="hotseat_shape_capsule">Viên thuốc</string>
+    <string name="hotseat_shape_rounded_square">Hình vuông bo tròn</string>
+    <string name="background_opacity_title">Độ mờ nền</string>
+    <string name="stroke_width_title">Độ dày nét</string>
+    <string name="recent_task_option_kill_app">Buộc dừng</string>
+    <string name="recents_app_killed">Đã buộc dừng ứng dụng</string>
+    <string name="label_search">Tìm kiếm</string>
+    <string name="label_lens">Google Lens</string>
+    <string name="label_voice_search">Tìm kiếm bằng giọng nói</string>
+    <string name="label_ai_mode">Chế độ AI</string>
+    <string name="ai_mode_not_available">Tính năng AI hiện không khả dụng</string>
+    <string name="label_gemini_search">Chế độ AI</string>
+    <string name="dock_music_search_title">Tìm kiếm bài hát</string>
+    <string name="dock_music_search_summary">Bắt đầu tìm kiếm bài hát khi nhấn biểu tượng micro</string>
+    <string name="dock_search_title">Thanh tìm kiếm Google</string>
+    <string name="dock_search_summary">Thanh tìm kiếm ở thanh ứng dụng phía dưới</string>
+    <string name="dock_search_widget_default">Thanh tìm kiếm Google mặc định</string>
+    <string name="dock_search_widget_picker_title">Chọn tiện ích tìm kiếm cho thanh ứng dụng</string>
+    <string name="dock_search_widget_title">Tiện ích tìm kiếm trên thanh ứng dụng</string>
+    <string name="dock_search_widget_summary">Thay thanh tìm kiếm ở thanh ứng dụng bằng một tiện ích tìm kiếm tương thích</string>
+    <string name="compact_search_bar_title">Thanh tìm kiếm thu gọn</string>
+    <string name="compact_search_bar_summary">Hiển thị thanh tìm kiếm dạng viên thuốc phía trên thanh ứng dụng</string>
+    <string name="compact_search_bar_blur_title">Làm mờ thanh tìm kiếm thu gọn</string>
+    <string name="compact_search_bar_blur_summary">Áp dụng hiệu ứng làm mờ cho thanh tìm kiếm thu gọn</string>
+    <string name="hotseat_music_chip_title">Thẻ nhạc</string>
+    <string name="hotseat_music_chip_summary">Hiển thị thẻ điều khiển nhạc thu gọn phía trên thanh ứng dụng</string>
+    <string name="hotseat_music_chip_blur_title">Làm mờ thẻ nhạc</string>
+    <string name="hotseat_music_chip_blur_summary">Áp dụng hiệu ứng làm mờ cho nền thẻ nhạc</string>
+    <string name="music_chip_album_art">Ảnh bìa album</string>
+    <string name="music_chip_previous">Bài trước</string>
+    <string name="music_chip_play">Phát</string>
+    <string name="music_chip_pause">Tạm dừng</string>
+    <string name="music_chip_next">Bài tiếp theo</string>
+    <string name="music_panel_title">Đang phát</string>
+    <string name="music_panel_closed">Đã đóng trình phát nhạc</string>
+    <string name="music_panel_open_app">Mở ứng dụng nhạc</string>
+    <string name="compact_search_bar_action_title">Thao tác trên thanh tìm kiếm thu gọn</string>
+    <string name="compact_search_bar_action_google">Tìm kiếm Google</string>
+    <string name="compact_search_bar_action_lens">Google Lens</string>
+    <string name="compact_search_bar_action_mic">Tìm kiếm bằng giọng nói</string>
+    <string name="compact_search_bar_action_gemini">Gemini</string>
+    <string name="dock_universal_search_title">Thay thế tìm kiếm AI</string>
+    <string name="dock_universal_search_summary">Mở Universal Search bằng nút AI trong kiểu thanh tìm kiếm mặc định và Google</string>
+    <string name="dock_theme_title">Biểu tượng theo chủ đề</string>
+    <string name="dock_theme_summary">Sử dụng biểu tượng theo chủ đề cho thanh tìm kiếm</string>
+    <string name="search_radius_title">Bán kính góc</string>
+    <string name="drawer_search_title">Vị trí thanh tìm kiếm ứng dụng</string>
+    <string name="drawer_pill_search_bar_title">Thanh tìm kiếm làm mờ</string>
+    <string name="drawer_pill_search_bar_summary">Sử dụng thanh tìm kiếm dạng viên thuốc có hiệu ứng làm mờ, biểu tượng tìm kiếm và nút xoá</string>
+    <string name="drawer_search_location_hidden">Ẩn</string>
+    <string name="drawer_search_location_top">Trên cùng</string>
+    <string name="drawer_search_location_bottom">Dưới cùng</string>
+    <string name="pref_pinned_apps_enabled_title">Bật ứng dụng đã ghim</string>
+    <string name="pref_pinned_apps_enabled_summary">Hiển thị hàng ứng dụng đã ghim bên dưới thanh tìm kiếm</string>
+    <string name="pref_pinned_apps_list_title">Danh sách ứng dụng đã ghim</string>
+    <string name="pref_pinned_apps_list_summary">Chọn ứng dụng để ghim</string>
+    <string name="allow_wallpaper_scrolling">Cuộn hình nền</string>
+    <string name="allow_wallpaper_scrolling_summary">Tạo hiệu ứng cuộn hình nền khi sử dụng nhiều màn hình</string>
+    <string name="allow_wallpaper_zooming">Phóng to hình nền</string>
+    <string name="allow_wallpaper_zooming_summary">Phóng to hoặc thu nhỏ hình nền khi mở ngăn ứng dụng, ứng dụng gần đây hoặc thư mục</string>
+    <string name="alternative_wallpaper_zooming">Kiểu phóng to hình nền thay thế</string>
+    <string name="alternative_wallpaper_zooming_summary">Đảo chiều hiệu ứng phóng to hình nền khi mở và đóng ứng dụng</string>
+    <string name="show_statusbar_title">Thanh trạng thái</string>
+    <string name="show_top_shadow">Bóng đổ phía trên</string>
+    <string name="meminfo_text">%1$s khả dụng | %2$s</string>
+    <string name="recents_meminfo_title">Thông tin bộ nhớ</string>
+    <string name="recents_meminfo_zram_title">Thông tin ZRAM</string>
+    <string name="recents_screenshot_title">Chụp ảnh màn hình</string>
+    <string name="recents_clear_all_title">Xoá tất cả</string>
+    <string name="recents_lens_title">Chia sẻ</string>
+    <string name="recents_task_corner_radius_title">Bán kính góc thẻ ứng dụng</string>
+    <string name="recents_task_corner_radius_default">Mặc định</string>
+    <string name="overview_gesture_title">Thao tác vuốt trong ứng dụng gần đây</string>
+    <string name="overview_gesture_summary">Vuốt lên trên thẻ ứng dụng trong mục Ứng dụng gần đây để thực hiện thao tác đã chọn</string>
+    <string name="overview_gesture_action_title">Thao tác vuốt lên</string>
+    <string name="overview_gesture_action_freeform">Mở trong cửa sổ nổi</string>
+    <string name="overview_gesture_action_split_screen">Bắt đầu chia đôi màn hình</string>
+    <string name="overview_gesture_threshold_title">Khoảng cách vuốt</string>
+    <string name="overview_gesture_threshold_summary">Giá trị thấp kích hoạt sớm hơn, giá trị cao yêu cầu vuốt xa hơn</string>
+    <string name="freeform_gesture_threshold_reached">Thả tay để mở cửa sổ nổi</string>
+    <string name="short_parallax_title">Cho phép hiệu ứng Parallax ngắn</string>
+    <string name="short_parallax_summary">Bật hiệu ứng cuộn toàn bộ hình nền khi có ít trang, thay vì cắt xén hình nền</string>
+    <string name="single_page_center_title">Căn giữa trang đơn</string>
+    <string name="single_page_center_summary">Căn giữa hình nền khi chỉ sử dụng một trang</string>
+    <string name="drawer_scrollbar_title">Thanh cuộn</string>
+    <string name="drawer_scrollbar_summary">Hiển thị thanh cuộn ở cạnh ngăn ứng dụng</string>
+    <string name="perf_dark_status_bar_title">Thanh trạng thái tối</string>
+    <string name="perf_dark_status_bar_summary">Luôn sử dụng thanh trạng thái tối trên màn hình chính</string>
+    <string name="show_quickspace_title">At A Glance</string>
+    <string name="show_quickspace_summary">Hiển thị ở phía trên màn hình chính</string>
+    <string name="quickspace_grt_morning">Chào buổi sáng.</string>
+    <string name="quickspace_grt_evening">Chào buổi tối.</string>
+    <string name="quickspace_grt_afternoon">Chào buổi chiều.</string>
+    <string name="quickspace_grt_night">Chúc ngủ ngon.</string>
+    <string name="quickspace_grt_general">Chúc một ngày tốt lành.</string>
+    <string name="quickspace_ext_one">Hôm nay là</string>
+    <string name="quickspace_ext_two">Hôm nay là</string>
+    <string name="qe_now_playing_unknown_artist">Nghệ sĩ không xác định</string>
+    <string name="qe_now_playing_ext_one">Đang phát</string>
+    <string name="qe_now_playing_by">Trình bày bởi</string>
+    <string name="quickspace_now_playing_title">Đang phát</string>
+    <string name="quickspace_now_playing_summary">Hiển thị bài hát đang phát</string>
+    <string name="quickspace_alternate_style_title">Kiểu mở rộng</string>
+    <string name="quickspace_alternate_style_summary">Chuyển sang kiểu mở rộng</string>
+    <string name="quickspace_style_title">Kiểu At A Glance</string>
+    <string-array name="quickspace_style_entries">
+        <item>Mặc định</item>
+        <item>Mở rộng</item>
+        <item>Đồng hồ OOS</item>
+    </string-array>
+    <string name="quickspace_clock_system_font_title">Sử dụng phông chữ hệ thống</string>
+    <string name="quickspace_clock_system_font_summary">Sử dụng phông chữ hệ thống cho đồng hồ OOS và văn bản đi kèm</string>
+    <string name="quickspace_clock_custom_color_title">Màu đồng hồ tuỳ chỉnh</string>
+    <string name="quickspace_clock_custom_color_summary">Tự chọn màu cho chữ số giờ</string>
+    <string name="quickspace_clock_color_title">Màu đồng hồ</string>
+    <string name="quickspace_psa_title">Thông điệp ngẫu nhiên</string>
+    <string name="quickspace_psa_summary">Làm cho trợ lý của bạn sinh động hơn với các thông điệp ngẫu nhiên</string>
+    <string-array name="quickspace_psa_morning">
+        <item>Chào buổi sáng!</item>
+        <item>Chào buổi sáng, chúc bạn có một ngày thật hiệu quả.</item>
+        <item>Chúng ta trở lại rồi. Chào buổi sáng nhé!</item>
+        <item>Ngày mới, diện mạo mới, tinh thần mới.</item>
+        <item>Chúc bạn một ngày suôn sẻ và thành công.</item>
+        <item>Ước gì lúc này có thể chợp mắt 5 phút.</item>
+        <item>Đến lúc bắt tay vào mục tiêu rồi.</item>
+        <item>Buổi sáng là khởi đầu mới, hãy tận dụng nó.</item>
+        <item>Hôm nay là cơ hội để làm điều gì đó tuyệt vời.</item>
+        <item>Mỗi ngày đều là một cơ hội mới.</item>
+        <item>Ngày mới đã bắt đầu, hãy biến nó thành một ngày đáng nhớ.</item>
+        <item>Ánh nắng ban mai, tiềm năng rộng mở.</item>
+        <item>Ngày mới bắt đầu rồi. Cùng làm nên chuyện nhé.</item>
+        <item>Bình minh mới, cơ hội mới.</item>
+        <item>Thức dậy, nạp năng lượng và bắt đầu thôi.</item>
+        <item>Hãy để thói quen buổi sáng giúp bạn khởi động thật nhẹ nhàng.</item>
+        <item>Mặt trời đã lên, tinh thần cũng lên theo nào.</item>
+        <item>Cảm giác như một khởi đầu mới đầy hứng khởi.</item>
+        <item>Cuộc sống vừa gửi tặng bạn một ngày mới tinh.</item>
+        <item>Cả ngày hôm nay là của bạn đấy.</item>
+        <item>Thức dậy, tỏa sáng và giữ vững phong độ nhé.</item>
+        <item>Thời điểm tốt nhất để bắt đầu vẫn luôn là ngay lúc này.</item>
+    </string-array>
+    <string-array name="quickspace_psa_noon">
+        <item>Giữ nhịp độ, đừng tự tạo áp lực.</item>
+        <item>Mỗi phút đều có tiềm năng riêng.</item>
+        <item>Vẫn đang cày cuốc giữa trưa. Quá tuyệt.</item>
+        <item>Công việc vẫn tiến triển, bạn cũng vậy.</item>
+        <item>Kiểm tra năng lượng giữa ngày: vẫn ổn chứ?</item>
+        <item>Những gì bạn đạt được thật đáng tự hào.</item>
+        <item>Bất ngờ chưa: bạn đang làm rất tốt đấy.</item>
+        <item>Bạn chính là người có thể làm nên chuyện.</item>
+        <item>Biến câu hỏi “nếu như” thành “đã hoàn thành”.</item>
+        <item>Nghiêm túc đấy, bạn đang làm rất tốt.</item>
+        <item>Cứ tập trung vào mục tiêu nhé.</item>
+        <item>Buổi sáng đã làm tốt rồi, đừng để buổi chiều chững lại.</item>
+        <item>Tiềm năng của bạn lúc này thật đáng kinh ngạc.</item>
+        <item>Hãy tạo nên một ngày mà chính bạn yêu thích.</item>
+        <item>Mơ lớn, hành động khôn ngoan, rồi lặp lại.</item>
+        <item>Bạn mạnh mẽ hơn cảm giác uể oải buổi chiều.</item>
+        <item>Trở ngại đôi khi chính là bước chuẩn bị cho thành công.</item>
+        <item>Hãy trân trọng cả hành trình, không chỉ kết quả.</item>
+        <item>Theo đuổi mục tiêu, đừng để những thứ ngoài lề làm phân tâm.</item>
+        <item>Tiềm năng của bạn vẫn luôn ở đó.</item>
+    </string-array>
+    <string-array name="quickspace_psa_early_evening">
+        <item>Hãy sống trọn hiện tại, hành trình vẫn đang tiếp diễn.</item>
+        <item>Trong ánh hoàng hôn, hãy tìm thấy cơ hội mới.</item>
+        <item>Tận hưởng hành trình, không chỉ đích đến.</item>
+        <item>Chính tư duy tạo nên phong cách của bạn.</item>
+        <item>Câu chuyện vẫn tiếp diễn sau khi mặt trời lặn.</item>
+        <item>Hãy luôn tò mò, vững vàng và biết ơn.</item>
+        <item>Đến lúc nhìn lại, làm mới bản thân và tiếp tục.</item>
+        <item>Hãy giữ bình tĩnh ngay cả khi một ngày đầy ồn ào.</item>
+        <item>Buổi tối cũng là lúc để tiếp tục tiến bộ.</item>
+        <item>Hãy là người giữ cho bầu không khí luôn tích cực.</item>
+        <item>Tiềm năng của bạn không tan biến khi hết giờ làm.</item>
+        <item>Những khoảnh khắc nhỏ bé cũng có thể trở nên kỳ diệu.</item>
+        <item>Cuộc sống do bạn tạo nên, hãy khiến nó thật phi thường.</item>
+        <item>Luôn tò mò, biết ơn và chỉn chu.</item>
+        <item>Hãy trở thành sự thay đổi mà bạn muốn thấy trên thế giới.</item>
+        <item>Bạn có khả năng lớn hơn mình nghĩ.</item>
+        <item>Giới hạn duy nhất là giới hạn bạn chấp nhận.</item>
+        <item>Nỗ lực sau giờ làm vẫn luôn có ý nghĩa.</item>
+    </string-array>
+    <string-array name="quickspace_psa_evening">
+        <item>Hãy tận hưởng màn đêm, vì nó luôn ẩn chứa điều kỳ thú.</item>
+        <item>Trong sự yên tĩnh của buổi tối, hãy tìm thấy bình yên.</item>
+        <item>Bầu trời đêm nay thật rực rỡ.</item>
+        <item>Hành trình của bạn vẫn tiếp tục sau khi mặt trời lặn.</item>
+        <item>Hãy biến màn đêm thành bức tranh của những giấc mơ.</item>
+        <item>Khi mọi thứ lắng xuống, sự sáng suốt sẽ xuất hiện.</item>
+        <item>Ngay cả bóng tối cũng không thể làm lu mờ phong thái của bạn.</item>
+        <item>Hãy mơ lớn, kể cả khi ngày đã muộn.</item>
+        <item>Cuộc sống của bạn là câu chuyện đang chờ được viết tiếp.</item>
+        <item>Đã đến lúc nhìn lại, làm mới bản thân và nạp lại năng lượng.</item>
+        <item>Những suy ngẫm lúc khuya có thể mang đến khám phá vào sáng mai.</item>
+        <item>Tìm niềm vui trong sự tĩnh lặng của buổi tối.</item>
+        <item>Bầu trời đêm là nơi lưu giữ vô vàn giấc mơ.</item>
+        <item>Tiềm năng không có giờ đi ngủ; hãy theo đuổi đam mê.</item>
+        <item>Hãy giữ hy vọng ngay cả trong những giờ phút tăm tối nhất.</item>
+        <item>Giữa hỗn loạn, hãy tìm sự bình yên bên trong bạn.</item>
+        <item>Giữ tinh thần tích cực, tập trung và biến mục tiêu thành hiện thực.</item>
+    </string-array>
+    <string-array name="quickspace_psa_midnight">
+        <item>Màn đêm yên tĩnh luôn thì thầm về những cơ hội.</item>
+        <item>Trong tĩnh lặng của đêm, hãy tìm thấy sức mạnh nội tại.</item>
+        <item>Đón nhận màn đêm, bởi nó nắm giữ chìa khoá cho những giấc mơ.</item>
+        <item>Cả thế giới đang ngủ, nhưng tiềm năng của bạn vẫn thức.</item>
+        <item>Đêm có thể đã muộn, nhưng hoài bão thì không có hạn sử dụng.</item>
+        <item>Luôn tò mò, tỉnh táo và để màn đêm dẫn lối.</item>
+        <item>Hãy can đảm theo đuổi ước mơ.</item>
+        <item>Những điều tuyệt vời không đến từ vùng an toàn.</item>
+        <item>Bạn có thể tự tạo nên số phận của mình.</item>
+        <item>Hạnh phúc là một lựa chọn; hãy chọn nó mỗi ngày.</item>
+        <item>Cuộc sống do bạn quyết định, hãy sống sao cho xứng đáng.</item>
+        <item>Giữ tập trung, vững vàng và không thể bị ngăn cản.</item>
+        <item>Bạn là người viết nên câu chuyện của chính mình.</item>
+        <item>Luôn ưu tiên tiến bộ hơn sự hoàn hảo.</item>
+        <item>Mỗi ngày là một khởi đầu mới; hãy khiến nó thật tuyệt vời.</item>
+        <item>Hãy truyền cảm hứng cho người khác bằng chính con người bạn.</item>
+        <item>Thái độ quyết định hướng đi của bạn.</item>
+    </string-array>
+    <string-array name="quickspace_psa_random">
+        <item>Không biết đôi khi cũng là một loại hạnh phúc.</item>
+        <item>Thản nhiên tận hưởng cuộc sống.</item>
+        <item>Lại cập nhật ROM nữa à? Đúng là đam mê bất tận.</item>
+        <item>Cứ bình tĩnh và thực tế thôi.</item>
+        <item>Ồ, có chuyện gì mới không?</item>
+        <item>Chào mừng đến với Matrix thực thụ!</item>
+        <item>Số lượng ảnh chụp màn hình bạn tạo ra thật đáng nể.</item>
+        <item>Cùng Lunaris lan toả những điều tốt đẹp.</item>
+        <item>Lan toả yêu thương, đừng gây hỗn loạn.</item>
+        <item>Không phải chúng ta đã khơi mào mọi chuyện!</item>
+        <item>Đến lúc bật một bản nhạc hay rồi.</item>
+        <item>&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</item>
+        <item>Bạn cần Lunaris Premium để xem nội dung này</item>
+        <item>Đừng quên dòng dõi Kỳ lân</item>
+        <item>Tận hưởng thời lượng pin Xtended</item>
+        <item>Bắt đầu từ con số không</item>
+        <item>Yêu bạn 3000</item>
+        <item>Ngon ngay cả khi không có Sushi</item>
+        <item>Hãy làm một điều tử tế hôm nay</item>
+        <item>Đây chẳng phải là Pixel Experience tuyệt nhất sao?</item>
+        <item>Không ảo tưởng, chào mừng đến với thực tại!</item>
+        <item>Cảm ơn bạn đã ủng hộ</item>
+        <item>Không có chỗ cho sai sót, chỉ có sự hoàn hảo!</item>
+        <item>YAAP và kernel khiến tôi hoảng loạn</item>
+        <item>Một trong những lựa chọn hàng đầu của buildbot</item>
+        <item>Bình tĩnh giữa sự hoang tưởng của bạn</item>
+        <item>Tiếp tục phát triển trong bình yên</item>
+        <item>Trải nghiệm tuyệt vời quá phải không?</item>
+        <item>Hoá ra tiến hoá chỉ là chuyện hoang đường.</item>
+        <item>Bạn là những gì bạn flash, đừng biến mình thành Potato</item>
+        <item>Bạn đang nghĩ gì vậy?</item>
+        <item>Expecto Patronum</item>
+        <item>Wubba Lubba Dub Dub (câu trả lời hợp lệ cho sự tồn tại)</item>
+        <item>Thắng rồi, ăn mừng thôi...?</item>
+        <item>rm -rf \/</item>
+        <item>Pringles thực ra không phải khoai tây chiên lát...</item>
+        <item>Nhớ kiểm tra mức pin thiết bị nhé!</item>
+        <item>Kiểm tra email và tin nhắn của bạn.</item>
+        <item>Kiểm tra danh sách việc cần làm nếu có.</item>
+        <item>Có thể tắt Quickspace, nhưng sao phải làm vậy?</item>
+        <item>Yêu quý chúng tôi ư? Mời chúng tôi một ly bia nhé.</item>
+        <item>ROM tuyệt nhất từ trước đến nay.</item>
+        <item>Gửi lời chào đến chúng tôi trên Telegram nhé.</item>
+        <item>Yêu bạn 3000</item>
+        <item>Buildbot đang làm việc hết công suất rồi!</item>
+    </string-array>
+    <string name="intent_no_app_clock_found">Không tìm thấy ứng dụng Lịch hoặc Đồng hồ</string>
+    <string name="quickspace_weather_provider_title">Nhà cung cấp thời tiết</string>
+    <string name="quickspace_weather_provider_entry_auto">Tự động</string>
+    <string name="quickspace_weather_provider_entry_seraphix">Google Smartspace</string>
+    <string name="quickspace_weather_provider_entry_omnijaws">OmniJaws</string>
+    <string name="quick_event_ambient_weather_title">Cập nhật thời tiết</string>
+    <string name="quick_event_ambient_weather_summary">Hiển thị thông tin thời tiết hiện tại</string>
+    <string name="quick_event_ambient_weather_enabled_info">Yêu cầu bật dịch vụ thời tiết</string>
+    <string name="quick_event_weather_clouds">Nhiều mây</string>
+    <string name="quick_event_weather_rain">Có mưa</string>
+    <string name="quick_event_weather_clear">Trời quang</string>
+    <string name="quick_event_weather_storm">Có bão</string>
+    <string name="quick_event_weather_snow">Có tuyết</string>
+    <string name="quick_event_weather_wind">Có gió</string>
+    <string name="quick_event_weather_mist">Có sương mù</string>
+    <string name="quick_event_weather_city_title">Vị trí hiện tại</string>
+    <string name="quick_event_weather_city_summary">Hiển thị vị trí thời tiết hiện tại</string>
+    <string name="quick_event_weather_text_title">Điều kiện thời tiết hiện tại</string>
+    <string name="quick_event_weather_text_summary">Hiển thị thông tin tóm tắt về thời tiết hiện tại</string>
+    <string name="auto_hide_dots">Tự động ẩn chấm chỉ báo trang</string>
+    <string name="auto_hide_dots_summary">Tự động ẩn các chấm chỉ báo trang</string>
+    <string name="background_blur_title">Độ sâu làm mờ nền</string>
+    <string name="background_blur_summary">Điều chỉnh mức độ làm mờ cho ứng dụng gần đây và ngăn ứng dụng</string>
+    <string name="custom_seekbar_value">Giá trị: <xliff:g id="v">%s</xliff:g></string>
+    <string name="custom_seekbar_default_value">mặc định</string>
+    <string name="custom_seekbar_default_value_to_set">Giá trị mặc định: <xliff:g id="v">%s</xliff:g>\nChạm và giữ để đặt</string>
+    <string name="custom_seekbar_default_value_is_set">Đã đặt giá trị mặc định</string>
+    <string name="app_info_title">Thông tin ứng dụng</string>
+    <string name="app_info_source">Nguồn</string>
+    <string name="app_info_source_system">Hệ thống</string>
+    <string name="app_info_last_update">Cập nhật lần cuối</string>
+    <string name="app_info_version">Phiên bản</string>
+    <string name="app_info_more">Thêm</string>
+    <string name="icon_pack_title">Gói biểu tượng</string>
+    <string name="icon_pack_drawer_title">Gói biểu tượng ngăn ứng dụng</string>
+    <string name="icon_pack_default_label">Mặc định</string>
+    <string name="app_info_icon_style_title">Kiểu biểu tượng</string>
+    <string name="app_info_icon_style_global">Dùng cài đặt của trình chạy</string>
+    <string name="app_info_icon_style_themed">Theo chủ đề</string>
+    <string name="icon_pack_add">Cài đặt thêm</string>
+    <string name="icon_pack_no_market">Không có cửa hàng ứng dụng khả dụng</string>
+    <string name="icon_surface_themed_title">Biểu tượng theo chủ đề</string>
+    <string name="icon_surface_themed_home_summary">Màn hình chính, thanh ứng dụng, thư mục, thanh tác vụ và ứng dụng gần đây</string>
+    <string name="icon_surface_same_as_home">Giống màn hình chính</string>
+    <string name="icon_surface_themed_on">Bật</string>
+    <string name="icon_surface_themed_off">Tắt</string>
+    <string name="icon_shape_size_category_title">Hình dạng và kích thước</string>
+    <string name="icon_notifications_category_title">Thông báo</string>
+    <string name="others_category_label">Khác</string>
+    <string name="system_apps_category_label">Ứng dụng hệ thống</string>
+    <string name="google_apps_category_label">Ứng dụng Google</string>
+    <string name="productivity_category_label">Năng suất</string>
+    <string name="news_category_label">Tin tức</string>
+    <string name="social_category_label">Mạng xã hội</string>
+    <string name="audio_category_label">Âm thanh</string>
+    <string name="video_category_label">Video</string>
+    <string name="image_category_label">Hình ảnh</string>
+    <string name="drawer_list_title">Bố cục</string>
+    <string name="drawer_list_summary">Chọn danh sách ứng dụng mặc định hoặc thư viện ứng dụng có thư mục phân loại và ứng dụng yêu thích</string>
+    <string name="feed_default">Mặc định</string>
+    <string name="caddy_beta">Thư viện ứng dụng</string>
+    <string name="wallpaper_carousel_title">Bộ sưu tập hình nền</string>
+    <string name="wallpaper_carousel_summary">Nhanh chóng đổi hình nền từ menu khi chạm và giữ</string>
+    <string name="wallpaper_carousel_lockscreen_title">Áp dụng cho màn hình khoá</string>
+    <string name="wallpaper_carousel_lockscreen_summary">Đặt cùng hình nền cho màn hình khoá</string>
+    <string name="action_lock">Khoá ứng dụng trong mục gần đây</string>
+    <string name="action_unlock">Mở khoá ứng dụng trong mục gần đây</string>
+    <string name="unlock_app">Đã mở khoá ứng dụng trong mục gần đây</string>
+    <string name="lock_app">Đã khoá ứng dụng trong mục gần đây</string>
+    <string name="lock_app_prompt">Vuốt xuống để khoá</string>
+    <string name="unlock_app_prompt">Vuốt xuống để mở khoá</string>
+    <string name="lock_app_release_to_confirm">Thả tay để khoá</string>
+    <string name="unlock_app_release_to_confirm">Thả tay để mở khoá</string>
+    <string name="lock_task_in_recents">Khoá</string>
+    <string name="unlock_task_from_recents">Mở khoá</string>
+    <string name="pebble_shape_title">Pebble</string>
+    <string name="vessel_shape_title">Vessel</string>
+    <string name="pure_square_shape_title">Vuông chuẩn</string>
+    <string name="squircle_shape_title">Squircle</string>
+    <string name="tapered_rect_shape_title">Chữ nhật thuôn</string>
+    <string name="teardrop_shape_title">Giọt nước</string>
+    <string name="rounded_rect_shape_title">Chữ nhật bo tròn</string>
+    <string name="cloudy_shape_title">Cloudy</string>
+    <string name="cylindrical_shape_title">Trụ</string>
+    <string name="flower_shape_title">Hoa</string>
+    <string name="heart_shape_title">Trái tim</string>
+    <string name="hexagon_shape_title">Lục giác</string>
+    <string name="rounded_hexagon_shape_title">Lục giác bo tròn</string>
+    <string name="ios_style_shape_title">Kiểu iOS</string>
+    <string name="leaf_shape_title">Lá</string>
+    <string name="meow_shape_title">Meow</string>
+    <string name="samsung_style_shape_title">Kiểu Samsung</string>
+    <string name="stretched_shape_title">Kéo dài</string>
+    <string name="recents_overview_style_title">Kiểu nút thao tác tổng quan</string>
+    <string name="recents_overview_style_new">Mới</string>
+    <string name="recents_overview_style_legacy">Cũ</string>
+    <string name="recents_overview_style_centered">Căn giữa</string>
+    <string name="recents_overview_style_icons_pill">Chỉ biểu tượng (viên thuốc)</string>
+    <string name="recents_overview_style_icons_round">Chỉ biểu tượng (tròn)</string>
+    <string name="recents_actions_blur_title">Làm mờ nút thao tác</string>
+    <string name="recents_actions_blur_summary">Áp dụng hiệu ứng làm mờ phía sau các nút thao tác trong ứng dụng gần đây</string>
+    <string name="hotseat_qsb_height_title">Chiều cao QSB</string>
+    <string name="hotseat_qsb_height_summary">Sử dụng toàn bộ chiều cao QSB thay vì chỉ chiều cao biểu tượng</string>
+    <string name="home_screen_actions">Thao tác trên màn hình chính</string>
+    <string name="remove_all_views_from_home_screen">Dọn dẹp màn hình chính</string>
+    <string name="remove_all_views_from_home_screen_desc">Màn hình chính sẽ được dọn sạch. Bạn có muốn tiếp tục không?</string>
+    <string name="home_screen_all_views_removed_msg">Đã dọn sạch màn hình chính</string>
+    <string name="qsb_style_google_title">Thanh tìm kiếm kiểu Google</string>
+    <string name="qsb_style_google_summary">Sử dụng thiết kế QSB có các nút AI và Lens</string>
+    <string name="search_bar_blur_title">Làm mờ thanh tìm kiếm</string>
+    <string name="search_bar_blur_summary">Áp dụng hiệu ứng làm mờ cho nền thanh tìm kiếm</string>
+    <string name="all_apps_dark_text_title">Nhãn ứng dụng màu tối</string>
+    <string name="all_apps_dark_text_summary">Luôn sử dụng chữ tối cho nhãn ứng dụng trong ngăn ứng dụng</string>
+    <string name="drawer_style_title">Kiểu ngăn ứng dụng</string>
+    <string name="drawer_style_normal">Thông thường (bảng dưới)</string>
+    <string name="drawer_style_legacy">Toàn màn hình kiểu cũ</string>
+    <string name="drawer_style_list">Dạng danh sách</string>
+    <string name="drawer_style_oneui">Kiểu One UI (phân trang)</string>
+    <string name="drawer_style_ios">Kiểu iOS (chỉ màn hình chính)</string>
+    <string name="auto_add_shortcuts_forced_ios_summary">Tự động bật khi sử dụng kiểu iOS</string>
+    <string name="app_drawer_sort_mode_title">Sắp xếp ngăn ứng dụng</string>
+    <string name="app_drawer_sort_alphabetical">Theo thứ tự bảng chữ cái</string>
+    <string name="app_drawer_sort_install_date">Theo ngày cài đặt</string>
+    <string name="app_drawer_sort_usage">Theo mức độ sử dụng</string>
+    <string name="pref_app_drawer_custom_color_title">Màu nền tuỳ chỉnh</string>
+    <string name="pref_app_drawer_custom_color_summary">Sử dụng màu nền tuỳ chỉnh cho ngăn ứng dụng</string>
+    <string name="pref_app_drawer_custom_color_light_title">Màu ở chế độ sáng</string>
+    <string name="pref_app_drawer_custom_color_dark_title">Màu ở chế độ tối</string>
+    <string name="color_picker_hsb">HSB</string>
+    <string name="color_picker_rgb">RGB</string>
+    <string name="color_picker_hue">Sắc độ</string>
+    <string name="color_picker_saturation">Độ bão hoà</string>
+    <string name="color_picker_brightness">Độ sáng</string>
+    <string name="color_picker_red">Đỏ</string>
+    <string name="color_picker_green">Xanh lá</string>
+    <string name="color_picker_blue">Xanh dương</string>
+    <string name="color_picker_hex">HEX</string>
+    <string name="trust_apps_manager_name">Ứng dụng ẩn và được bảo vệ</string>
+    <string name="trust_apps_auth_manager">Mở khoá để quản lý ứng dụng ẩn và được bảo vệ</string>
+    <string name="trust_apps_auth_open_app">Xác thực để mở %1$s</string>
+    <string name="trust_apps_loading">Đang tải…</string>
+    <string name="trust_apps_no_lock_error">Vui lòng thiết lập màn hình khoá an toàn để hạn chế quyền truy cập ứng dụng</string>
+    <string name="trust_apps_help">Trợ giúp</string>
+    <string name="trust_apps_info_hidden">Ứng dụng ẩn và tiện ích của chúng sẽ không hiển thị trong ngăn ứng dụng</string>
+    <string name="trust_apps_info_protected">Cần xác thực để mở ứng dụng được bảo vệ từ trình chạy</string>
+    <string name="recents_style_title">Kiểu bố cục ứng dụng gần đây</string>
+    <string name="recents_style_default">Mặc định</string>
+    <string name="recents_style_stock">Hiệu ứng thu phóng</string>
+    <string name="recents_style_staple">Kiểu Kami</string>
+    <string name="recents_style_ios">Kiểu iOS</string>
+    <string name="recents_style_oxygen">Kiểu OxygenOS</string>
+    <string name="recents_scroll_vibrate_title">Rung khi cuộn</string>
+    <string name="navbar_burn_in_protection_title">Bảo vệ thanh điều hướng khỏi lưu ảnh</string>
+    <string name="navbar_burn_in_protection_summary">Dịch chuyển tay nắm điều hướng định kỳ để tránh lưu ảnh màn hình</string>
+    <string name="navbar_burn_in_interval_title">Khoảng thời gian dịch chuyển</string>
+    <string name="swipe_down_to_lock_title">Vuốt xuống trên thẻ ứng dụng để khoá hoặc mở khoá</string>
+    <string name="swipe_down_to_lock_summary">Vuốt xuống trên thẻ ứng dụng gần đây để khoá hoặc mở khoá, tránh bị xoá</string>
+    <string name="workspace_unlock_animation_title">Hiệu ứng mở khoá</string>
+    <string name="workspace_unlock_animation_summary">Làm mờ, phóng to và trượt các mục trên màn hình chính khi mở khoá</string>
+    <string name="workspace_unlock_animation_style_title">Kiểu hiệu ứng mở khoá</string>
+    <string name="workspace_unlock_animation_style_coloros">ColorOS</string>
+    <string name="workspace_unlock_animation_style_ios">iOS</string>
+    <string name="workspace_unlock_animation_speed_title">Tốc độ hiệu ứng mở khoá</string>
+    <string name="workspace_unlock_animation_intensity_title">Cường độ phân tán</string>
+    <string name="workspace_page_transition_title">Hiệu ứng chuyển trang</string>
+    <string name="workspace_page_transition_card">Thẻ</string>
+    <string name="workspace_page_transition_roll">Cuộn</string>
+    <string name="workspace_page_transition_slide">Vuốt cổ điển</string>
+    <string name="workspace_page_transition_cube">Khối lập phương</string>
+    <string name="workspace_page_transition_flip">Lật</string>
+    <string name="workspace_page_transition_tilt">Nghiêng</string>
+    <string name="app_animation_speed_title">Tốc độ hiệu ứng ứng dụng</string>
+    <string name="app_animation_speed_fast">Nhanh</string>
+    <string name="app_animation_speed_medium">Trung bình</string>
+    <string name="app_animation_speed_normal">Bình thường</string>
+    <string name="pref_app_launch_blur_title">Làm mờ khi mở/đóng ứng dụng</string>
+    <string name="pref_app_launch_blur_summary">Hiển thị hiệu ứng làm mờ khi mở hoặc đóng ứng dụng</string>
+    <string name="icon_landing_impact_title">Hiệu ứng va chạm biểu tượng</string>
+    <string name="icon_landing_impact_summary">Làm nhún biểu tượng ứng dụng và đẩy nhẹ các biểu tượng xung quanh khi đóng ứng dụng về màn hình chính</string>
+    <string name="rename_app_label">Đổi tên</string>
+    <string name="folder_thumbnail_set">Ảnh bìa thư mục</string>
+    <string name="folder_thumbnail_reset">Đặt lại ảnh bìa</string>
+    <string name="folder_thumbnail_failed">Không thể sử dụng hình ảnh này</string>
+    <string name="rename_app_title">Nhập tên ứng dụng</string>
+    <string name="rename_app_hide_name">Ẩn tên ứng dụng</string>
+    <string name="rename_app_updated">Đã cập nhật tên ứng dụng</string>
+    <string name="app_renamed_successfully">Đã đổi tên ứng dụng</string>
+    <string name="rename_app_empty_error">Tên ứng dụng không được để trống</string>
+    <string name="rename_app_length_error">Tên ứng dụng không được dài quá %1$d ký tự</string>
+    <string name="rename_app_reset">Đặt lại</string>
+    <string name="rename_app_reset_message">Đã khôi phục tên ban đầu</string>
+    <string name="hotseat_bottom_space_default_title">Khoảng cách mặc định phía dưới thanh ứng dụng</string>
+    <string name="hotseat_bottom_space_default_summary">Sử dụng khoảng cách mặc định bên dưới thanh ứng dụng. Tắt để giảm khoảng cách.</string>
+    <string name="dock_custom_icon_count_title">Số lượng biểu tượng trên thanh ứng dụng tuỳ chỉnh</string>
+    <string name="dock_custom_icon_count_summary_on">Số biểu tượng trên thanh ứng dụng được thiết lập riêng</string>
+    <string name="dock_custom_icon_count_summary_off">Thanh ứng dụng sử dụng số cột của lưới ứng dụng</string>
+    <string name="dock_icon_count_title">Số biểu tượng trên thanh ứng dụng</string>
+    <string name="app_info_custom_icon_title">Biểu tượng tuỳ chỉnh</string>
+    <string name="app_info_custom_icon_summary">Chọn bất kỳ biểu tượng nào từ một gói biểu tượng</string>
+    <string name="icon_picker_search_hint">Tìm kiếm biểu tượng</string>
+    <string name="themed_icons_category_title">Kiểu biểu tượng theo chủ đề</string>
+    <string name="themed_icons_title">Bật tuỳ chỉnh biểu tượng theo chủ đề</string>
+    <string name="themed_icons_summary">Cho phép tuỳ chỉnh biểu tượng theo chủ đề</string>
+    <string name="themed_icon_scale_title">Tỷ lệ biểu tượng</string>
+    <string name="themed_icon_color_preset_title">Bảng màu có sẵn</string>
+    <string name="themed_icon_color_preset_axicons">Cũ</string>
+    <string name="themed_icon_color_preset_aosp">AOSP</string>
+    <string name="themed_icon_color_preset_custom">Tuỳ chỉnh</string>
+    <string name="themed_icon_background_color_title">Màu nền biểu tượng</string>
+    <string name="themed_icon_foreground_color_title">Màu tiền cảnh biểu tượng</string>
+    <string name="atmosphere_effects_title">Hiệu ứng không gian</string>
+    <string name="overscroll_settings_title">Vật lý cuộn quá mức</string>
+    <string name="overscroll_settings_summary">Điều chỉnh độ nảy trong ngăn ứng dụng, tiện ích, bộ chọn và phần cài đặt</string>
+    <string name="overscroll_stiffness_title">Độ cứng</string>
+    <string name="overscroll_stiffness_summary">Giá trị cao hơn giúp hiệu ứng lò xo khi cuộn quá mức bật lại nhanh hơn</string>
+    <string name="overscroll_damping_title">Độ giảm chấn</string>
+    <string name="overscroll_damping_summary">Giá trị cao hơn giúp giảm độ nảy khi danh sách dừng lại</string>
+    <string name="overscroll_max_stretch_title">Độ kéo giãn tối đa</string>
+    <string name="overscroll_max_stretch_summary">Khoảng cách danh sách có thể bị kéo vượt quá mép, tính theo phần trăm kích thước</string>
+    <string name="overscroll_velocity_scale_title">Tỷ lệ vận tốc vuốt</string>
+    <string name="overscroll_velocity_scale_summary">Mức độ tác động của cú vuốt ở mép danh sách lên hiệu ứng lò xo cuộn quá mức</string>
+    <string name="icon_shape_title">Hình dạng biểu tượng</string>
+    <string name="icon_shape_default_label">Mặc định hệ thống</string>
+    <string name="diamond_shape_title">Hình kim cương</string>
+    <string name="egg_shape_title">Hình quả trứng</string>
+    <string name="very_sunny_shape_title">Nhiều tia nắng</string>
+    <string name="complex_clover_shape_title">Cỏ bốn lá phức hợp</string>
+    <string name="icon_shape_custom">Tuỳ chỉnh</string>
+    <string name="icon_shape_presets">Mẫu có sẵn</string>
+    <string name="icon_shape_custom_create">Tạo hình dạng tuỳ chỉnh</string>
+    <string name="icon_shape_custom_edit">Chỉnh sửa hình dạng tuỳ chỉnh</string>
+    <string name="icon_shape_custom_title">Hình dạng tuỳ chỉnh</string>
+    <string name="icon_shape_corner_top_left">Góc trên bên trái</string>
+    <string name="icon_shape_corner_top_right">Góc trên bên phải</string>
+    <string name="icon_shape_corner_bottom_left">Góc dưới bên trái</string>
+    <string name="icon_shape_corner_bottom_right">Góc dưới bên phải</string>
+    <string name="icon_shape_corner_round">Bo tròn</string>
+    <string name="icon_shape_corner_smooth">Mượt</string>
+    <string name="icon_shape_corner_cut">Vát</string>
+    <string name="icon_shape_apply">Áp dụng</string>
+    <string name="icon_shape_reshape_pack_title">Điều chỉnh biểu tượng trong gói theo hình dạng</string>
+    <string name="icon_shape_reshape_pack_summary">Đặt biểu tượng trong gói lên nền phù hợp với hình dạng đã chọn</string>
+    <string name="icon_shape_unavailable_pack_summary">Bật “Điều chỉnh biểu tượng theo hình dạng” trong Gói biểu tượng để sử dụng tính năng này</string>
+    <string name="folder_shape_title">Hình dạng thư mục</string>
+    <string name="folder_shape_match_icon">Khớp với hình dạng biểu tượng</string>
+    <string name="folder_shape_custom_title">Hình dạng thư mục tuỳ chỉnh</string>
+    <string name="folder_shape_custom_create">Tạo hình dạng thư mục tuỳ chỉnh</string>
+    <string name="folder_shape_custom_edit">Chỉnh sửa hình dạng thư mục tuỳ chỉnh</string>
+    <string name="folder_shape_normal_only">Các hình dạng bên dưới chỉ áp dụng cho thư mục 1×1.</string>
+    <string name="folder_shape_circular_expanded_title">Thư mục mở rộng hình tròn</string>
+    <string name="folder_shape_circular_expanded_summary">Sử dụng nền hình tròn cho thư mục lớn. Thư mục ngang và dọc vẫn giữ hình viên thuốc.</string>
+    <string name="widget_battery_title">Tiện ích pin</string>
+    <string name="widget_photo_title">Tiện ích ảnh</string>
+    <string name="widget_wifi_title">Tiện ích Wi-Fi</string>
+    <string name="widget_data_title">Tiện ích dữ liệu</string>
+    <string name="widget_bt_title">Tiện ích Bluetooth</string>
+    <string name="photo_widget_onboarding">Nhấn để thêm ảnh mới</string>
+    <string name="photo_widget_selected">Đã chọn ảnh cho tiện ích</string>
+    <string name="photo_widget_save_failed">Không thể lưu ảnh</string>
+    <string name="widget_tile_shape_title">Hình dạng ô tiện ích</string>
+    <string name="widget_tile_shape_summary">Chọn cách ô tiện ích hiển thị trên màn hình chính</string>
+    <string name="widget_tile_shape_rounded">Bo tròn</string>
+    <string name="widget_tile_shape_squircle">Squircle</string>
+    <string name="widget_tile_shape_circle">Hình tròn</string>
+    <string name="widget_tile_shape_square">Hình vuông</string>
+    <string name="widget_tile_shape_heart">Hình trái tim</string>
+    <string name="widget_tile_shape_apply">Áp dụng</string>
+    <string name="widget_tile_shape_cancel">Huỷ</string>
+    <string name="reminder_widget_label">Báo thức nhanh</string>
+    <string name="reminder_widget_description">Đặt hẹn giờ và báo thức bằng ngôn ngữ tự nhiên ngay trên màn hình chính</string>
+    <string name="reminder_input_hint">VD: 11:45 ăn trưa, trà sau 10 phút, 5 giây…</string>
+    <string name="reminder_add">Thêm</string>
+    <string name="reminder_empty_title">Chưa có báo thức nào</string>
+    <string name="reminder_empty_formats">Định dạng: 11:45, họp lúc 14:30, trà sau 10 phút, 30 giây</string>
+    <string name="reminder_preset_5m">+5 phút</string>
+    <string name="reminder_preset_10m">+10 phút</string>
+    <string name="reminder_preset_15m">+15 phút</string>
+    <string name="reminder_preset_25m">+25 phút (Pomo)</string>
+    <string name="reminder_preset_25m_short">+25 phút</string>
+    <string name="reminder_preset_1h">+1 giờ</string>
+    <string name="reminder_presets_title">Thiết lập nhanh</string>
+    <string name="reminder_presets_edit">Chỉnh sửa</string>
+    <string name="reminder_presets_done">Xong</string>
+    <string name="reminder_presets_reset">Đặt lại</string>
+    <string name="reminder_presets_empty">Chưa có thiết lập nào. Nhấn Chỉnh sửa để thêm.</string>
+    <string name="reminder_preset_input_hint">VD: 3 phút, Học 45 phút, 2 giờ</string>
+    <string name="reminder_preset_add">+ Thêm</string>
+    <string name="reminder_preset_invalid">Nhập khoảng thời gian như 3 phút, Học 45 phút hoặc 2 giờ</string>
+    <string name="reminder_preset_max_reached">Chỉ được phép có tối đa %1$d thiết lập</string>
+    <string name="reminder_preset_duplicate">Thiết lập này đã tồn tại</string>
+    <string name="reminder_preset_remove_cd">Xoá thiết lập %1$s</string>
+    <string name="reminder_snooze_5m">Hoãn 5 phút</string>
+    <string name="reminder_dismiss">Bỏ qua</string>
+    <string name="reminder_cancel">Huỷ báo thức</string>
+    <string name="reminder_channel_name">Báo thức nhanh</string>
+    <string name="reminder_default_label">Báo thức nhanh</string>
+    <string name="reminder_invalid_format">Thử: 11:45 ăn trưa, trà sau 10 phút hoặc 30 giây</string>
+    <string name="reminder_more_count">+%1$d mục nữa</string>
+    <string name="reminder_preview_format">%1$s (%2$s) · %3$s</string>
+    <string name="reminder_time_tomorrow">Ngày mai %1$s</string>
+    <string name="reminder_ringing_text">Báo thức cho %1$s</string>
+    <string name="reminder_timer_label">Hẹn giờ %1$s</string>
+    <string name="reminder_pomodoro_label">Pomodoro</string>
+    <string name="reminder_countdown_in">sau %1$s</string>
+    <string name="reminder_countdown_now">bây giờ</string>
+    <string name="reminder_notifications_disabled">Thông báo của trình chạy đang tắt nên Báo thức nhanh sẽ không đổ chuông</string>
+    <string name="card_analog_clock_label">Đồng hồ kim</string>
+    <string name="card_analog_clock_description">Đồng hồ kim kiểu chấm điểm</string>
+    <string name="card_digital_clock_label">Đồng hồ số</string>
+    <string name="card_digital_clock_description">Xem nhanh ngày và giờ</string>
+    <string name="card_world_clock_label">Đồng hồ thế giới</string>
+    <string name="card_world_clock_description">Xem giờ tại một thành phố khác</string>
+    <string name="card_world_clock_config_title">Chọn thành phố</string>
+    <string name="card_world_clock_search">Tìm thành phố</string>
+    <string name="card_world_clock_no_match">Không có thành phố phù hợp</string>
+    <string name="card_year_label">Tiến độ năm</string>
+    <string name="card_year_description">Mỗi ngày trong năm là một dấu chấm</string>
+    <string name="card_year_progress">Tiến độ năm · %1$d/%2$d ngày</string>
+    <string name="card_countdown_label">Đếm ngược</string>
+    <string name="card_countdown_description">Số ngày còn lại đến một sự kiện</string>
+    <string name="card_countdown_unit_sample">ngày</string>
+    <plurals name="card_countdown_unit">
+        <item quantity="one">ngày</item>
+        <item quantity="other">ngày</item>
+    </plurals>
+    <string name="card_countdown_config_title">Đếm ngược</string>
+    <string name="card_countdown_name_hint">Tên sự kiện</string>
+    <string name="card_date_label">Ngày</string>
+    <string name="card_date_description">Ngày hôm nay và sự kiện tiếp theo của bạn</string>
+    <string name="card_date_no_events">Không còn sự kiện nào hôm nay</string>
+    <string name="card_date_allow_calendar">Chạm để hiển thị sự kiện</string>
+    <string name="card_date_all_day">Cả ngày</string>
+    <string name="card_date_untitled_event">Sự kiện chưa đặt tên</string>
+    <string name="card_screen_time_label">Thời gian dùng màn hình</string>
+    <string name="card_screen_time_description">Thời gian màn hình đã bật trong hôm nay</string>
+    <string name="card_screen_time_value">%1$dg %2$dp</string>
+    <string name="card_media_label">Trình phát phương tiện</string>
+    <string name="card_media_description">Ảnh bìa album và nút điều khiển phát</string>
+    <string name="card_media_previous">Trước</string>
+    <string name="card_media_play">Phát</string>
+    <string name="card_media_pause">Tạm dừng</string>
+    <string name="card_media_next">Tiếp</string>
+    <string name="card_rps_label">Oẳn tù tì</string>
+    <string name="card_rps_description">Chạm để chơi một ván</string>
+    <string name="card_bottle_label">Xoay chai</string>
+    <string name="card_bottle_description">Chạm để xoay chai</string>
+    <string name="card_pedometer_label">Đếm bước chân</string>
+    <string name="card_pedometer_description">Số bước chân hôm nay</string>
+    <string name="card_pedometer_config_title">Mục tiêu bước chân mỗi ngày</string>
+    <string name="card_pedometer_goal_hint">Số bước</string>
+    <string name="card_pedometer_goal">trên %1$s bước</string>
+    <string name="card_pedometer_allow">Chạm để cho phép đếm bước chân</string>
+    <string name="card_pedometer_no_sensor">Không có cảm biến bước chân</string>
+    <string name="card_ringer_label">Chế độ chuông</string>
+    <string name="card_ringer_description">Chuyển đổi giữa chuông, rung và im lặng</string>
+    <string name="card_ringer_normal">Chuông</string>
+    <string name="card_ringer_vibrate">Rung</string>
+    <string name="card_ringer_silent">Im lặng</string>
+    <string name="card_toggle_label">Nút bật tắt nhanh</string>
+    <string name="card_toggle_description">Một nút bật tắt cài đặt nhanh</string>
+    <string name="card_toggle_config_title">Chọn nút bật tắt</string>
+    <string name="card_toggle_unavailable">Các nút bật tắt hiện không khả dụng</string>
+    <string name="card_permission_denied">Quyền đang tắt. Bạn có thể cấp quyền trong cài đặt ứng dụng của trình chạy.</string>
+    <string name="edit_widget_stack">Chỉnh sửa nhóm tiện ích</string>
+    <string name="widget_stack_count">%1$d / %2$d tiện ích</string>
+    <string name="widget_stack_active">Đang hoạt động</string>
+    <string name="widget_stack_add">+ Thêm</string>
+    <string name="widget_stack_move_up">Di chuyển lên trước</string>
+    <string name="widget_stack_move_down">Di chuyển xuống sau</string>
+    <string name="widget_stack_remove_item">Xoá khỏi nhóm</string>
+    <string name="widget_stack_default_item_label">Tiện ích</string>
+    <string name="widget_stack_swipe_direction">Hướng vuốt</string>
+    <string name="widget_stack_swipe_horizontal">Trái / Phải</string>
+    <string name="widget_stack_swipe_vertical">Lên / Xuống</string>
+    <string name="widgets_category_title">Tiện ích</string>
+    <string name="widget_blur_title">Kính mờ cho tiện ích</string>
+    <string name="widget_blur_summary">Áp dụng hiệu ứng kính mờ trong suốt cho nền tiện ích</string>
+    <string name="widget_clear_background_title">Xoá nền tiện ích</string>
+    <string name="widget_clear_background_summary">Làm trong suốt nền của tiện ích</string>
+    <string name="free_widget_resize_title">Đổi kích thước tiện ích tự do</string>
+    <string name="free_widget_resize_summary">Đổi kích thước mọi tiện ích theo ý muốn, bỏ qua giới hạn của ứng dụng</string>
+    <string name="notification_dot_avatar_title">Ảnh đại diện người gửi</string>
+    <string name="notification_dot_avatar_desc">Hiển thị ảnh người gửi bên trong chấm thông báo</string>
+    <string name="notification_dot_block_list_title">Ẩn chấm thông báo theo ứng dụng</string>
+    <string name="notification_dot_block_list_desc">Ẩn chấm thông báo cho các ứng dụng đã chọn</string>
+    <string name="notification_dot_block_list_apps_title">Ứng dụng bị ẩn chấm thông báo</string>
+    <string name="notification_dot_block_list_apps_summary">Chọn ứng dụng để ẩn chấm thông báo</string>
+    <string name="notification_dot_block_list_apps_count">Đã chọn %1$d</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folder_cover_emoji">Emoji</string>
+    <string name="folder_cover_symbols">Biểu tượng chấm</string>
+    <string name="folder_cover_custom_emoji">Nhập một emoji</string>
+    <string name="folder_cover_single_emoji">Chỉ nhập một emoji</string>
+    <string name="folder_cover_choose_photo">Chọn ảnh</string>
+    <string name="folder_cover_preview">Xem trước ảnh bìa</string>
+    <string name="folder_cover_use_folder_background">Dùng nền thư mục</string>
+    <string name="folder_cover_save_failed">Không thể lưu ảnh bìa thư mục</string>
+    <string name="folder_cover_music">Âm nhạc</string>
+    <string name="folder_cover_art">Nghệ thuật</string>
+    <string name="folder_cover_favorites">Yêu thích</string>
+    <string name="folder_cover_travel">Du lịch</string>
+    <string name="folder_cover_camera">Máy ảnh</string>
+    <string name="folder_cover_work">Công việc</string>
+    <string name="folder_cover_chat">Trò chuyện</string>
+    <string name="folder_cover_mail">Thư</string>
+    <string name="folder_cover_calendar">Lịch</string>
+    <string name="folder_cover_files">Tệp</string>
+    <string name="folder_cover_clock">Đồng hồ</string>
+</resources>

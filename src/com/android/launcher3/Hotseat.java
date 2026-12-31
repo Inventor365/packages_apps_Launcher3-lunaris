@@ -49,6 +49,7 @@ import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.android.app.animation.Interpolators;
 import com.android.axion.blur.ui.view.AxViewBackdropBlur;
 import com.android.internal.graphics.drawable.AxBlurCustomization;
 import com.android.launcher3.ShortcutAndWidgetContainer.TranslationProvider;
@@ -59,6 +60,7 @@ import com.android.launcher3.pageindicators.PageIndicator;
 import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.qsb.CompactSearchBar;
 import com.android.launcher3.qsb.DockSearchWidgetHelper;
+import com.android.launcher3.qsb.HotseatMusicChip;
 import com.android.launcher3.qsb.QsbGoogleOuterLayout;
 import com.android.launcher3.qsb.QsbLayout;
 import com.android.launcher3.qsb.QsbLayoutGoogle;
@@ -120,12 +122,18 @@ public class Hotseat extends CellLayout implements Insettable {
     private boolean mSendTouchToWorkspace;
     private final MultiValueAlpha mIconsAlphaChannels;
     private MultiValueAlpha mQsbAlphaChannels;
+    private MultiValueAlpha mMusicChipAlphaChannels;
 
     private @Nullable MultiProperty mQsbTranslationX;
 
     private final MultiPropertyFactory mIconsTranslationXFactory;
 
     private View mQsb;
+    private HotseatMusicChip mMusicChip;
+    private boolean mLastHasTopPillRow;
+    private boolean mLastMusicChipVisible;
+    private int mLastCompactPillCenterX = Integer.MIN_VALUE;
+    private @Nullable ValueAnimator mCompactQsbShiftAnimator;
 
     private final AxViewBackdropBlur mBackdropBlur = new AxViewBackdropBlur(this, false);
     private final GradientDrawable mBackgroundTintDrawable = new GradientDrawable();
@@ -179,6 +187,10 @@ public class Hotseat extends CellLayout implements Insettable {
         mBackdropBlur.setDrawRimWithBlur(false);
         mQsb = createQsbView(context);
         addView(mQsb);
+        mMusicChip = (HotseatMusicChip) LayoutInflater.from(context)
+                .inflate(R.layout.hotseat_music_chip, this, false);
+        mMusicChip.setOnActiveStateChangedListener(this::onMusicChipActiveStateChanged);
+        addView(mMusicChip);
         mIconsAlphaChannels = new MultiValueAlpha(getShortcutsAndWidgets(),
                 ALPHA_CHANNEL_CHANNELS_COUNT) {
             @Override
@@ -192,6 +204,25 @@ public class Hotseat extends CellLayout implements Insettable {
         };
         mIconsAlphaChannels.setUpdateVisibility(true);
         updateQsbAnimationChannels();
+        mMusicChipAlphaChannels = new MultiValueAlpha(mMusicChip, ALPHA_CHANNEL_CHANNELS_COUNT) {
+            @Override
+            protected void apply(float value) {
+                super.apply(value);
+                if (mMusicChip != null) {
+                    if (!isMusicChipVisible()) {
+                        if (mMusicChip.getVisibility() != GONE) {
+                            mMusicChip.setVisibility(GONE);
+                        }
+                    } else {
+                        int targetVis = value > 0f ? VISIBLE : INVISIBLE;
+                        if (mMusicChip.getVisibility() != targetVis) {
+                            mMusicChip.setVisibility(targetVis);
+                        }
+                    }
+                }
+            }
+        };
+        mMusicChipAlphaChannels.setUpdateVisibility(false);
         mIconsTranslationXFactory = new MultiPropertyFactory<>(getShortcutsAndWidgets(),
                 VIEW_TRANSLATE_X, ICONS_TRANSLATION_X_CHANNELS_COUNT, Float::sum) {
             @Override
@@ -415,7 +446,17 @@ public class Hotseat extends CellLayout implements Insettable {
         }
 
         Rect padding = grid.getHotseatLayoutPadding(getContext());
-        if (isCompactSearchBarEnabled() && !grid.isVerticalBarLayout()) {
+        boolean hasTopRow = hasTopPillRow();
+        mLastHasTopPillRow = hasTopRow;
+        mLastMusicChipVisible = isMusicChipVisible();
+        if (mMusicChip != null) {
+            if (grid.isVerticalBarLayout() || !mMusicChip.isChipActive()) {
+                mMusicChip.setVisibility(View.GONE);
+            } else if (mMusicChip.getVisibility() == View.GONE) {
+                mMusicChip.setVisibility(mMusicChip.getAlpha() > 0f ? View.VISIBLE : View.INVISIBLE);
+            }
+        }
+        if (hasTopRow) {
             int compactSearchSpace = grid.getHotseatProfile().getQsbHeight()
                     + grid.hotseatQsbSpace;
             lp.height += compactSearchSpace;
@@ -493,39 +534,120 @@ public class Hotseat extends CellLayout implements Insettable {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 
         DeviceProfile dp = mActivity.getDeviceProfile();
-        int qsbWidth = isCompactSearchBarEnabled() && !dp.isQsbInline
-                ? MeasureSpec.getSize(widthMeasureSpec)
-                : dp.hotseatQsbWidth;
-        mQsb.measure(makeMeasureSpec(qsbWidth, MeasureSpec.EXACTLY),
-                makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY));
+        int totalWidth = MeasureSpec.getSize(widthMeasureSpec);
+        int qsbHeight = dp.getHotseatProfile().getQsbHeight();
+        boolean compactEnabled = isCompactSearchBarEnabled() && !dp.isQsbInline;
+        boolean musicVisible = isMusicChipVisible();
+        int squishPad = getResources().getDimensionPixelSize(
+                R.dimen.hotseat_music_chip_squish_padding);
+
+        if (compactEnabled && musicVisible) {
+            int compactPillWidth = getResources().getDimensionPixelSize(
+                    R.dimen.compact_search_bar_width);
+            int desiredMusicWidth = getResources().getDimensionPixelSize(
+                    R.dimen.hotseat_music_chip_width);
+            int minMusicWidth = getResources().getDimensionPixelSize(
+                    R.dimen.hotseat_music_chip_min_width);
+            int gap = getResources().getDimensionPixelSize(R.dimen.hotseat_music_chip_gap);
+            int sideMargin = Utilities.dpToPx(16f);
+            int available = Math.max(0, totalWidth - sideMargin * 2);
+            int musicPillWidth = desiredMusicWidth;
+            if (available > 0 && compactPillWidth + gap + musicPillWidth > available) {
+                musicPillWidth = Math.max(minMusicWidth, available - compactPillWidth - gap);
+            }
+            mMusicChip.setTargetPillWidth(musicPillWidth);
+            mQsb.measure(makeMeasureSpec(compactPillWidth + squishPad * 2, MeasureSpec.EXACTLY),
+                    makeMeasureSpec(qsbHeight, MeasureSpec.EXACTLY));
+            mMusicChip.measure(makeMeasureSpec(musicPillWidth + squishPad * 2, MeasureSpec.EXACTLY),
+                    makeMeasureSpec(qsbHeight, MeasureSpec.EXACTLY));
+        } else {
+            int qsbWidth = compactEnabled ? totalWidth : dp.hotseatQsbWidth;
+            mQsb.measure(makeMeasureSpec(qsbWidth, MeasureSpec.EXACTLY),
+                    makeMeasureSpec(qsbHeight, MeasureSpec.EXACTLY));
+            if (musicVisible) {
+                int desiredMusicWidth = getResources().getDimensionPixelSize(
+                        R.dimen.hotseat_music_chip_width);
+                int sideMargin = Utilities.dpToPx(16f);
+                int available = Math.max(0, totalWidth - sideMargin * 2);
+                int musicPillWidth = available > 0
+                        ? Math.min(desiredMusicWidth, available)
+                        : desiredMusicWidth;
+                mMusicChip.setTargetPillWidth(musicPillWidth);
+                mMusicChip.measure(
+                        makeMeasureSpec(musicPillWidth + squishPad * 2, MeasureSpec.EXACTLY),
+                        makeMeasureSpec(qsbHeight, MeasureSpec.EXACTLY));
+            }
+        }
     }
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
 
+        int parentWidth = r - l;
         int qsbMeasuredWidth = mQsb.getMeasuredWidth();
-        int left;
         DeviceProfile dp = mActivity.getDeviceProfile();
-        if (dp.isQsbInline) {
-            int qsbSpace = dp.hotseatBorderSpace;
-            left = Utilities.isRtl(getResources()) ? r - getPaddingRight() + qsbSpace
-                    : l + getPaddingLeft() - qsbMeasuredWidth - qsbSpace;
-        } else {
-            left = (r - l - qsbMeasuredWidth) / 2;
-        }
-        int right = left + qsbMeasuredWidth;
+        int qsbHeight = dp.getHotseatProfile().getQsbHeight();
+        boolean compactEnabled = isCompactSearchBarEnabled() && !dp.isQsbInline;
+        boolean musicVisible = isMusicChipVisible();
+        int squishPad = getResources().getDimensionPixelSize(
+                R.dimen.hotseat_music_chip_squish_padding);
 
+        int left;
         int top;
         int bottom;
-        if (isCompactSearchBarEnabled() && !dp.isQsbInline) {
+        if (compactEnabled && musicVisible) {
+            int compactPillWidth = qsbMeasuredWidth - squishPad * 2;
+            int musicMeasuredWidth = mMusicChip.getMeasuredWidth();
+            int musicPillWidth = musicMeasuredWidth - squishPad * 2;
+            int gap = getResources().getDimensionPixelSize(R.dimen.hotseat_music_chip_gap);
+            int totalPairWidth = compactPillWidth + gap + musicPillWidth;
+            int pairStart = (parentWidth - totalPairWidth) / 2;
+
+            int musicLeft;
+            if (Utilities.isRtl(getResources())) {
+                musicLeft = pairStart - squishPad;
+                left = pairStart + musicPillWidth + gap - squishPad;
+            } else {
+                left = pairStart - squishPad;
+                musicLeft = pairStart + compactPillWidth + gap - squishPad;
+            }
             top = mBackgroundTopInset;
-            bottom = top + dp.getHotseatProfile().getQsbHeight();
+            bottom = top + qsbHeight;
+            mQsb.layout(left, top, left + qsbMeasuredWidth, bottom);
+            mMusicChip.layout(musicLeft, top, musicLeft + musicMeasuredWidth, bottom);
+            animateCompactPillCenterChange(left + qsbMeasuredWidth / 2);
         } else {
-            bottom = b - t - dp.getQsbOffsetY();
-            top = bottom - dp.getHotseatProfile().getQsbHeight();
+            if (dp.isQsbInline) {
+                int qsbSpace = dp.hotseatBorderSpace;
+                left = Utilities.isRtl(getResources()) ? r - getPaddingRight() + qsbSpace
+                        : l + getPaddingLeft() - qsbMeasuredWidth - qsbSpace;
+            } else {
+                left = (parentWidth - qsbMeasuredWidth) / 2;
+            }
+            int right = left + qsbMeasuredWidth;
+
+            if (compactEnabled) {
+                top = mBackgroundTopInset;
+                bottom = top + qsbHeight;
+            } else {
+                bottom = b - t - dp.getQsbOffsetY();
+                top = bottom - qsbHeight;
+            }
+            mQsb.layout(left, top, right, bottom);
+            if (compactEnabled) {
+                animateCompactPillCenterChange(left + qsbMeasuredWidth / 2);
+            } else {
+                mLastCompactPillCenterX = Integer.MIN_VALUE;
+            }
+            if (musicVisible) {
+                int musicMeasuredWidth = mMusicChip.getMeasuredWidth();
+                int musicLeft = (parentWidth - musicMeasuredWidth) / 2;
+                int musicTop = mBackgroundTopInset;
+                int musicBottom = musicTop + qsbHeight;
+                mMusicChip.layout(musicLeft, musicTop, musicLeft + musicMeasuredWidth, musicBottom);
+            }
         }
-        mQsb.layout(left, top, right, bottom);
         if (mShowHotseatBg) {
             updateBlurState();
             invalidate();
@@ -534,6 +656,82 @@ public class Hotseat extends CellLayout implements Insettable {
             removeCallbacks(mBindPageIndicatorRunnable);
             post(mBindPageIndicatorRunnable);
         }
+    }
+
+    private void animateCompactPillCenterChange(int newCenterX) {
+        int prevCenterX = mLastCompactPillCenterX;
+        mLastCompactPillCenterX = newCenterX;
+        if (prevCenterX == Integer.MIN_VALUE || prevCenterX == newCenterX
+                || !(mQsb instanceof CompactSearchBar compactBar)) {
+            return;
+        }
+        MultiProperty tx = compactBar.getTranslateDelegate()
+                .getTranslationX(MultiTranslateDelegate.INDEX_MOVE_FROM_CENTER_ANIM);
+        if (mCompactQsbShiftAnimator != null) {
+            mCompactQsbShiftAnimator.cancel();
+            mCompactQsbShiftAnimator = null;
+        }
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            tx.setValue(0f);
+            return;
+        }
+        float startOffset = tx.getValue() + (prevCenterX - newCenterX);
+        tx.setValue(startOffset);
+        ValueAnimator animator = ValueAnimator.ofFloat(startOffset, 0f);
+        animator.setDuration(240L);
+        animator.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
+        animator.addUpdateListener(anim -> {
+            tx.setValue((float) anim.getAnimatedValue());
+            compactBar.invalidate();
+        });
+        mCompactQsbShiftAnimator = animator;
+        animator.start();
+    }
+
+    private void onMusicChipActiveStateChanged() {
+        boolean visible = isMusicChipVisible();
+        boolean hadTopRow = mLastHasTopPillRow;
+        boolean hasTopRow = hasTopPillRow();
+        boolean visibilityChanged = visible != mLastMusicChipVisible;
+        mLastMusicChipVisible = visible;
+        mLastHasTopPillRow = hasTopRow;
+
+        if (mMusicChip != null) {
+            if (visible) {
+                mMusicChip.setVisibility(mMusicChip.getAlpha() > 0f ? VISIBLE : INVISIBLE);
+                if (visibilityChanged && isLaidOut() && ValueAnimator.areAnimatorsEnabled()) {
+                    mMusicChip.animate().cancel();
+                    mMusicChip.setScaleX(0.88f);
+                    mMusicChip.setScaleY(0.88f);
+                    mMusicChip.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(240L)
+                            .setInterpolator(Interpolators.FAST_OUT_SLOW_IN)
+                            .withEndAction(() -> {
+                                if (mMusicChip != null) {
+                                    mMusicChip.invalidate();
+                                }
+                            })
+                            .start();
+                } else {
+                    mMusicChip.setScaleX(1f);
+                    mMusicChip.setScaleY(1f);
+                }
+            } else {
+                mMusicChip.animate().cancel();
+                mMusicChip.setScaleX(1f);
+                mMusicChip.setScaleY(1f);
+                mMusicChip.setVisibility(GONE);
+            }
+        }
+
+        if (hadTopRow != hasTopRow && mHasInsets) {
+            setInsets(mInsets);
+        }
+        requestLayout();
+        removeCallbacks(mBindPageIndicatorRunnable);
+        post(mBindPageIndicatorRunnable);
     }
 
     @Override
@@ -561,6 +759,10 @@ public class Hotseat extends CellLayout implements Insettable {
     @Override
     protected void onDetachedFromWindow() {
         removeCallbacks(mBindPageIndicatorRunnable);
+        if (mCompactQsbShiftAnimator != null) {
+            mCompactQsbShiftAnimator.cancel();
+            mCompactQsbShiftAnimator = null;
+        }
         unregisterPreDrawListener();
         mBlurDrawn = false;
         mBackgroundDeferred = false;
@@ -931,6 +1133,16 @@ public class Hotseat extends CellLayout implements Insettable {
      */
     public void setQsbAlpha(float alpha, @HotseatQsbAlphaId int channelId) {
         getQsbAlpha(channelId).setValue(alpha);
+        if (channelId != ALPHA_CHANNEL_STATE_VISIBILITY
+                && channelId != ALPHA_CHANNEL_WORKSPACE_UNLOCK) {
+            setMusicChipAlpha(alpha, channelId);
+        }
+    }
+
+    public void setMusicChipAlpha(float alpha, @HotseatQsbAlphaId int channelId) {
+        if (mMusicChipAlphaChannels != null) {
+            mMusicChipAlphaChannels.get(channelId).setValue(alpha);
+        }
     }
 
     /** Returns the alpha channel for ShortcutAndWidgetContainer */
@@ -943,12 +1155,26 @@ public class Hotseat extends CellLayout implements Insettable {
         return mQsbAlphaChannels.get(channelId);
     }
 
+    public MultiProperty getMusicChipAlpha(@HotseatQsbAlphaId int channelId) {
+        return mMusicChipAlphaChannels.get(channelId);
+    }
+
     public boolean isCompactSearchBarEnabled() {
         return mQsb instanceof CompactSearchBar;
     }
 
+    public boolean isMusicChipVisible() {
+        return mMusicChip != null && mMusicChip.isChipActive()
+                && !mActivity.getDeviceProfile().isVerticalBarLayout();
+    }
+
+    public boolean hasTopPillRow() {
+        return (isCompactSearchBarEnabled() || isMusicChipVisible())
+                && !mActivity.getDeviceProfile().isVerticalBarLayout();
+    }
+
     public boolean isSearchPillPageIndicatorEnabled() {
-        return isCompactSearchBarEnabled() && !mActivity.getDeviceProfile().isVerticalBarLayout();
+        return hasTopPillRow();
     }
 
     /**
@@ -956,6 +1182,11 @@ public class Hotseat extends CellLayout implements Insettable {
      */
     public View getQsb() {
         return mQsb;
+    }
+
+    @Nullable
+    public View getMusicChip() {
+        return mMusicChip;
     }
 
     @Nullable
@@ -1054,14 +1285,18 @@ public class Hotseat extends CellLayout implements Insettable {
     }
 
     private @Nullable View getActiveSearchPill() {
-        if (!isCompactSearchBarEnabled() || mQsb == null) {
-            return null;
+        if (isCompactSearchBarEnabled() && mQsb != null) {
+            if (mQsb instanceof CompactSearchBar) {
+                View inner = mQsb.findViewById(R.id.compact_search_bar_inner);
+                return inner != null ? inner : mQsb;
+            }
+            return mQsb;
         }
-        if (mQsb instanceof CompactSearchBar) {
-            View inner = mQsb.findViewById(R.id.compact_search_bar_inner);
-            return inner != null ? inner : mQsb;
+        if (isMusicChipVisible() && mMusicChip != null) {
+            View pill = mMusicChip.getPillView();
+            return pill != null ? pill : mMusicChip;
         }
-        return mQsb;
+        return null;
     }
 
     /**
@@ -1169,9 +1404,13 @@ public class Hotseat extends CellLayout implements Insettable {
         }
 
         applySearchPillPageIndicatorLayout();
-        android.widget.TextView searchText = mQsb.findViewById(R.id.compact_search_bar_text);
+        android.widget.TextView searchText = isCompactSearchBarEnabled() && mQsb != null
+                ? mQsb.findViewById(R.id.compact_search_bar_text)
+                : null;
         if (searchText != null) {
             dots.setPaintColor(searchText.getCurrentTextColor());
+        } else {
+            dots.setPaintColor(Themes.getAttrColor(getContext(), android.R.attr.textColorPrimary));
         }
         dots.setShouldAutoHide(true);
         dots.setRevealListener(this::onPageDotsRevealChanged);
@@ -1201,6 +1440,11 @@ public class Hotseat extends CellLayout implements Insettable {
     private void setSearchPillReveal(float dotsReveal) {
         if (mQsb instanceof CompactSearchBar compactBar) {
             compactBar.setDotsReveal(dotsReveal);
+            if (mMusicChip != null) {
+                mMusicChip.setDotsReveal(0f);
+            }
+        } else if (mMusicChip != null) {
+            mMusicChip.setDotsReveal(isMusicChipVisible() ? dotsReveal : 0f);
         }
     }
 

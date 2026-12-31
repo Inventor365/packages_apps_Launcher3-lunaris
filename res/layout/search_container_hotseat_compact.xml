@@ -6,6 +6,8 @@
     android:layout_alignParentTop="true"
     android:layout_centerHorizontal="true"
     android:layout_gravity="top|center_horizontal"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:contentDescription="@string/label_search">
 
     <LinearLayout

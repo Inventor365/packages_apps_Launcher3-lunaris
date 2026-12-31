@@ -505,6 +505,23 @@
             android:dependency="pref_dock_search"
             launcher:iconSpaceReserved="false" />
 
+        <SwitchPreferenceCompat
+            android:key="pref_hotseat_music_chip"
+            android:title="@string/hotseat_music_chip_title"
+            android:summary="@string/hotseat_music_chip_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_hotseat_music_chip_blur"
+            android:title="@string/hotseat_music_chip_blur_title"
+            android:summary="@string/hotseat_music_chip_blur_summary"
+            android:defaultValue="true"
+            android:persistent="true"
+            android:dependency="pref_hotseat_music_chip"
+            launcher:iconSpaceReserved="false" />
+
         <com.android.launcher3.settings.preferences.CustomSeekBarPreference
             android:key="pref_hotseat_qsb_opacity"
             android:title="@string/background_opacity_title"

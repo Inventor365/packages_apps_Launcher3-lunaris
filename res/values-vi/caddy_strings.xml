@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="caddy_shopping">Mua sắm</string>
+    <string name="caddy_health">Sức khỏe &amp; thể hình</string>
+    <string name="caddy_education">Giáo dục</string>
+    <string name="caddy_business">Công việc</string>
+    <string name="caddy_utilities">Tiện ích</string>
+    <string name="caddy_games">Trò chơi</string>
+    <string name="caddy_lifestyle">Phong cách sống</string>
+    <string name="caddy_finance">Tài chính</string>
+    <string name="caddy_entertainment">Giải trí</string>
+    <string name="caddy_multimedia">Đa phương tiện</string>
+    <string name="caddy_travel">Du lịch</string>
+    <string name="caddy_favorites">Ứng dụng yêu thích</string>
+    <string name="caddy_edit_favorites">Chỉnh sửa ứng dụng yêu thích</string>
+    <string name="caddy_hold_to_edit">Chạm và giữ để chỉnh sửa ứng dụng yêu thích</string>
+    <string name="caddy_choose_favorites">Chọn tối đa bốn ứng dụng. Ô trống sẽ gợi ý ứng dụng dựa trên tần suất sử dụng gần đây.</string>
+    <string name="caddy_favorites_count">Đã chọn %1$d / 4</string>
+    <string name="caddy_favorites_limit">Chọn tối đa bốn ứng dụng</string>
+    <string name="caddy_use_suggestions">Dùng ứng dụng gợi ý</string>
+    <string name="caddy_search_apps">Tìm ứng dụng</string>
+    <string name="caddy_no_apps">Không có ứng dụng phù hợp</string>
+    <string name="caddy_close">Đóng</string>
+    <string name="caddy_save">Lưu</string>
+    <string name="caddy_open_category">Mở %1$s, %2$d ứng dụng</string>
+    <plurals name="caddy_app_count">
+        <item quantity="one">%1$d ứng dụng</item>
+        <item quantity="other">%1$d ứng dụng</item>
+    </plurals>
+</resources>

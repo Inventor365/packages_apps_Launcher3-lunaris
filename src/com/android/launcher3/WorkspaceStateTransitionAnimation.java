@@ -169,6 +169,10 @@ public class WorkspaceStateTransitionAnimation {
         propertySetter.setFloat(hotseat.getQsbAlpha(ALPHA_CHANNEL_STATE_VISIBILITY),
                 MultiPropertyFactory.MULTI_PROPERTY_VALUE, compactQsbAlpha,
                 hotseatFadeInterpolator);
+        float musicChipAlpha = state == NORMAL ? 1 : 0;
+        propertySetter.setFloat(hotseat.getMusicChipAlpha(ALPHA_CHANNEL_STATE_VISIBILITY),
+                MultiPropertyFactory.MULTI_PROPERTY_VALUE, musicChipAlpha,
+                hotseatFadeInterpolator);
 
         // Update the accessibility flags for hotseat based on launcher state.
         hotseat.setImportantForAccessibility(

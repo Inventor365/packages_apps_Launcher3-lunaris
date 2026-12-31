@@ -50,11 +50,17 @@ class FolderJellyAnimator(private val view: View) {
         get() = scaleXSpring.isRunning || scaleYSpring.isRunning
 
     @JvmOverloads
-    fun playOpenJelly(travelDx: Float, travelDy: Float, targetScale: Float = 1f) {
+    fun playOpenJelly(
+        travelDx: Float,
+        travelDy: Float,
+        targetScale: Float = 1f,
+        pivotX: Float =
+            if (view.width > 0) view.width / 2f else (view.layoutParams?.width ?: 0) / 2f,
+        pivotY: Float =
+            if (view.height > 0) view.height / 2f else (view.layoutParams?.height ?: 0) / 2f,
+    ) {
         if (!canAnimate()) return
 
-        val pivotX = if (view.width > 0) view.width / 2f else (view.layoutParams?.width ?: 0) / 2f
-        val pivotY = if (view.height > 0) view.height / 2f else (view.layoutParams?.height ?: 0) / 2f
         if (pivotX > 0f && pivotY > 0f) {
             setPivot(pivotX, pivotY)
         }
